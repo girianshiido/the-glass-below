@@ -28,10 +28,16 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   quad(groups.cliff,[edgeX,-1.8,-90],[edgeX,-1.8,edgeZ],[edgeX,-.07,edgeZ],[edgeX,-.07,-90],[1,0,0],[0,0,34,.7]);
   quad(grass,[edgeX,-.07,edgeZ],[150,-.07,edgeZ],[150,-.07,150],[edgeX,-.07,150],[0,1,0],[0,0,13,20]);for(let k=0;k<26;k++){const a=k*Math.PI*2/26,r=150+10*Math.sin(k*9);cone(mountain,20*CELL+Math.cos(a)*r,8*CELL+Math.sin(a)*r,-4,23+9*Math.sin(k*4),25+12*Math.sin(k*7),6);}}
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-  if(regionWall(zone,x,y)&&!(zone==='village'&&VILLAGE_DETAILS.some(([px,py])=>px===x&&py===y)))continue;const l=(x-.5)*CELL,r=(x+.5)*CELL,t=(y-.5)*CELL,b=(y+.5)*CELL;
+  const l=(x-.5)*CELL,r=(x+.5)*CELL,t=(y-.5)*CELL,b=(y+.5)*CELL;
+  const walkable=!regionWall(zone,x,y);
   const riverBank=zone==='river'&&!insideRiverArchive({x,y});
+  const indoors=!w.outdoor||zone==='river'&&!riverBank;
+  const glassworksHall=zone==='glassworks'&&x>0&&x<width-1&&y>0&&y<height-1;
+  // A blocked furnace or pillar tile still has a ceiling above it.
+  if(indoors&&(walkable||glassworksHall))quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
+  if(!walkable&&!(zone==='village'&&VILLAGE_DETAILS.some(([px,py])=>px===x&&py===y)))continue;
   const ground=riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
-  if(!w.outdoor||zone==='river'&&!riverBank){quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);for(const[dx,dy]of [[0,-1],[0,1],[-1,0],[1,0]]){
+  if(indoors){for(const[dx,dy]of [[0,-1],[0,1],[-1,0],[1,0]]){
    if(!regionWall(zone,x+dx,y+dy))continue;
    const edgeDoor=w.passages.find(p=>{
      if(p.exitDirection===undefined||p.x!==x||p.y!==y)return false;

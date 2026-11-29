@@ -62,6 +62,24 @@ test('At both wing doors, crossing and immediately backing up keep the same worl
  assert(Math.abs(wingView.yaw+regionRotation('annealing')*Math.PI/2-view.yaw)<1e-10);
 });
 
+test('The glassworks has a continuous stone ceiling over its hall and machinery',()=>{
+ const {map,ceiling}=REGION_WORLDS.glassworks;
+ const {stone}=regionGeometry('glassworks');
+ const tiles=new Map();
+ for(let i=0;i<stone.length;i+=24){
+   if(![i,i+8,i+16].every(v=>stone[v+1]===ceiling&&stone[v+4]===-1))continue;
+   const x=Math.round((stone[i]+stone[i+8]+stone[i+16])/(3*CELL));
+   const y=Math.round((stone[i+2]+stone[i+10]+stone[i+18])/(3*CELL));
+   const key=`${x},${y}`;
+   tiles.set(key,(tiles.get(key)??0)+1);
+ }
+ for(let y=0;y<map.length;y++)for(let x=0;x<map[y].length;x++){
+   const inside=x>0&&x<map[y].length-1&&y>0&&y<map.length-1;
+   const expected=inside||!regionWall('glassworks',x,y)?2:0;
+   assert.equal(tiles.get(`${x},${y}`)??0,expected,`Ceiling at ${x},${y}`);
+ }
+});
+
 test('The joined workshop geometry leaves both door openings clear at eye level',()=>{
  const vertices=[];
  for(const zone of ['glassworks','annealing']){
