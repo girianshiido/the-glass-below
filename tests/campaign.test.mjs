@@ -14,7 +14,19 @@ test('A cleared road sector repopulates only after twenty seconds outside it',()
 test('Road movement and campaign migration survive coordinates outside the old crypt map',()=>{const g=fresh();campaignAction(g,'accept');travel(g,'road');g.position={x:19,y:6};assert.equal(roadMove(g,0).id,'road-lantern');assert(deserialize(serialize(g)));const bad=JSON.parse(serialize(g));bad.campaign.level=999;assert.equal(deserialize(JSON.stringify(bad)),null);const legacy=createGame();legacy.cleared.add('first');assert.equal(deserialize(serialize(legacy)).campaign,undefined);});
 test('Title, village and outdoor music follow the actual chapter scene',()=>{const g=fresh();assert.equal(musicScene(g,false),'title');assert.equal(musicScene(g,true),'village');campaignAction(g,'accept');travel(g,'road');assert.equal(musicScene(g,true),'road');});
 test('XP cannot remove existing equipment bonuses and subsequent levels grow predictably',()=>{const g=fresh();g.gold=100;campaignAction(g,'buy-weapon');const first=g.heroes[0].attack;grantXp(g,50);assert.equal(g.campaign.level,2);assert.equal(g.heroes[0].attack,first+3);assert.equal(g.campaign.xp,0);assert(deserialize(serialize(g)));});
-test('Victory and level-up preserve wounds, spent MP and knockouts through travel and saving',()=>{
+test('A victory without a new level grants shards and XP without restoring HP or MP',()=>{
+ const g=fresh();
+ g.campaign.level=2;
+ refreshStats(g);
+ g.heroes[0].hp=91;
+ g.heroes[0].mp=12;
+ win(g,ROAD_ENCOUNTERS[0]);
+ assert.equal(g.campaign.level,2);
+ assert.equal(g.campaign.xp,55);
+ assert.equal(g.gold,40);
+ assert.deepEqual([g.heroes[0].hp,g.heroes[0].mp],[91,7]);
+});
+test('Level-up restores only a small amount and leaves a fallen hero down through travel and saving',()=>{
  const g=fresh();
  Object.assign(g.campaign,{stage:5,recruited:true,zone:'glassworks'});
  g.heroes[0].hp=91;
@@ -26,7 +38,7 @@ test('Victory and level-up preserve wounds, spent MP and knockouts through trave
  assert.equal(g.gold,40);
  assert(travel(g,'village'));
  const loaded=deserialize(serialize(g));
- assert.deepEqual(loaded.heroes.map(h=>[h.hp,h.mp]),[[91,7],[0,7]]);
+ assert.deepEqual(loaded.heroes.map(h=>[h.hp,h.mp]),[[100,8],[0,7]]);
  assert(campaignAction(loaded,'rest'));
  assert.equal(loaded.gold,35);
  assert.deepEqual(loaded.heroes.map(h=>[h.hp,h.mp]),loaded.heroes.map(h=>[h.maxHp,h.maxMp]));

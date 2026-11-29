@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,beginBattle,tick,togglePause,useSkill,SKILLS,move,turn,interact,continueAfterBattle,retreat} from '../src/engine.ts';
-import {setupCampaign} from '../src/campaign.ts';
+import {setupCampaign,refreshStats} from '../src/campaign.ts';
 import {MAP,ENCOUNTERS,CHEST,GATE,EXIT,SHRINE,wall,lineOfSight,START,DIRECTIONS} from '../src/world.ts';
 import {serialize,deserialize} from '../src/save.ts';
 const battle=(kind='wraith')=>{const g=createGame();beginBattle(g,{id:'test',kind,x:2,y:1});return g;};
@@ -41,7 +41,8 @@ test('Frost interrupts a telegraphed strike; no damage lands during the stun',()
 });
 test('A full party fighting automatically still takes damage in an ordinary encounter',()=>{
  const g=setupCampaign(createGame());
- g.campaign.recruited=true;
+ Object.assign(g.campaign,{level:2,recruited:true});
+ refreshStats(g);
  assert(beginBattle(g,ENCOUNTERS.find(e=>e.id==='first')));
  const before=g.heroes.map(h=>h.hp);
  advance(g,15);

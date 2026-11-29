@@ -13,6 +13,7 @@ export const FURNACE=REGION_WORLDS.glassworks.encounters[0];
 export const CAMPAIGN_ENCOUNTERS=Object.values(REGION_WORLDS).flatMap(world=>world.encounters);
 export const PATROL_DELAY=20;
 export const REST_COST=5;
+export const LEVEL_UP_RECOVERY_PERCENT=5;
 export const CAMPAIGN_PATROL_LIMIT=2;
 export const CAMPAIGN_PATROLS=Object.values(REGION_WORLDS).map(world=>({
   zone:world.zone,
@@ -32,10 +33,27 @@ export function activeHero(g:Game,index:number){return index===0||companion(g)!=
 export function partyNeedsRest(g:Game){return g.heroes.some((h,i)=>activeHero(g,i)&&(h.hp<h.maxHp||h.mp<h.maxMp));}
 export function xpNeeded(level:number){return 50+(level-1)*35;}
 export function refreshStats(g:Game){const c=g.campaign;if(!c)return;const ferrymaster=companion(g)==='neris';g.heroes[1].name=ferrymaster?'Neris':'Lys';g.heroes.forEach((h,i)=>{h.maxHp=(i===0?180:ferrymaster?165:140)+(c.level-1)*(i===0?18:14)+(c.armor==='warden'?20:0);h.maxMp=(i===0?32:ferrymaster?38:44)+(c.level-1)*4+(c.expedition?.courierReported?4:0);h.attack=(i===0?16:ferrymaster?13:10)+(c.level-1)*3+(c.weapon==='tempered'?5:0);h.hp=Math.min(h.hp,h.maxHp);h.mp=Math.min(h.mp,h.maxMp);});}
-export function grantXp(g:Game,amount:number){const c=g.campaign;if(!c)return false;c.xp+=amount;let leveled=false;while(c.level<20&&c.xp>=xpNeeded(c.level)){c.xp-=xpNeeded(c.level);c.level++;leveled=true;}refreshStats(g);return leveled;}
+export function grantXp(g:Game,amount:number){
+ const c=g.campaign;
+ if(!c)return false;
+ c.xp+=amount;
+ let leveled=false;
+ while(c.level<20&&c.xp>=xpNeeded(c.level)){
+   c.xp-=xpNeeded(c.level);
+   c.level++;
+   leveled=true;
+   refreshStats(g);
+   g.heroes.forEach((hero,index)=>{
+     if(!activeHero(g,index)||hero.hp<=0)return;
+     hero.hp=Math.min(hero.maxHp,hero.hp+Math.floor(hero.maxHp*LEVEL_UP_RECOVERY_PERCENT/100));
+     hero.mp=Math.min(hero.maxMp,hero.mp+Math.floor(hero.maxMp*LEVEL_UP_RECOVERY_PERCENT/100));
+   });
+ }
+ return leveled;
+}
 export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.campaign;if(!c)return'';
  const xp=returning?12:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
- let note=grantXp(g,xp)?`+${xp} XP · Level ${c.level} reached`:`+${xp} XP`;
+ let note=grantXp(g,xp)?`+${xp} XP · Level ${c.level} reached · Minor recovery`:`+${xp} XP`;
  if(id.startsWith('road-')){if(!c.roadCleared.includes(id))c.roadCleared.push(id);if(c.roadCleared.length===3&&c.stage===1){c.stage=2;note+=' · An empty courier’s satchel lies beside the lantern. Continue to the glassworks, or report to Elder Elara.';}}
  if(id==='furnace'&&(c.stage===2||c.stage===3)){c.stage=4;note+=' · The furnace falls silent. Speak to Lys.';}
  if(id==='guardian'&&c.stage===5){c.stage=6;note+=' · Return to Greyhaven with the memory prism.';}
