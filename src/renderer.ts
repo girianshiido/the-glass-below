@@ -1,6 +1,7 @@
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,SERVICE_DOOR} from './expedition-world.ts';
 import {keeperAccess,lowWater,isFloatingWalkway,burnersLit} from './expedition-state.ts';
 import {ESTUARY_STAGE,BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE} from './estuary-world.ts';
+import {RIVER_GATE,RIVER_LAMPS,RIVER_LETTERS,RIVER_STAGE,RIVER_FIXTURES} from './river-world.ts';
 import {CRYPT_TORCHES,TORCH_HEIGHT} from './scene-lights.ts';
 import {regionGeometry,appendInScene,coastalGateLeaves,COLORS,box as regionBox,quad as regionQuad} from './region-geometry.ts';
 import type {Material} from './region-geometry.ts';
@@ -226,18 +227,20 @@ export class DungeonRenderer {
     const eye:Vec=[position.x*CELL,CAMERA_HEIGHT,position.y*CELL];
     const yaw=camera.yaw+regionRotation(region.zone)*Math.PI/2;
     const outdoor=region.outdoor,coastalExterior=isCoastalOutdoor(region.zone),workshop=isGlassworksInterior(region.zone);
-    const fog:Vec=outdoor?[.38,.49,.54]:workshop?[.08,.14,.17]:[.025,.065,.08];
+    const river=region.zone==='river';
+    const daylight=outdoor?(river?Math.max(0,Math.min(1,(RIVER_GATE.x+.5-camera.x)/2)):1):0;
+    const fog:Vec=outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
     gl.clearColor(...fog,1);gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
     const lights:Vec[]=region.zone==='crypts'?CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL])
       :workshop?this.workshopLights(g):region.zone==='lockworks'?[[2.4*CELL,1.5,9*CELL],[8.4*CELL,1.5,6*CELL],[12.4*CELL,1.5,5*CELL],[12.4*CELL,1.5,3*CELL],[16.4*CELL,1.5,8*CELL],[21.4*CELL,1.5,10*CELL],[23.4*CELL,1.5,14*CELL]]
-      :region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
+      :river?RIVER_LAMPS.map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
     const encounter=battle?encounterDefinition(battle.encounter):undefined;
     const advance=battle?Math.max(0,...battle.enemies.map(e=>{const age=battle.time-e.strikeAt;return age>=0&&age<.3?Math.sin(age/.3*Math.PI)*.22:0;})):0;
     const target=encounter&&battle?regionScenePoint(region.zone,battlePosition(g.position,encounter,battle.time)):undefined;
     const depth=target?Math.max(.7,(target.x*CELL-eye[0])*Math.cos(yaw)+(target.y*CELL-eye[2])*Math.sin(yaw)-advance):0;
     const framing=encounter&&battle?creatureLayout(encounter.kind,this.canvas.clientWidth,this.canvas.clientHeight,depth,this.combatInsets):undefined;
-    gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,yaw));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],lights.length?lights.flat():[0,0,0]);gl.uniform1f(this.uniforms.uTorchCount,lights.length);gl.uniform3fv(this.uniforms.uAmbient,outdoor?[.8,.86,.9]:region.zone==='crypts'?[.13,.18,.2]:[.3,.36,.38]);gl.uniform1f(this.uniforms.uHeadlamp,0);gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uOutside,outdoor?1:0);gl.uniform3fv(this.uniforms.uFogColor,fog);gl.uniform1f(this.uniforms.uFogDensity,outdoor?.000065:.00024);
-    if(outdoor){const skybox:number[]=[],cx=20*CELL,cz=8*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,this.sky,[1,1,1],2);gl.uniform1f(this.uniforms.uFogDensity,.000065);gl.depthMask(true);}
+    gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,yaw));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],lights.length?lights.flat():[0,0,0]);gl.uniform1f(this.uniforms.uTorchCount,lights.length);gl.uniform3fv(this.uniforms.uAmbient,outdoor?[.28+.52*daylight,.35+.51*daylight,.39+.51*daylight]:region.zone==='crypts'?[.13,.18,.2]:[.3,.36,.38]);gl.uniform1f(this.uniforms.uHeadlamp,0);gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uOutside,daylight);gl.uniform3fv(this.uniforms.uFogColor,fog);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);
+    if(outdoor){const skybox:number[]=[],cx=20*CELL,cz=8*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,this.sky,[1,1,1],2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
     if(outdoor){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.trailMask);gl.uniform1i(this.uniforms.uTrailMask,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.materials.get('grass')!);gl.uniform1i(this.uniforms.uGrass,2);gl.activeTexture(gl.TEXTURE0);}
     for(const {material,mesh} of (coastalExterior?this.outdoorMeshes:workshop?this.workshopMeshes:this.regions.get(region.zone)!)){
       const tex=this.materials.get(material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
@@ -382,6 +385,20 @@ export class DungeonRenderer {
         regionBox(glow,x,.13,z,.23,.26,.22);
       }
     }
+    if(c.zone==='river'){
+      const x=(RIVER_GATE.x-.5)*CELL,z=RIVER_GATE.y*CELL;
+      if(c.stage<RIVER_STAGE.gateOpen)barred(x,z,true);
+      else{
+        for(let bar=-4;bar<=4;bar++)regionBox(iron,x,3.27,z+bar*.25,.095,.7,.13);
+        regionBox(iron,x,3.27,z,.14,.11,2.1);
+      }
+      if(!p?.riverLetters){
+        const x=RIVER_LETTERS.x*CELL,z=(RIVER_LETTERS.y+.55)*CELL;
+        regionBox(iron,x,0,z,1,.47,.57);
+        regionBox(iron,x,.46,z,.4,.07,.6);
+        regionBox(glow,x,.31,z-.3,.14,.13,.06);
+      }
+    }
     if(c.zone==='warehouse'&&!p?.culvert)barred(17*CELL,8*CELL,true);
     const workshop=isGlassworksInterior(c.zone);
     if(workshop){
@@ -415,6 +432,10 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     }
     const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
+    if(region?.zone==='river'){
+      if(Object.values(RIVER_FIXTURES).some(f=>same(f,p)))color='#e2c476';
+      if(same(p,RIVER_GATE)&&g.campaign!.stage<RIVER_STAGE.gateOpen)color='#c8885a';
+    }
     if(region?.zone==='lockworks'&&same(p,BELL_BARRIER)&&!keeperAccess(g))color='#c8885a';
     if((region?.encounters??ENCOUNTERS).some(e=>same(e,p)&&encounterActive(g,e.id)))color='#c27569';
     if(color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(px+size/2,py+size/2,size*.18,0,Math.PI*2);ctx.fill();}

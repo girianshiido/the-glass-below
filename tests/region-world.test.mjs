@@ -1,11 +1,12 @@
 import {EXPEDITION_FIXTURES,ANNEALING_DOOR,ANNEALING_RETURN,ANNEALING_SERVICE,SERVICE_DOOR,BELL_BARRIER} from '../src/expedition-world.ts';
 import {cryptAccess,keeperAccess,lowWater} from '../src/expedition-state.ts';
 import {MOORING,SLUICE_WHEEL,TIDE_GATE,ROAD_TO_ESTUARY,COASTAL_GATE,COASTAL_BRIDGE_TILES,ESTUARY_LINK} from '../src/estuary-world.ts';
+import {RIVER_STAGE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RIVER_LETTERS,RIVER_REGISTER} from '../src/river-world.ts';
 import {CRYPT_TORCHES} from '../src/scene-lights.ts';
 import {forestTrees,CELL,regionGeometry,appendInScene} from '../src/region-geometry.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {createGame,move,interact,turn,useSkill,continueAfterBattle,partySkills} from '../src/engine.ts';
-import {setupCampaign,campaignAction,ROAD_ENCOUNTERS,companion,travel} from '../src/campaign.ts';
+import {createGame,move,interact,turn,useSkill,continueAfterBattle,partySkills,beginBattle,tick} from '../src/engine.ts';
+import {setupCampaign,campaignAction,ROAD_ENCOUNTERS,companion,travel,refreshStats} from '../src/campaign.ts';
 import {REGION_WORLDS,regionOf,regionWall,nearbyResident,regionSight,regionOffset,sharedOutdoors,entranceAhead,nearbyEntrance,entrancePoint,residentApproach,INTERACTION_REACH,RESIDENT_STOP_DISTANCE,trailCoverage,nearbyFixture,regionObstacle,regionScenePoint,regionRotation,rebaseRegionView,sharedScene} from '../src/region-world.ts';
 import {DIRECTIONS,CHEST,GATE} from '../src/world.ts';
 import {serialize,deserialize} from '../src/save.ts';
@@ -260,4 +261,74 @@ test('A saved 2.2 expedition already below the Bell bridge or the kiln remains p
    assert.deepEqual(restored.position,position);assert.equal(restored.gold,81);
    assert(canEnter(restored));
  }
+});
+
+
+test('A Saltreach save can take the ferry, open the archive and finish chapter three with a return trip',()=>{
+ const g=setupCampaign(createGame());
+ Object.assign(g.campaign,{zone:'estuary',stage:13,recruited:true,bellShortcut:true});
+ go(g,SALTREACH_FERRY);g.direction=0;
+ assert(!move(g,0));
+ assert(!travel(g,'river'));
+ assert(campaignAction(g,'sail-with-neris'));
+ g.heroes[0].hp=100;
+ g.heroes[0].mp=14;
+ const loaded=deserialize(serialize(g));
+ assert(loaded);
+ assert(move(loaded,0));
+ assert.equal(loaded.campaign.zone,'river');
+ assert.deepEqual(loaded.position,{x:2,y:12});
+ assert.deepEqual([loaded.heroes[0].hp,loaded.heroes[0].mp],[100,14]);
+ assert(route('river',loaded.position,RIVER_LEVER));
+ assert(!route('river',loaded.position,RIVER_REGISTER,p=>!!regionObstacle(loaded,p)));
+ assert(!campaignAction(loaded,'open-river-gate'));
+ go(loaded,RIVER_LEVER);
+ assert.equal(nearbyFixture(loaded).id,'open-river-gate');
+ assert(campaignAction(loaded,'open-river-gate'));
+ assert.equal(loaded.campaign.stage,RIVER_STAGE.gateOpen);
+ go(loaded,RIVER_LETTERS);
+ assert(campaignAction(loaded,'river-letters'));
+ assert(!campaignAction(loaded,'river-letters'));
+ go(loaded,RIVER_REGISTER);
+ assert(loaded.cleared.has('river-keeper'));
+ assert.equal(loaded.campaign.stage,RIVER_STAGE.keeperDefeated);
+ const gold=loaded.gold;
+ assert(campaignAction(loaded,'river-register'));
+ assert(!campaignAction(loaded,'river-register'));
+ assert.equal(loaded.gold,gold+45);
+ assert.equal(loaded.campaign.stage,RIVER_STAGE.complete);
+ const finished=deserialize(serialize(loaded));
+ assert(finished);
+ go(finished,RIVER_FERRY);finished.direction=2;
+ assert(move(finished,0));
+ assert.equal(finished.campaign.zone,'estuary');
+ assert.deepEqual(finished.position,SALTREACH_FERRY);
+ const returnedGold=finished.gold;
+ assert(campaignAction(finished,'return-river-letters'));
+ assert(!campaignAction(finished,'return-river-letters'));
+ assert.equal(finished.gold,returnedGold+35);
+ assert(deserialize(serialize(finished)).campaign.expedition.riverLettersReturned);
+});
+
+test('The Keeper of Names can be defeated with Neris and a finite supply of mana',()=>{
+ const g=setupCampaign(createGame());
+ Object.assign(g.campaign,{zone:'river',stage:RIVER_STAGE.gateOpen,recruited:true,bellShortcut:true,level:8,weapon:'tempered'});
+ refreshStats(g);
+ for(const hero of g.heroes){hero.hp=hero.maxHp;hero.mp=hero.maxMp;}
+ const keeper=regionOf(g).encounters.find(e=>e.id==='river-keeper');
+ assert(beginBattle(g,keeper));
+ let blocks=0;
+ let interruptions=0;
+ for(let frame=0;frame<60*90&&g.phase==='combat';frame++){
+   const e=g.battle.enemies[0];
+   if(e.riposte&&e.windup>0&&useSkill(g,'breakwater'))blocks++;
+   if(!e.riposte&&e.windup>0&&useSkill(g,'fracture'))interruptions++;
+   if(e.windup===0)useSkill(g,'hook');
+   tick(g,1/60);
+ }
+ assert.equal(g.phase,'victory');
+ assert.equal(g.campaign.stage,RIVER_STAGE.keeperDefeated);
+ assert(blocks>0&&interruptions>0);
+ assert(g.heroes.some(h=>h.hp>0&&h.hp<h.maxHp));
+ assert(g.heroes.every(h=>h.mp<h.maxMp));
 });

@@ -1,3 +1,4 @@
+import {insideRiverArchive} from './river-world.ts';
 import type {Game} from './engine.ts';
 export type MusicScene='level'|'combat'|'boss'|'title'|'village'|'road'|'estuary';
 export type Sound='slash-1'|'slash-2'|'slash-3'|'slash-4'|'hit'|'frost'|'heal'|'fracture'|'step'|'step-stone-2'|'step-stone-3'|'step-earth-1'|'step-earth-2'|'step-earth-3'|'gate'|'reward';
@@ -8,7 +9,7 @@ export function parseSoundSettings(raw:string|null):SoundSettings{
 }
 export function musicScene(g:Game,started:boolean):MusicScene|null{
   if(!started)return g.campaign?'title':null;
-  if(g.phase==='explore'&&g.campaign?.zone==='estuary')return 'estuary';
+  if(g.phase==='explore'&&(g.campaign?.zone==='estuary'||g.campaign?.zone==='river'&&!insideRiverArchive(g.position)))return 'estuary';
   if(g.phase==='explore')return g.campaign?.zone==='village'?'village':g.campaign?.zone==='road'?'road':'level';
   if(g.phase==='combat')return g.battle?.enemies.some(e=>e.kind==='sentinel')?'boss':'combat';
   return null;

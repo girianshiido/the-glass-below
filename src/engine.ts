@@ -191,10 +191,10 @@ function resolve(g:Game){
     if(PATROL_SITES.some(id=>id===b.encounter))g.respawnAt[b.encounter]=g.playTime+RESPAWN_DELAY;
     g.cleared.add(b.encounter);g.phase='victory';b.paused=false;b.queue=[];
     const warden=b.encounter==='guardian',keeper=b.encounter==='bell-keeper';
-    const shards=warden||keeper?100:returning?10:20;
+    const shards=b.enemies[0].kind==='sentinel'?100:returning?10:20;
     g.gold+=shards;
     const advancement=campaignVictory(g,b.encounter,returning);
-    const result=keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
+    const result=b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
     g.message=`${result} · +${shards} shards`+(advancement?' · '+advancement:'');
   }else if(g.heroes.every((h,i)=>!activeHero(g,i)||h.hp<=0)){g.phase='defeat';b.paused=false;b.queue=[];g.message='Your expedition ends here. Return to the last saved checkpoint.';}
   else b.target=visibleEnemy(b).id;

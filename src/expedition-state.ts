@@ -4,7 +4,7 @@ import {FLOATING_WALKWAY} from './expedition-world.ts';
 
 export const EXPEDITION_FLAGS=[
   'ledger','westBurner','eastBurner','courierReported','freight','signal','relayAligned','culvert','lantern','lanternReturned',
-  'priorCryptAccess','priorKeeperAccess',
+  'priorCryptAccess','priorKeeperAccess','riverLetters','riverLettersReturned',
 ] as const;
 
 export type ExpeditionProgress=Partial<Record<typeof EXPEDITION_FLAGS[number],boolean>> & {

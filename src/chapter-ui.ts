@@ -1,9 +1,10 @@
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
 import {campaignAction,campaignObjective,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
+import {RIVER_STAGE} from './river-world.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void){
@@ -24,6 +25,32 @@ export class ChapterUI{
    return;
  }
  if(action==='return-lantern'&&campaignAction(g,action)){this.changed();this.neris(true);return;}
+ if(action==='open-river-gate'&&campaignAction(g,action)){
+   g.message='The grille lifts. Follow the stone causeway east to the archive.';
+   this.changed();
+   return;
+ }
+ if(action==='river-letters'&&campaignAction(g,action)){
+   this.changed();
+   this.show('The stranded mail',this.dialogue('N','“Those seals belong to Saltreach. I’ll see the letters into the right hands when we’re back at the boathouse.”')+'<button class="primary" data-chapter="walk">Take the mail bundle</button>');
+   return;
+ }
+ if(action==='return-river-letters'&&campaignAction(g,action)){
+   this.changed();
+   this.interior('neris','The letters come home',this.dialogue('N','“A winter’s worth of news. I know which doors to knock on.”')+'<p class="reward-line">+35 shards · Up to 2 healing tonics</p><button class="secondary" data-chapter="neris">Speak with Neris</button>');
+   return;
+ }
+ if(action==='river-register'){
+   const completed=campaignAction(g,action);
+   if(completed)this.changed();
+   this.show('The register of names',
+     '<blockquote class="story-quote">M. Venn. Released to the White Pilings. Transfer received. Name retained.</blockquote>'
+     +'<p class="dialog-intro">Tucked between the pages is a strip of cloth tied in Lys’s knot. In her hand, it reads: “I found the barge empty. He was here. I took the north channel.”</p>'
+     +this.dialogue('N','“The White Pilings mark the mouth of a canal. It hasn’t been on a chart in years. My father used to take me there.”')
+     +(completed?'<p class="reward-line">Chapter III complete · +45 shards · +75 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Return to the ferry</button>');
+   return;
+ }
  if(action==='elara'){
  const report=c.expedition?.ledger&&!c.expedition.courierReported
    ?'<button class="secondary" data-chapter="report-courier">Show her the courier’s ledger</button>':'';
@@ -149,16 +176,18 @@ export class ChapterUI{
      [ESTUARY_STAGE.mooring]:'“Someone drew a cargo tally this morning. If Lys found a name on it, take her down to the mooring.”',
      [ESTUARY_STAGE.alone]:'“The lower quay runs east behind the cottages. Close the tide gate at the end or we will have water in the houses.”',
      [ESTUARY_STAGE.ferrymaster]:'“You kept the water out. I saw which channel that barge took. If you are still going after it, I am coming with you.”',
-     [ESTUARY_STAGE.joined]:'“Now we know which channel the barge took. Keep that tally safe.”',
+     [ESTUARY_STAGE.joined]:'“Take the east jetty past the mooring. My ferry will take us to Mudlark Reach. The barge had to pass its weir.”',
    };
    const button=stage===ESTUARY_STAGE.trail?'<button class="primary" data-chapter="meet-neris">Ask about the sluice</button>'
      :stage===ESTUARY_STAGE.ferrymaster?'<button class="primary" data-chapter="sail-with-neris">Ask Neris to join you</button>':'';
    const lantern=c.expedition?.lantern&&!c.expedition.lanternReturned
      ?'<button class="secondary" data-chapter="return-lantern">Return the signal lantern</button>':'';
+   const mail=c.expedition?.riverLetters&&!c.expedition.riverLettersReturned
+     ?'<button class="secondary" data-chapter="return-river-letters">Deliver the stranded mail</button>':'';
    const reply=returned?'<p class="service-quote">“My father taught me to signal the ferries with this. You’ve brought something home that I thought the tide had taken.”</p><p class="reward-line">+30 shards · 2 healing tonics</p>'
      :`<p class="service-quote">${lines[stage]??'“The tide turns before dusk.”'}</p>`;
    const rest=rested?'<p class="reward-line">HP and MP fully restored.</p>':this.restOption();
-   this.interior('neris','Neris’s boathouse',reply+button+lantern+rest);
+   this.interior('neris','Neris’s boathouse',reply+button+lantern+mail+rest);
 
  }
  private close(){(document.getElementById('dialog')as HTMLDialogElement).close();}
@@ -179,6 +208,8 @@ export class ChapterUI{
      ${c.stage>=2?'<p class="fine">The Annealing Wing lies west of the glassworks hall.</p>':''}
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
+     ${c.zone==='river'?'<p class="fine">You are in Mudlark Reach.</p>':''}
      <p class="quest-current">${campaignObjective(g)}</p>`);
  }
  journal(){
@@ -201,6 +232,11 @@ export class ChapterUI{
    );
    if(c.stage>=ESTUARY_STAGE.sluice)quests.push(['The Green Lantern',p?.lantern?'Optional · Return the lantern to Neris':'Optional · Search the southern sump beneath the quay',!!p?.lanternReturned]);
    if(c.stage>=ESTUARY_STAGE.alone)quests.push(['The Tide Gate','Close the tide gate and return to Neris',c.stage>=ESTUARY_STAGE.joined]);
+   if(c.stage>=ESTUARY_STAGE.joined)quests.push(
+     ['The River of Names','Take Neris’s ferry east of the Saltreach mooring',c.visited.includes('river')],
+     ['The Weir Archive','Find the hoist, lift the grille and read the register beyond the Keeper',c.stage===RIVER_STAGE.complete],
+     ['Letters in the Silt',p?.riverLetters?'Optional · Deliver the stranded mail at Neris’s boathouse':'Optional · Look for a mail chest in the southern inlet',!!p?.riverLettersReturned],
+   );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }
  party(){

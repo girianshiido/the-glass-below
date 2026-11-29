@@ -1,11 +1,12 @@
 import {EXPEDITION_FIXTURES} from './expedition-world.ts';
 import {cryptAccess,lowWater} from './expedition-state.ts';
 import type {ExpeditionProgress} from './expedition-state.ts';
+import {RIVER_STAGE} from './river-world.ts';
 import {ESTUARY_STAGE} from './estuary-world.ts';
 export {ESTUARY_STAGE};
 import {REGION_WORLDS,regionSight,regionWall,nearbyPassage,passageLocked,sharedScene,regionRotation,nearbyFixture,encounterPresent} from './region-world.ts';
 import type {Game} from './engine.ts';
-export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse';
+export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river';
 export interface Campaign {expedition?:ExpeditionProgress;bellShortcut?:boolean;sluiceLoweredAt?:number;worldVersion?:number;worldSeen?:Partial<Record<Zone,string[]>>;villageGateOpen?:boolean;gateOpenedAt?:number;zone:Zone;stage:number;recruited:boolean;level:number;xp:number;potions:number;weapon:'iron'|'tempered';armor:'travel'|'warden';charm:boolean;introRead:boolean;roadCleared:string[];roadAwayAt:Record<string,number>;visited:Zone[]}
 export const ROAD_ENCOUNTERS=REGION_WORLDS.road.encounters.filter(e=>e.id.startsWith('road-'));
 export const FURNACE=REGION_WORLDS.glassworks.encounters[0];
@@ -33,18 +34,25 @@ export function xpNeeded(level:number){return 50+(level-1)*35;}
 export function refreshStats(g:Game){const c=g.campaign;if(!c)return;const ferrymaster=companion(g)==='neris';g.heroes[1].name=ferrymaster?'Neris':'Lys';g.heroes.forEach((h,i)=>{h.maxHp=(i===0?180:ferrymaster?165:140)+(c.level-1)*(i===0?18:14)+(c.armor==='warden'?20:0);h.maxMp=(i===0?32:ferrymaster?38:44)+(c.level-1)*4+(c.expedition?.courierReported?4:0);h.attack=(i===0?16:ferrymaster?13:10)+(c.level-1)*3+(c.weapon==='tempered'?5:0);h.hp=Math.min(h.hp,h.maxHp);h.mp=Math.min(h.mp,h.maxMp);});}
 export function grantXp(g:Game,amount:number){const c=g.campaign;if(!c)return false;c.xp+=amount;let leveled=false;while(c.level<20&&c.xp>=xpNeeded(c.level)){c.xp-=xpNeeded(c.level);c.level++;leveled=true;}refreshStats(g);return leveled;}
 export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.campaign;if(!c)return'';
- const xp=returning?12:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
+ const xp=returning?12:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
  let note=grantXp(g,xp)?`+${xp} XP · Level ${c.level} reached`:`+${xp} XP`;
  if(id.startsWith('road-')){if(!c.roadCleared.includes(id))c.roadCleared.push(id);if(c.roadCleared.length===3&&c.stage===1){c.stage=2;note+=' · An empty courier’s satchel lies beside the lantern. Continue to the glassworks, or report to Elder Elara.';}}
  if(id==='furnace'&&(c.stage===2||c.stage===3)){c.stage=4;note+=' · The furnace falls silent. Speak to Lys.';}
  if(id==='guardian'&&c.stage===5){c.stage=6;note+=' · Return to Greyhaven with the memory prism.';}
  if(id==='bell-keeper'&&c.stage===ESTUARY_STAGE.drained){c.stage=ESTUARY_STAGE.mooring;note+=' · Climb the bell tower stairs, then meet Lys at the mooring.';}
+ if(id==='river-keeper'&&c.stage===RIVER_STAGE.gateOpen){c.stage=RIVER_STAGE.keeperDefeated;note+=' · The register is beyond the iron desk.';}
  return note;
 }
 export function campaignObjective(g:Game){
   const c=g.campaign;
   if(!c)return '';
   const p=c.expedition;
+  if(c.stage===RIVER_STAGE.complete)return 'Chapter III complete · The names point upriver';
+  if(c.stage===RIVER_STAGE.keeperDefeated)return 'Read the register in the east chamber of the Weir Archive';
+  if(c.stage===RIVER_STAGE.gateOpen)return 'Enter the Weir Archive and face the Keeper of Names';
+  if(c.stage===ESTUARY_STAGE.joined)return c.zone==='river'
+    ?'Follow the channel north to the hoist and lift the archive grille'
+    :'Go to the mooring east of the boathouse and take Neris’s ferry downriver';
   if(c.stage===5&&!cryptAccess(g))return 'Search the annealing wing for the courier’s ledger, or relight its two burners';
   if(c.stage===ESTUARY_STAGE.sluice&&!p?.freight&&!lowWater(g))return 'Cross the floating walkway and search the warehouse for the freight register';
   if(c.stage===ESTUARY_STAGE.drained){
@@ -64,10 +72,10 @@ export function campaignObjective(g:Game){
     'Turn the sluice wheel above Saltreach','Descend under the quay and find the source of the bell',
     c.bellShortcut?'Meet Lys at the mooring by the cargo boat':'Climb the bell tower stairs and unbolt the door',
     'Follow the lower quay east and close the tide gate','Return to Neris at her boathouse',
-    'Chapter III begun · Explore Saltreach with Neris',
   ][c.stage]??'';
 }
 export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='explore')return false;if(zone==='road'&&c.stage<1||zone==='glassworks'&&c.stage<2||zone==='crypts'&&!cryptAccess(g))return false;
+ if(zone==='river'&&c.stage<ESTUARY_STAGE.joined)return false;
  if(zone==='annealing'&&c.stage<2||zone==='warehouse'&&c.stage<ESTUARY_STAGE.sluice)return false;
  if(zone==='estuary'&&c.stage<ESTUARY_STAGE.trail||zone==='lockworks'&&(c.stage<ESTUARY_STAGE.drained||!lowWater(g)))return false;
  const leaving=CAMPAIGN_PATROLS.find(group=>group.zone===c.zone&&group.zone!==zone);
@@ -116,6 +124,15 @@ export function campaignAction(g:Game,action:string){const c=g.campaign;if(!c||g
      if(p.waterLow)c.sluiceLoweredAt=g.playTime;
      return true;
    }
+   if(action==='open-river-gate'){c.stage=RIVER_STAGE.gateOpen;return true;}
+   if(action==='river-letters'){p.riverLetters=true;return true;}
+   if(action==='river-register'){
+     if(c.stage!==RIVER_STAGE.keeperDefeated)return false;
+     c.stage=RIVER_STAGE.complete;
+     g.gold+=45;
+     grantXp(g,75);
+     return true;
+   }
    if(action==='part-ways'){
      if(g.heroes[0].hp<=0)return false;
      c.stage=ESTUARY_STAGE.alone;
@@ -135,6 +152,12 @@ export function campaignAction(g:Game,action:string){const c=g.campaign;if(!c||g
  if(action==='return-lantern'&&c.zone==='estuary'&&p.lantern&&!p.lanternReturned){
    p.lanternReturned=true;
    g.gold+=30;
+   c.potions=Math.min(9,c.potions+2);
+   return true;
+ }
+ if(action==='return-river-letters'&&c.zone==='estuary'&&p.riverLetters&&!p.riverLettersReturned){
+   p.riverLettersReturned=true;
+   g.gold+=35;
    c.potions=Math.min(9,c.potions+2);
    return true;
  }

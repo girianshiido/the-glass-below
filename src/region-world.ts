@@ -1,6 +1,7 @@
 import {ANNEALING,WAREHOUSE,ANNEALING_DOOR,ANNEALING_RETURN,ANNEALING_SERVICE,SERVICE_DOOR,BELL_BARRIER,EXPEDITION_FIXTURES} from './expedition-world.ts';
 import {burnersLit,cryptAccess,keeperAccess,lowWater,isFloatingWalkway} from './expedition-state.ts';
 import {ESTUARY_STAGE,ESTUARY,LOCKWORKS,ROAD_TO_ESTUARY,COASTAL_GATE,COASTAL_BRIDGE_TILES,ESTUARY_LINK,SLUICE_WHEEL,MOORING,TIDE_GATE} from './estuary-world.ts';
+import {RIVER,RIVER_STAGE,RIVER_FIXTURES,insideRiverArchive} from './river-world.ts';
 import type {Zone} from './campaign.ts';
 import type {Game} from './engine.ts';
 import {MAP as OLD_MAP,ENCOUNTERS as OLD_ENCOUNTERS,DIRECTIONS} from './world.ts';
@@ -38,7 +39,7 @@ export const REGION_WORLDS:Record<Zone,RegionWorld>={
  road:{zone:'road',map:finish(road),spawn:{x:1,y:10},direction:0,buildings:[],residents:[],entrances:[],passages:[{id:'village-return',x:0,y:10,to:'village',spawn:{x:20,y:8},direction:2,label:'Greyhaven'},{id:'glassworks-door',x:24,y:6,to:'glassworks',spawn:{x:11,y:16},direction:3,label:'Enter the glassworks'},{id:'coastal-crossing',...ROAD_TO_ESTUARY,to:'estuary',spawn:ESTUARY_LINK,direction:0,label:'Follow the causeway to Saltreach'}],encounters:[{id:'road-shards',x:6,y:10,kind:'scavenger'},{id:'road-hollow',x:13,y:8,kind:'scavenger'},{id:'road-lantern',x:20,y:6,kind:'wraith'},{id:'pine-root',x:9,y:10,kind:'scavenger'},{id:'pine-bend',x:17,y:6,kind:'scavenger'}],ceiling:0,outdoor:true},
  glassworks:{zone:'glassworks',map:finish(works),spawn:{x:11,y:16},direction:3,buildings:[],residents:[{id:'lys',name:'Lys',frame:3,x:18,y:3}],entrances:[],passages:[{id:'works-return',x:11,y:18,to:'road',spawn:{x:23,y:6},direction:2,label:'Old Pine Road'},{id:'annealing-door',...ANNEALING_DOOR,exitDirection:2,to:'annealing',spawn:ANNEALING_RETURN,direction:3,label:'Enter the annealing wing'},{id:'annealing-shortcut',...SERVICE_DOOR,exitDirection:2,to:'annealing',spawn:ANNEALING_SERVICE,direction:3,label:'Enter the annealing wing by the service passage'},{id:'crypt-stairs',x:19,y:0,to:'crypts',spawn:{x:1,y:1},direction:0,label:'Descend into the crypts'}],encounters:[{id:'furnace',kind:'wraith',x:11,y:7},{id:'kiln-crawler',kind:'scavenger',x:7,y:10},{id:'loading-bay',kind:'wraith',x:20,y:10}],ceiling:6.5,outdoor:false},
  crypts:{zone:'crypts',map:finish(crypt),spawn:{x:1,y:1},direction:0,buildings:[],residents:[],entrances:[],passages:[{id:'crypt-return',x:1,y:1,to:'glassworks',spawn:{x:19,y:1},direction:1,label:'Climb to the glassworks'},{id:'warden-stairs',x:17,y:13,to:'glassworks',spawn:{x:19,y:1},direction:1,label:'Climb to the glassworks'}],encounters:OLD_ENCOUNTERS.map(e=>({...e})),ceiling:4.3,outdoor:false},
- estuary:ESTUARY, lockworks:LOCKWORKS, annealing:ANNEALING, warehouse:WAREHOUSE,
+ estuary:ESTUARY, lockworks:LOCKWORKS, annealing:ANNEALING, warehouse:WAREHOUSE, river:RIVER,
 };
 export function regionOf(g:Game){return REGION_WORLDS[g.campaign?.zone??'crypts'];}
 export function regionWall(zone:Zone,x:number,y:number){return REGION_WORLDS[zone].map[y]?.[x]!=='.';}
@@ -46,6 +47,7 @@ export function regionObstacle(g:Game,point:Point):string|undefined {
   const zone=g.campaign?.zone;
   if(zone==='road'&&point.x===COASTAL_GATE.x&&point.y===COASTAL_GATE.y&&!coastalGateOpen(g))
     return 'The coastal bridge is locked. Speak to Elder Elara.';
+  if(zone==='river'&&insideRiverArchive(point)&&g.campaign!.stage<RIVER_STAGE.gateOpen)return 'The archive grille is down. Follow the water channel to the hoist.';
   if(zone==='estuary'&&isFloatingWalkway(point)&&lowWater(g))return 'The floating walkway sits below the quay. Raise the water at the sluice.';
   if(zone==='lockworks'&&point.x===BELL_BARRIER.x&&point.y===BELL_BARRIER.y&&!keeperAccess(g))
     return 'The bell bridge is held by the relay. Read the freight register and trace the signal.';
@@ -76,6 +78,7 @@ export function passageLocked(g:Game,p:Passage){
   if(p.id==='coastal-crossing')return !coastalGateOpen(g);
   if(p.id==='lock-stairs')return !lowWater(g);
   if(p.id==='bell-stairs')return c.stage<ESTUARY_STAGE.mooring;
+  if(p.id==='river-ferry')return c.stage<ESTUARY_STAGE.joined;
   if(p.id==='bell-shortcut')return !c.bellShortcut||!lowWater(g);
   return false;
 }
@@ -99,6 +102,7 @@ export function passageHint(g:Game,p:Passage){
     'lock-stairs':'Water covers the lower stairs.',
     'bell-stairs':'The Keeper is still guarding the tower stairs.',
     'bell-shortcut':cShortcutMessage(g),
+    'river-ferry':'Neris can take you downriver once the tide gate is secure.',
   };
   return locked[p.id]??p.label;
 }
@@ -115,6 +119,14 @@ export function nearbyFixture(g:Game,origin:Point=g.position){
       // Records can still be read after the first discovery.
       if((id==='westBurner'||id==='eastBurner'||id==='lantern')&&p?.[id])return;
       return {id,label:fixture.label};
+    }
+  }
+  if(c.zone==='river'){
+    for(const key of Object.keys(RIVER_FIXTURES) as (keyof typeof RIVER_FIXTURES)[]){
+      const fixture=RIVER_FIXTURES[key];
+      if(fixture.x!==x||fixture.y!==y)continue;
+      if(key==='open-river-gate'&&c.stage>=RIVER_STAGE.gateOpen||key==='river-letters'&&p?.riverLetters||key==='river-register'&&c.stage<RIVER_STAGE.keeperDefeated)return;
+      return {id:key,label:fixture.label};
     }
   }
   if(c.zone!=='estuary')return;
@@ -180,6 +192,10 @@ export function entranceAhead(g:Game,origin:Point=g.position){const door=nearbyE
 export function nearbyEntrance(g:Game,origin:Point=g.position){if(!g.campaign||g.phase!=='explore')return;return regionOf(g).entrances.find(p=>{const target=entrancePoint(p),[dx,dy]=DIRECTIONS[p.direction];return (origin.x-target.x)*dx+(origin.y-target.y)*dy<=0&&withinReach(g,origin,target);});}
 export function encounterPresent(g:Game,id:string){
   const stage=g.campaign?.stage??0;
+  if(g.campaign?.zone==='river'&&stage<RIVER_STAGE.gateOpen){
+    const encounter=RIVER.encounters.find(e=>e.id===id);
+    if(encounter&&insideRiverArchive(encounter))return false;
+  }
   if(id==='tide-stray'&&stage<ESTUARY_STAGE.alone)return false;
   return !g.cleared.has(id)||g.roaming.has(id);
 }

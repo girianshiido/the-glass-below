@@ -2,6 +2,7 @@ import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,ANNEALING_DOOR,SERVICE
 import {isFloatingWalkway} from './expedition-state.ts';
 import {BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE,COASTAL_GATE,COASTAL_SHORE_Y,COASTAL_BRIDGE_TILES,ROAD_TO_ESTUARY,ESTUARY_LINK} from './estuary-world.ts';
 import {REGION_WORLDS,regionWall,VILLAGE_DETAILS,trailCoverage,regionOffset,regionRotation} from './region-world.ts';
+import {insideRiverArchive,RIVER_GATE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RIVER_REGISTER,RIVER_LAMPS} from './river-world.ts';
 import {DIRECTIONS} from './world.ts';
 import type {Zone} from './campaign.ts';
 export type Vec=[number,number,number];
@@ -28,8 +29,9 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   quad(grass,[edgeX,-.07,edgeZ],[150,-.07,edgeZ],[150,-.07,150],[edgeX,-.07,150],[0,1,0],[0,0,13,20]);for(let k=0;k<26;k++){const a=k*Math.PI*2/26,r=150+10*Math.sin(k*9);cone(mountain,20*CELL+Math.cos(a)*r,8*CELL+Math.sin(a)*r,-4,23+9*Math.sin(k*4),25+12*Math.sin(k*7),6);}}
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   if(regionWall(zone,x,y)&&!(zone==='village'&&VILLAGE_DETAILS.some(([px,py])=>px===x&&py===y)))continue;const l=(x-.5)*CELL,r=(x+.5)*CELL,t=(y-.5)*CELL,b=(y+.5)*CELL;
-  const ground=zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
-  if(!w.outdoor){quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);for(const[dx,dy]of [[0,-1],[0,1],[-1,0],[1,0]]){
+  const riverBank=zone==='river'&&!insideRiverArchive({x,y});
+  const ground=riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
+  if(!w.outdoor||zone==='river'&&!riverBank){quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);for(const[dx,dy]of [[0,-1],[0,1],[-1,0],[1,0]]){
    if(!regionWall(zone,x+dx,y+dy))continue;
    const edgeDoor=w.passages.find(p=>{
      if(p.exitDirection===undefined||p.x!==x||p.y!==y)return false;
@@ -113,6 +115,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='lockworks')lockworksArchitecture(groups);
  if(zone==='annealing')annealingArchitecture(groups);
  if(zone==='warehouse')warehouseArchitecture(groups);
+ if(zone==='river')riverArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -220,6 +223,98 @@ export function coastalGateLeaves(dx:number,dz:number,open:boolean){
   return mesh;
 }
 
+function ferry(groups:Record<Material,number[]>,x:number,z:number){
+  const {wood,roof,metal,ember}=groups;
+  for(let i=-7;i<=7;i++){
+    const halfWidth=.9*(1-(i/8)**2),cz=z+i*.36;
+    for(const side of [-1,1])box(wood,x+side*halfWidth,-.57,cz,.15,.69,.39);
+    box(roof,x,-.24,cz,halfWidth*2,.12,.39);
+  }
+  for(const dz of [-1.16,0,1.1])box(wood,x,-.04,z+dz,1.48,.13,.31);
+  box(metal,x,0,z+1.72,.075,.88,.075);
+  box(ember,x,.84,z+1.72,.17,.23,.17);
+  box(metal,x,1.07,z+1.72,.22,.07,.22);
+}
+
+function riverArchitecture(groups:Record<Material,number[]>){
+  const {sea,fieldstone,cutstone,wood,glass,cliff,leaf,metal,ember,roof,mountain}=groups;
+  quad(sea,[-135,-.65,-125],[170,-.65,-125],[170,-.65,125],[-135,-.65,125],[0,1,0],[0,0,36,38]);
+  for(let i=0;i<10;i++){
+    const x=-22+i*14,z=-6+3*Math.sin(i*1.63);
+    cylinder(leaf,x,z,-.71,3.2+1.2*Math.sin(i*3.31),.40,9);
+    cone(mountain,x+5,-42-6*Math.cos(i),-2,12+4*Math.sin(i),9+4*Math.cos(i*4),7);
+  }
+  const map=REGION_WORLDS.river.map;
+  for(let y=0;y<map.length;y++)for(let x=0;x<RIVER_GATE.x;x++){
+    if(regionWall('river',x,y))continue;
+    const wx=x*CELL,wz=y*CELL,deck=y===RIVER_FERRY.y&&x<5;
+    box(deck?wood:fieldstone,wx,-.88,wz,CELL-.016,.86,CELL-.016);
+    for(const [dx,dy] of DIRECTIONS){
+      if(!regionWall('river',x+dx,y+dy))continue;
+      const ex=wx+dx*(CELL*.5-.12),ez=wz+dy*(CELL*.5-.12);
+      if(deck){
+        cylinder(wood,ex,ez,-.78,.095,1.35,8);
+        continue;
+      }
+      box(cutstone,ex,-.12,ez,dx?.24:CELL,.24,dy?.24:CELL);
+      for(let i=0;i<3;i++){
+        const shift=.33*Math.sin(7*x+4*y+i*13);
+        const rx=ex+dx*.44+dy*(i*.67-.62+shift);
+        const rz=ez+dy*.44+dx*(i*.67-.62+shift);
+        cone(leaf,rx,rz,-.55,.11,.66+.27*Math.cos(rx*131+rz),4);
+      }
+    }
+  }
+  ferry(groups,(RIVER_FERRY.x-.83)*CELL,RIVER_FERRY.y*CELL);
+  const gx=(RIVER_GATE.x-.5)*CELL,gz=RIVER_GATE.y*CELL;
+  for(const side of [-1,1]){
+    box(fieldstone,gx+.16,-.75,gz+side*4.62,1.16,6,6.76);
+    box(cutstone,gx-.25,0,gz+side*1.21,.78,3.43,.34);
+    box(cliff,gx+.5,-.6,gz+side*7.85,1.8,6.25,1.4);
+    box(cutstone,gx-.51,3.66,gz+side*2.43,.18,1.18,1.24);
+    box(glass,gx-.63,3.76,gz+side*2.43,.07,.95,1.05);
+  }
+  box(cutstone,gx,3.21,gz,1.08,.26,2.75);
+  box(fieldstone,gx+.25,3.46,gz,1.22,1.8,2.95);
+  box(roof,gx+.28,5.2,gz,2.15,.32,16.45);
+
+  const hx=RIVER_LEVER.x*CELL,hz=(RIVER_LEVER.y-.55)*CELL;
+  box(fieldstone,hx,-.05,hz,1.7,.9,.75);
+  box(cutstone,hx,.79,hz,1.85,.18,.9);
+  for(const side of [-1,1])box(wood,hx+side*.7,.96,hz,.18,1.1,.23);
+  box(wood,hx,1.76,hz,1.54,.18,.25);
+  for(let i=0;i<12;i++){
+    const angle=i*Math.PI/6;
+    box(metal,hx+.36*Math.cos(angle),1.29+.36*Math.sin(angle),hz+.2,.16,.16,.11);
+  }
+  box(metal,hx,1.62,hz+.2,.07,.66,.14);
+  box(ember,hx+.83,1.19,hz+.36,.16,.31,.16);
+
+  for(const x of [24.5,27.45,30.85]){
+    const y=x>30?7.2:2.24;
+    box(wood,x*CELL,0,y*CELL,1.75,2.52,.67);
+    for(let shelf=0;shelf<4;shelf++){
+      const top=.28+shelf*.56;
+      box(cutstone,x*CELL,top,(y+.10)*CELL,1.78,.07,.54);
+      for(let book=0;book<5;book++){
+        const h=.15+.17*Math.abs(Math.sin(x*book+shelf*8));
+        box(book%2===0?metal:wood,x*CELL-.6+book*.29,top+.07,(y+.17)*CELL,.24,h,.2);
+      }
+    }
+  }
+  const rx=RIVER_REGISTER.x*CELL,rz=RIVER_REGISTER.y*CELL-.78;
+  box(wood,rx,.01,rz,1.4,.93,.77);
+  box(cutstone,rx,.93,rz,1.54,.085,.85);
+  box(metal,rx,1.025,rz,.61,.075,.39);
+  box(cutstone,rx,1.096,rz,.57,.055,.37);
+  for(const lamp of RIVER_LAMPS){
+    const x=lamp.x*CELL,z=lamp.y*CELL;
+    box(metal,x,1.79,z,.31,.58,.29);
+    box(ember,x,1.9,z,.26,.28,.32);
+    box(metal,x,2.34,z,.40,.105,.39);
+  }
+}
+
 function estuaryArchitecture(groups:Record<Material,number[]>){
   const {sea,fieldstone,wood,roof,mountain,metal,brick,ember,cutstone}=groups;
   // The stone causeway and quay stand above the open estuary.
@@ -261,6 +356,9 @@ function estuaryArchitecture(groups:Record<Material,number[]>){
     box(metal,warehouseX-2.69,2.2,warehouseZ+side*2.7,.11,1.03,1.25);
     box(ember,warehouseX-2.75,2.33,warehouseZ+side*2.7,.1,.41,.48);
   }
+  const jettyX=SALTREACH_FERRY.x*CELL,jettyZ=SALTREACH_FERRY.y*CELL;
+  for(const d of [-.96,.96])cylinder(wood,jettyX+1.08,jettyZ+d,-.75,.115,1.42,10);
+  ferry(groups,jettyX+2.18,jettyZ);
   // Bell tower with a visible bronze bell recessed below its roof.
   const tx=BELL_STEPS.x*CELL,tz=(BELL_STEPS.y-1.19)*CELL;
   box(fieldstone,tx,0,tz,3.45,5.15,3.50);

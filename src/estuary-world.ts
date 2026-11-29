@@ -1,4 +1,5 @@
 import {roomMap,FLOATING_WALKWAY} from './expedition-world.ts';
+import {SALTREACH_FERRY} from './river-world.ts';
 import type {Building, RegionWorld} from './region-world.ts';
 
 const estuaryBuildings: Building[] = [
@@ -27,13 +28,14 @@ export const LOCK_STAIRS = {x:21,y:5};
 
 export const ESTUARY: RegionWorld = {
   zone:'estuary',
-  map:roomMap(31,17,[[0,12,9,1],[4,11,2,1],[7,11,4,1],[9,6,13,9],[19,2,1,5],[19,3,4,2],[21,5,1,1],[22,9,2,2],[20,14,5,1],[24,9,6,1]],estuaryBuildings),
+  map:roomMap(31,17,[[0,12,9,1],[4,11,2,1],[7,11,4,1],[9,6,13,9],[19,2,1,5],[19,3,4,2],[21,5,1,1],[22,9,2,3],[20,14,5,1],[24,9,6,1]],estuaryBuildings),
   spawn:{x:1,y:12}, direction:0, outdoor:true, ceiling:0,
   buildings:estuaryBuildings, residents:[], entrances:[{id:'neris',x:11,y:9,direction:3}],
   passages:[
     {id:'estuary-return',...ESTUARY_LINK,to:'road',spawn:ROAD_TO_ESTUARY,direction:1,label:'Old Pine Road'},
     {id:'lock-stairs',...LOCK_STAIRS,to:'lockworks',spawn:{x:2,y:11},direction:3,label:'Descend beneath the quay'},
     {id:'warehouse-walkway',x:FLOATING_WALKWAY.end,y:FLOATING_WALKWAY.y,to:'warehouse',spawn:{x:3,y:14},direction:3,label:'Enter the bonded warehouse'},
+    {id:'river-ferry',...SALTREACH_FERRY,to:'river',spawn:{x:2,y:12},direction:0,exitDirection:0,label:'Take the ferry downriver'},
     {id:'bell-shortcut',...BELL_STEPS,to:'lockworks',spawn:{x:13,y:1},direction:2,label:'Descend the bell tower stairs'},
   ],
   encounters:[

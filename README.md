@@ -43,6 +43,10 @@ Lys stays with Kael through the Drowned Lock. The opening of Chapter III include
 
 Armoured enemies take reduced damage until Fracture breaks their shell. Some wraiths alternate ordinary attacks and a clearly marked riposte stance. Interrupting a riposte inflicts immediate damage on the caster.
 
+## Chapter III · The River of Names
+
+After Neris joins, take her ferry from the east jetty at Saltreach to Mudlark Reach. Follow the embankment to the hoist and raise the grille to enter the Weir Archive. The Keeper of Names alternates sweeping attacks with a riposte stance. Beyond it lies the barge’s destination and a clue from Lys. An optional mail bundle from the southern inlet can be delivered at Neris’s boathouse. The ferry runs in both directions, and the party carries its current HP and MP across the river.
+
 ## Returning patrols
 
 Old Pine Road has five initial encounters. Three still count towards Elara's commission. The glassworks has two new threats along its side aisles. Ordinary sites can repopulate after **20 seconds of active play outside the sector and out of sight**. Up to two returning patrols can be active in each campaign area independently. Story encounters stay cleared and returning patrols never undo quest progress. They grant reduced rewards of 10 shards and 12 XP.
