@@ -47,6 +47,10 @@ Armoured enemies take reduced damage until Fracture breaks their shell. Some wra
 
 After Neris joins, take her ferry from the east jetty at Saltreach to Mudlark Reach. Follow the embankment to the hoist and raise the grille to enter the Weir Archive. The Keeper of Names alternates sweeping attacks with a riposte stance. Beyond it lies the barge’s destination and a clue from Lys. An optional mail bundle from the southern inlet can be delivered at Neris’s boathouse. The ferry runs in both directions, and the party carries its current HP and MP across the river.
 
+## Chapter IV · The White Pilings
+
+After reading the register in the Weir Archive, follow the passage north from the witness room to the canal skiff. It lands near Lys’s camp. Two causeways lead to the counterweights that lift the siphon station's grille. The Undertow Warden alternates a targeted Anchor Blow with a party-wide Undertow. Fracture interrupts the first, and Neris’s Breakwater softens the second. The camp offers a paid rest and the skiff runs both ways.
+
 ## Returning patrols
 
 Old Pine Road has five initial encounters. Three still count towards Elara's commission. The glassworks has two new threats along its side aisles. Ordinary sites can repopulate after **20 seconds of active play outside the sector and out of sight**. Up to two returning patrols can be active in each campaign area independently. Story encounters stay cleared and returning patrols never undo quest progress. They grant reduced rewards of 10 shards and 12 XP.

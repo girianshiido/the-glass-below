@@ -5,6 +5,7 @@ import {FLOATING_WALKWAY} from './expedition-world.ts';
 export const EXPEDITION_FLAGS=[
   'ledger','westBurner','eastBurner','courierReported','freight','signal','relayAligned','culvert','lantern','lanternReturned',
   'priorCryptAccess','priorKeeperAccess','riverLetters','riverLettersReturned',
+  'northRatchet','southRatchet','pilingsStock',
 ] as const;
 
 export type ExpeditionProgress=Partial<Record<typeof EXPEDITION_FLAGS[number],boolean>> & {
@@ -30,6 +31,11 @@ export function keeperAccess(g:Game){
 export function lowWater(g:Game){
   const c=g.campaign;
   return c?.expedition?.waterLow??((c?.stage??0)>=10);
+}
+
+export function pilingsGateOpen(g:Game){
+  const progress=g.campaign?.expedition;
+  return !!(progress?.northRatchet&&progress.southRatchet);
 }
 
 export function isFloatingWalkway({x,y}:Point){

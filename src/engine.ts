@@ -58,6 +58,7 @@ export function beginBattle(g:Game,encounter:EncounterDef){
   g.heroes.forEach(h=>h.clock=0);g.feedback=[];g.phase='combat';
   g.message=encounter.tactic==='shell'?'Fracture breaks the creature’s shell. Ordinary blows glance off.'
     :encounter.tactic==='riposte'?'The creature punishes interruptions during Riposte stance. Let its normal attack pattern guide you.'
+    :encounter.tactic==='undertow'?'Interrupt the anchor blow. Use Breakwater to brace for Undertow.'
     :d.tip;return true;
 }
 export function encounterAhead(g:Game){
@@ -122,6 +123,13 @@ export function skillPower(g:Game,skill:Skill){const level=g.campaign?.level??1;
   case 'breakwater':return 8;
 }}
 export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=SKILLS[skill];return g.phase==='combat'&&!!b&&partySkills(g).includes(skill)&&g.heroes[d.hero].hp>0&&g.heroes[d.hero].mp>=d.cost&&b.cooldowns[skill]<=0&&(!checkGlobal||b.globalCooldown<=0)&&!!livingTarget(g);}
+export function enemyStrike(enemy:Enemy){
+  if(enemy.tactic==='undertow'){
+    if(enemy.attackCount%2===0)return {name:'Undertow',party:true,multiplier:1.28,interruptible:false};
+    return {name:'Anchor Blow',party:false,multiplier:1,interruptible:true};
+  }
+  return {name:CREATURES[enemy.kind].skill,party:enemy.kind==='sentinel',multiplier:1,interruptible:true};
+}
 function strikeHero(g:Game,e:Enemy,index:number,multiplier=1){
   const hero=g.heroes[index],b=g.battle!;
   const armor=g.campaign?.armor==='warden'?3:0;
@@ -145,7 +153,8 @@ function execute(g:Game,skill:Skill){
     const h=g.heroes.filter(h=>h.hp>0).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
     const amount=Math.min(skillPower(g,'heal'),h.maxHp-h.hp);h.hp+=amount;emit(g,'heal',`+${amount}`,undefined,g.heroes.indexOf(h));
   }else{
-    const interrupted=enemy.windup>0;
+    const braced=enemy.windup>0&&!enemyStrike(enemy).interruptible;
+    const interrupted=enemy.windup>0&&!braced;
     const counter=interrupted&&enemy.riposte;
     const broken=skill==='fracture'&&enemy.shell;
     if(broken)enemy.shell=false;
@@ -155,8 +164,8 @@ function execute(g:Game,skill:Skill){
       enemy.riposte=false;
     }
     if(skill==='frost'){
-      enemy.frozen=!counter;
-      if(!counter)enemy.stunned=2;
+      enemy.frozen=!counter&&!braced;
+      if(enemy.frozen)enemy.stunned=2;
       damage(g,enemy,skillPower(g,'frost'),'ice');
     }else{
       enemy.frozen=false;
@@ -169,7 +178,7 @@ function execute(g:Game,skill:Skill){
       strikeHero(g,enemy,d.hero,1.65);
       b.shield=0;
       g.message=`${enemy.name} ripostes against ${hero.name}!`;
-    }else g.message=broken?'The shell shatters!':interrupted?'Attack interrupted!':`${d.name} hits its target.`;
+    }else g.message=broken?'The shell shatters!':braced?'The surge keeps building. Brace with Breakwater.':interrupted?'Attack interrupted!':`${d.name} hits its target.`;
   }
   resolve(g);return true;
 }
@@ -194,7 +203,7 @@ function resolve(g:Game){
     const shards=b.enemies[0].kind==='sentinel'?100:returning?10:20;
     g.gold+=shards;
     const advancement=campaignVictory(g,b.encounter,returning);
-    const result=b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
+    const result=b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
     g.message=`${result} · +${shards} shards`+(advancement?' · '+advancement:'');
   }else if(g.heroes.every((h,i)=>!activeHero(g,i)||h.hp<=0)){g.phase='defeat';b.paused=false;b.queue=[];g.message='Your expedition ends here. Return to the last saved checkpoint.';}
   else b.target=visibleEnemy(b).id;
@@ -224,8 +233,9 @@ export function tick(g:Game,dt:number){
         e.windup=Math.max(0,e.windup-step);
         if(e.windup===0){
           e.strikeAt=b.time;const living=g.heroes.map((h,i)=>({h,i})).filter(({h,i})=>h.hp>0&&activeHero(g,i));
-          const targets=e.kind==='sentinel'?living:[living.find(({i})=>i===e.target)??living[0]];
-          for(const {i} of targets)strikeHero(g,e,i);
+          const strike=enemyStrike(e);
+          const targets=strike.party?living:[living.find(({i})=>i===e.target)??living[0]];
+          for(const {i} of targets)strikeHero(g,e,i,strike.multiplier);
           e.riposte=false;
           b.shield=0;e.target=activeHero(g,1)?(e.target+1)%2:0;e.clock=0;resolve(g);if(g.phase!=='combat')break;
         }

@@ -1,7 +1,8 @@
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,SERVICE_DOOR} from './expedition-world.ts';
-import {keeperAccess,lowWater,isFloatingWalkway,burnersLit} from './expedition-state.ts';
+import {keeperAccess,lowWater,isFloatingWalkway,burnersLit,pilingsGateOpen} from './expedition-state.ts';
 import {ESTUARY_STAGE,BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE} from './estuary-world.ts';
 import {RIVER_GATE,RIVER_LAMPS,RIVER_LETTERS,RIVER_STAGE,RIVER_FIXTURES} from './river-world.ts';
+import {PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LAMPS} from './pilings-world.ts';
 import {CRYPT_TORCHES,TORCH_HEIGHT} from './scene-lights.ts';
 import {regionGeometry,appendInScene,coastalGateLeaves,COLORS,box as regionBox,quad as regionQuad} from './region-geometry.ts';
 import type {Material} from './region-geometry.ts';
@@ -228,12 +229,14 @@ export class DungeonRenderer {
     const yaw=camera.yaw+regionRotation(region.zone)*Math.PI/2;
     const outdoor=region.outdoor,coastalExterior=isCoastalOutdoor(region.zone),workshop=isGlassworksInterior(region.zone);
     const river=region.zone==='river';
-    const daylight=outdoor?(river?Math.max(0,Math.min(1,(RIVER_GATE.x+.5-camera.x)/2)):1):0;
+    const pilings=region.zone==='pilings';
+    const indoorEdge=river?RIVER_GATE.x:pilings?PILINGS_GATE.x:undefined;
+    const daylight=outdoor?(indoorEdge===undefined?1:Math.max(0,Math.min(1,(indoorEdge+.5-camera.x)/2))):0;
     const fog:Vec=outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
     gl.clearColor(...fog,1);gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
     const lights:Vec[]=region.zone==='crypts'?CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL])
       :workshop?this.workshopLights(g):region.zone==='lockworks'?[[2.4*CELL,1.5,9*CELL],[8.4*CELL,1.5,6*CELL],[12.4*CELL,1.5,5*CELL],[12.4*CELL,1.5,3*CELL],[16.4*CELL,1.5,8*CELL],[21.4*CELL,1.5,10*CELL],[23.4*CELL,1.5,14*CELL]]
-      :river?RIVER_LAMPS.map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
+      :river||pilings?(pilings?PILINGS_LAMPS:RIVER_LAMPS).map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
     const encounter=battle?encounterDefinition(battle.encounter):undefined;
     const advance=battle?Math.max(0,...battle.enemies.map(e=>{const age=battle.time-e.strikeAt;return age>=0&&age<.3?Math.sin(age/.3*Math.PI)*.22:0;})):0;
     const target=encounter&&battle?regionScenePoint(region.zone,battlePosition(g.position,encounter,battle.time)):undefined;
@@ -385,6 +388,24 @@ export class DungeonRenderer {
         regionBox(glow,x,.13,z,.23,.26,.22);
       }
     }
+    if(c.zone==='pilings'){
+      const x=(PILINGS_GATE.x-.5)*CELL,z=PILINGS_GATE.y*CELL;
+      if(!pilingsGateOpen(g))barred(x,z,true);
+      else{
+        for(let bar=-4;bar<=4;bar++)regionBox(iron,x,3.47,z+bar*.25,.095,.8,.13);
+        regionBox(iron,x,3.47,z,.14,.11,2.1);
+      }
+      for(const [index,id] of (['northRatchet','southRatchet'] as const).entries()){
+        const fixture=PILINGS_FIXTURES[id];
+        const cx=fixture.x*CELL,cz=fixture.y*CELL+(index?1:-1)*.8;
+        regionBox(p?.[id]?glow:iron,cx,.77,cz+(index?-.44:.44),.27,.13,.11);
+      }
+      if(!p?.pilingsStock){
+        const {x,y}=PILINGS_FIXTURES['pilings-stock'];
+        regionBox(iron,x*CELL,0,(y-.36)*CELL,1.03,.54,.67);
+        regionBox(glow,x*CELL,.31,(y-.36)*CELL+.35,.14,.11,.065);
+      }
+    }
     if(c.zone==='river'){
       const x=(RIVER_GATE.x-.5)*CELL,z=RIVER_GATE.y*CELL;
       if(c.stage<RIVER_STAGE.gateOpen)barred(x,z,true);
@@ -432,6 +453,10 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     }
     const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
+    if(region?.zone==='pilings'){
+      if(Object.values(PILINGS_FIXTURES).some(f=>same(f,p)))color='#e2c476';
+      if(same(p,PILINGS_GATE)&&!pilingsGateOpen(g))color='#c8885a';
+    }
     if(region?.zone==='river'){
       if(Object.values(RIVER_FIXTURES).some(f=>same(f,p)))color='#e2c476';
       if(same(p,RIVER_GATE)&&g.campaign!.stage<RIVER_STAGE.gateOpen)color='#c8885a';

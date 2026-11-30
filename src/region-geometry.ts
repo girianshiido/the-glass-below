@@ -3,6 +3,7 @@ import {isFloatingWalkway} from './expedition-state.ts';
 import {BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE,COASTAL_GATE,COASTAL_SHORE_Y,COASTAL_BRIDGE_TILES,ROAD_TO_ESTUARY,ESTUARY_LINK} from './estuary-world.ts';
 import {REGION_WORLDS,regionWall,VILLAGE_DETAILS,trailCoverage,regionOffset,regionRotation} from './region-world.ts';
 import {insideRiverArchive,RIVER_GATE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RIVER_REGISTER,RIVER_LAMPS} from './river-world.ts';
+import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_GATE,PILINGS_FIXTURES,PILINGS_LAMPS,insidePilingsStation} from './pilings-world.ts';
 import {DIRECTIONS} from './world.ts';
 import type {Zone} from './campaign.ts';
 export type Vec=[number,number,number];
@@ -31,12 +32,13 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   const l=(x-.5)*CELL,r=(x+.5)*CELL,t=(y-.5)*CELL,b=(y+.5)*CELL;
   const walkable=!regionWall(zone,x,y);
   const riverBank=zone==='river'&&!insideRiverArchive({x,y});
-  const indoors=!w.outdoor||zone==='river'&&!riverBank;
+  const pilingsBank=zone==='pilings'&&!insidePilingsStation({x,y});
+  const indoors=!w.outdoor||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank;
   const glassworksHall=zone==='glassworks'&&x>0&&x<width-1&&y>0&&y<height-1;
   // A blocked furnace or pillar tile still has a ceiling above it.
   if(indoors&&(walkable||glassworksHall))quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
   if(!walkable&&!(zone==='village'&&VILLAGE_DETAILS.some(([px,py])=>px===x&&py===y)))continue;
-  const ground=riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
+  const ground=pilingsBank?(x<4?wood:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
   if(indoors){for(const[dx,dy]of [[0,-1],[0,1],[-1,0],[1,0]]){
    if(!regionWall(zone,x+dx,y+dy))continue;
    const edgeDoor=w.passages.find(p=>{
@@ -122,6 +124,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='annealing')annealingArchitecture(groups);
  if(zone==='warehouse')warehouseArchitecture(groups);
  if(zone==='river')riverArchitecture(groups);
+ if(zone==='pilings')pilingsArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -272,6 +275,9 @@ function riverArchitecture(groups:Record<Material,number[]>){
     }
   }
   ferry(groups,(RIVER_FERRY.x-.83)*CELL,RIVER_FERRY.y*CELL);
+  const dockX=ARCHIVE_LANDING.x*CELL,dockZ=ARCHIVE_LANDING.y*CELL;
+  for(const dx of [-1.17,1.17])cylinder(wood,dockX+dx,dockZ-1.11,-.69,.125,1.6,10);
+  ferry(groups,dockX+1.31,dockZ-3.51);
   const gx=(RIVER_GATE.x-.5)*CELL,gz=RIVER_GATE.y*CELL;
   for(const side of [-1,1]){
     box(fieldstone,gx+.16,-.75,gz+side*4.62,1.16,6,6.76);
@@ -318,6 +324,101 @@ function riverArchitecture(groups:Record<Material,number[]>){
     box(metal,x,1.79,z,.31,.58,.29);
     box(ember,x,1.9,z,.26,.28,.32);
     box(metal,x,2.34,z,.40,.105,.39);
+  }
+}
+
+function pilingsArchitecture(groups:Record<Material,number[]>){
+  const {sea,fieldstone,cutstone,wood,roof,leaf,metal,ember,mountain,coolglass,brick}=groups;
+  quad(sea,[-120,-.69,-120],[180,-.69,-120],[180,-.69,145],[-120,-.69,145],[0,1,0],[0,0,42,38]);
+  for(let i=0;i<20;i++){
+    const angle=i*Math.PI*.1;
+    const distance=108+12*Math.sin(i*4);
+    cone(mountain,44+Math.cos(angle)*distance,28+Math.sin(angle)*distance,-2,15+6*Math.cos(i),12+8*Math.sin(i*5),7);
+  }
+  const map=REGION_WORLDS.pilings.map;
+  for(let y=0;y<map.length;y++)for(let x=0;x<PILINGS_GATE.x;x++){
+    if(regionWall('pilings',x,y))continue;
+    const wx=x*CELL,wz=y*CELL;
+    box(x<4?wood:fieldstone,wx,-.86,wz,CELL-.012,.85,CELL-.012);
+    for(const [dx,dy] of DIRECTIONS){
+      if(!regionWall('pilings',x+dx,y+dy))continue;
+      const ex=wx+dx*1.21,ez=wz+dy*1.21;
+      if(x<4||((x+y)%3===1)){
+        const high=x<4?.55:.31;
+        cylinder(x<4?wood:cutstone,ex,ez,-.86,.13,.86+high,9);
+      }
+      if(x>=4){
+        box(fieldstone,ex,-.07,ez,dx?.28:CELL,.19,dy?.28:CELL);
+        for(let i=0;i<3;i++){
+          const offset=(i-1)*.65;
+          const rx=ex+dx*.33+dy*offset,rz=ez+dy*.33+dx*offset;
+          cone(leaf,rx,rz,-.54,.11,.62+.27*Math.sin(rx*19+rz*7),4);
+        }
+      }
+    }
+  }
+  ferry(groups,(PILINGS_DOCK.x-.86)*CELL,PILINGS_DOCK.y*CELL);
+  // Tall limewashed piles frame the two branches and the station across the cut.
+  for(const [px,py] of [[4,7],[5,7.3],[9.8,8.2],[11,8.35],[5.3,14.4],[6.1,14.5],[10.9,14.1],[12,14.22],[12.9,8.6],[13.84,8.5]]){
+    const x=px*CELL,z=py*CELL,h=2.45+.49*Math.sin(px*13+py);
+    cylinder(fieldstone,x,z,-.75,.41,.61,9);
+    cylinder(cutstone,x,z,-.19,.25,h,9);
+    cone(cutstone,x,z,h-.19,.28,.24,9);
+    for(const y of [.34,1.4])cylinder(metal,x,z,y,.265,.055,9);
+  }
+  const gx=(PILINGS_GATE.x-.5)*CELL,gz=PILINGS_GATE.y*CELL;
+  for(const side of [-1,1]){
+    box(fieldstone,gx+.4,-.79,gz+side*4.25,2.4,6.42,5.9);
+    box(cutstone,gx-.8,0,gz+side*1.28,.6,3.8,.33);
+    box(cutstone,gx-.87,2.8,gz+side*3.47,.18,1.44,.94);
+    box(coolglass,gx-.98,2.94,gz+side*3.47,.06,1.17,.72);
+    box(fieldstone,gx-.41,-.49,gz+side*6.66,1.19,4.55,.97);
+    cone(roof,gx-.41,gz+side*6.66,4.02,.92,1.05,6);
+  }
+  box(cutstone,gx-.14,3.45,gz,2.35,.37,2.65);
+  box(fieldstone,gx+.33,3.82,gz,2.44,1.81,2.75);
+  box(roof,gx+.32,5.62,gz,2.91,.37,14.5);
+
+  for(const [index,id] of (['northRatchet','southRatchet'] as const).entries()){
+    const p=PILINGS_FIXTURES[id],x=p.x*CELL,z=p.y*CELL+(index?1:-1)*.8;
+    box(fieldstone,x,0,z,2.2,.96,.78);
+    box(cutstone,x,.94,z,2.32,.19,.91);
+    for(const dx of [-.75,.75])box(wood,x+dx,1.12,z,.2,1.75,.26);
+    box(wood,x,2.78,z,1.74,.22,.32);
+    cylinder(metal,x,z,1.13,.37,1.04,12);
+    for(const dx of [-.48,.48])box(metal,x+dx,1.44,z,.055,1.38,.05);
+  }
+  const camp=PILINGS_FIXTURES['pilings-camp'],cx=camp.x*CELL,cz=camp.y*CELL+.83;
+  for(const dx of [-.79,.79]){
+    box(wood,cx+dx,0,cz,.17,1.92,.17);
+    box(wood,cx+dx*.71,.05,cz-.51,.4,.34,.49);
+  }
+  box(wood,cx,1.79,cz,1.8,.19,.24);
+  cylinder(brick,cx,cz,.01,.35,.13,10);
+  cone(ember,cx,cz,.13,.17,.35,7);
+
+  // Turbine housings and pipes stand against the hall walls.
+  for(const [px,py] of [[22.66,7.15],[22.66,15.08],[26.7,7.91],[26.7,14.35]]){
+    const x=px*CELL,z=py*CELL;
+    cylinder(fieldstone,x,z,0,.81,.45,13);
+    cylinder(metal,x,z,.45,.65,2.97,13);
+    cylinder(cutstone,x,z,3.31,.72,.24,13);
+    box(metal,x,3.55,z,.38,1.9,.38);
+  }
+  for(const z of [8.64,13.42]){
+    box(metal,24.5*CELL,4.45,z*CELL,12.4,.59,.65);
+    box(wood,24.5*CELL,4.29,z*CELL,12.5,.13,.92);
+  }
+  const witness=PILINGS_FIXTURES['pilings-memory'],wx=witness.x*CELL,wz=witness.y*CELL-.81;
+  box(fieldstone,wx,0,wz,1.53,.81,.76);
+  box(wood,wx,.82,wz,1.73,.14,.87);
+  cylinder(cutstone,wx,wz,.97,.36,.15,16);
+  cylinder(coolglass,wx,wz,1.1,.22,.68,16);
+  cylinder(metal,wx,wz,1.75,.25,.13,16);
+  for(const {x,y} of PILINGS_LAMPS){
+    box(metal,x*CELL,1.85,y*CELL,.24,.53,.27);
+    box(ember,x*CELL,2,y*CELL,.28,.28,.29);
+    box(metal,x*CELL,2.35,y*CELL,.36,.1,.36);
   }
 }
 

@@ -147,3 +147,31 @@ test('The riposte windup retaliates against the interrupter and the next normal 
  assert.equal(g.heroes[0].hp,after);
  assert.equal(e.windup,0);
 });
+
+test('Undertow remains charged through Fracture and Breakwater protects both heroes',()=>{
+ const g=fresh();
+ Object.assign(g.campaign,{stage:19,recruited:true,zone:'pilings',level:8,expedition:{northRatchet:true,southRatchet:true}});
+ refreshStats(g);
+ for(const hero of g.heroes){hero.hp=hero.maxHp;hero.mp=hero.maxMp;}
+ const warden=CAMPAIGN_ENCOUNTERS.find(e=>e.id==='pilings-warden');
+ assert(beginBattle(g,warden));
+ const e=g.battle.enemies[0];
+ function prepareStrike(){
+   for(let frame=0;frame<60*10&&e.windup===0;frame++)tick(g,1/60);
+   assert(e.windup>0);
+ }
+ prepareStrike();
+ assert(useSkill(g,'fracture'));
+ assert.equal(e.windup,0);
+ prepareStrike();
+ const windup=e.windup;
+ for(let frame=0;frame<55;frame++)tick(g,1/60);
+ assert(useSkill(g,'fracture'));
+ assert(e.windup>0&&e.windup<windup);
+ for(let frame=0;frame<41;frame++)tick(g,1/60);
+ assert(useSkill(g,'breakwater'));
+ const before=g.heroes.map(h=>h.hp);
+ while(e.windup>0)tick(g,1/60);
+ assert.deepEqual(g.heroes.map((h,i)=>before[i]-h.hp),[49,49]);
+ assert.equal(g.battle.shield,0);
+});

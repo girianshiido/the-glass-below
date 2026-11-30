@@ -1,10 +1,11 @@
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
 import {campaignAction,campaignObjective,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
+import {PILINGS_STAGE} from './pilings-world.ts';
 import {RIVER_STAGE} from './river-world.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void){
@@ -48,7 +49,45 @@ export class ChapterUI{
      +'<p class="dialog-intro">Tucked between the pages is a strip of cloth tied in Lys’s knot. In her hand, it reads: “I found the barge empty. He was here. I took the north channel.”</p>'
      +this.dialogue('N','“The White Pilings mark the mouth of a canal. It hasn’t been on a chart in years. My father used to take me there.”')
      +(completed?'<p class="reward-line">Chapter III complete · +45 shards · +75 XP</p>':'')
-     +'<button class="primary" data-chapter="walk">Return to the ferry</button>');
+     +'<button class="primary" data-chapter="walk">Look for the north landing</button>');
+   return;
+ }
+ if(action==='lys-pilings'){
+   if(campaignAction(g,action)){
+     this.changed();
+     this.show('Chapter IV · The White Pilings',
+       this.dialogue('L','“Merrin made it this far. I found his knife wedged into the grille. He leaves it when he needs both hands but means to come back.”')
+       +this.dialogue('N','“The old siphon has two counterweights, one on each bank of the cut. Lift both and we can get inside.”')
+       +'<button class="primary" data-chapter="walk">Follow the causeways</button>');
+   }else this.show('Lys',this.dialogue('L',c.stage>=PILINGS_STAGE.complete
+     ?'“I’ll see those people home. Find Merrin before the bell puts him back to work.”'
+     :'“I’ll keep the lantern lit. Try the stone tracks north and south of the camp.”'));
+   return;
+ }
+ if(action==='northRatchet'||action==='southRatchet'){
+   if(campaignAction(g,action))this.changed();
+   return;
+ }
+ if(action==='pilings-camp'){
+   this.show('The lantern camp',this.dialogue('N','“The boards are dry. We can make a fire here.”')+this.restOption());
+   return;
+ }
+ if(action==='pilings-stock'){
+   if(campaignAction(g,action)){
+     this.changed();
+     this.show('The keeper’s supplies','<p class="reward-line">Up to 2 healing tonics</p>');
+   }
+   return;
+ }
+ if(action==='pilings-memory'){
+   const completed=campaignAction(g,action);
+   if(completed)this.changed();
+   this.show('The witness cylinder',
+     '<p class="dialog-intro">The cylinder turns, and a man’s voice rises between the strokes of a distant bell.</p>'
+     +'<blockquote class="story-quote">“They took three names out of the book before they asked me to speak. I am recording them here. The people they belong to are still in the settling rooms. If someone finds this, tell Lys I took the night barge to Wickglass. Tell her I went by choice.”</blockquote>'
+     +this.dialogue('N','“Those settling rooms are under the camp. I’ll tell Lys where to look. Wickglass is past the next tide lock.”')
+     +(completed?'<p class="reward-line">Chapter IV complete · +70 shards · +95 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the witness chamber</button>');
    return;
  }
  if(action==='elara'){
@@ -155,6 +194,7 @@ export class ChapterUI{
    if(campaignAction(g,action)){
      this.changed();
      if(c.zone==='estuary')this.neris(false,true);
+     else if(c.zone==='pilings')this.show('The lantern camp','<p class="reward-line">HP and MP fully restored.</p>');
      else this.interior('inn','A quiet night','<p class="service-quote">“You look more like yourself. That matters, these days.”</p><p class="reward-line">HP and MP fully restored.</p>');
    }
    return;
@@ -209,7 +249,8 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${c.zone==='river'?'<p class="fine">You are in Mudlark Reach.</p>':''}
+     ${['river','pilings'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      <p class="quest-current">${campaignObjective(g)}</p>`);
  }
  journal(){
@@ -234,8 +275,13 @@ export class ChapterUI{
    if(c.stage>=ESTUARY_STAGE.alone)quests.push(['The Tide Gate','Close the tide gate and return to Neris',c.stage>=ESTUARY_STAGE.joined]);
    if(c.stage>=ESTUARY_STAGE.joined)quests.push(
      ['The River of Names','Take Neris’s ferry east of the Saltreach mooring',c.visited.includes('river')],
-     ['The Weir Archive','Find the hoist, lift the grille and read the register beyond the Keeper',c.stage===RIVER_STAGE.complete],
+     ['The Weir Archive','Find the hoist, lift the grille and read the register beyond the Keeper',c.stage>=RIVER_STAGE.complete],
      ['Letters in the Silt',p?.riverLetters?'Optional · Deliver the stranded mail at Neris’s boathouse':'Optional · Look for a mail chest in the southern inlet',!!p?.riverLettersReturned],
+   );
+   if(c.stage>=RIVER_STAGE.complete)quests.push(
+     ['The Lantern on the Cut','Take the canal skiff and speak with Lys on the causeway',c.stage>=PILINGS_STAGE.reunited],
+     ['The Siphon Station','Set both counterweights and defeat the Undertow Warden',c.stage>=PILINGS_STAGE.guardianDefeated],
+     ['What the Witness Said','Release the cylinder beyond the station’s machinery hall',c.stage>=PILINGS_STAGE.complete],
    );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }

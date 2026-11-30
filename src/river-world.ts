@@ -1,3 +1,4 @@
+import {ARCHIVE_LANDING} from './pilings-world.ts';
 import {roomMap} from './expedition-world.ts';
 import type {RegionWorld} from './region-world.ts';
 import type {Point} from './world.ts';
@@ -28,9 +29,10 @@ export const RIVER:RegionWorld={
     [1,12,5,1],[5,9,1,4],[5,9,4,1],[8,4,1,6],[6,2,4,3],
     [8,6,9,1],[11,7,1,5],[11,11,4,3],[16,6,4,1],
     [19,4,4,5],[22,5,3,3],[24,2,5,3],[24,8,5,4],
-    [28,4,1,5],[28,6,3,1],[30,5,2,3],
+    [28,4,1,5],[28,6,3,1],[30,5,2,3],[31,3,1,3],
   ]),
   passages:[
+    {id:'pilings-ferry',...ARCHIVE_LANDING,to:'pilings',spawn:{x:2,y:11},direction:0,exitDirection:3,label:'Take the canal skiff to the White Pilings'},
     {id:'return-ferry',...RIVER_FERRY,to:'estuary',spawn:SALTREACH_FERRY,direction:2,exitDirection:2,label:'Take the ferry back to Saltreach'},
   ],
   encounters:[

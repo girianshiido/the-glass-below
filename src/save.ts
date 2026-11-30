@@ -1,3 +1,4 @@
+import {PILINGS_STAGE,insidePilingsStation} from './pilings-world.ts';
 import {RIVER_STAGE,insideRiverArchive} from './river-world.ts';
 import {EXPEDITION_FLAGS,isFloatingWalkway,lowWater} from './expedition-state.ts';
 import {regionWall,REGION_WORLDS,revealRegion} from './region-world.ts';
@@ -13,12 +14,15 @@ export function deserialize(raw:string):Game|null{
     const g=createGame();
     if(s.campaign!==undefined){
       const c=s.campaign,zones=Object.keys(REGION_WORLDS);
-      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>RIVER_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
+      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>PILINGS_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
       if(!Array.isArray(c.roadCleared)||c.roadCleared.some((id:string)=>!ROAD_ENCOUNTERS.some(e=>e.id===id))||new Set(c.roadCleared).size!==c.roadCleared.length||!Array.isArray(c.visited)||c.visited.some((z:string)=>!zones.includes(z)))return null;
       if(!c.roadAwayAt||typeof c.roadAwayAt!=='object'||Array.isArray(c.roadAwayAt)||Object.entries(c.roadAwayAt).some(([id,t])=>!ROAD_ENCOUNTERS.some(e=>e.id===id)||typeof t!=='number'||!Number.isFinite(t)||t<0))return null;
       if(c.zone==='estuary'&&c.stage<ESTUARY_STAGE.trail||c.zone==='lockworks'&&c.stage<ESTUARY_STAGE.drained)return null;
       if(c.bellShortcut!==undefined&&typeof c.bellShortcut!=='boolean'||c.bellShortcut&&c.stage<ESTUARY_STAGE.mooring||c.stage>=ESTUARY_STAGE.alone&&!c.bellShortcut)return null;
       if(c.sluiceLoweredAt!==undefined&&(!Number.isFinite(c.sluiceLoweredAt)||c.sluiceLoweredAt<0||c.sluiceLoweredAt>s.playTime||c.stage<ESTUARY_STAGE.drained))return null;
+      if(c.zone==='pilings'&&(c.stage<PILINGS_STAGE.arrived||
+         insidePilingsStation(s.position)&&!(c.expedition?.northRatchet&&c.expedition?.southRatchet)))return null;
+      if(c.stage>=PILINGS_STAGE.guardianDefeated&&!(c.expedition?.northRatchet&&c.expedition?.southRatchet))return null;
       if(c.zone==='river'&&(c.stage<ESTUARY_STAGE.joined||c.stage<RIVER_STAGE.gateOpen&&insideRiverArchive(s.position)))return null;
       if(c.zone==='warehouse'&&c.stage<ESTUARY_STAGE.sluice||c.zone==='annealing'&&c.stage<2)return null;
       if(c.expedition!==undefined){
@@ -50,6 +54,7 @@ export function deserialize(raw:string):Game|null{
     if(g.gateOpen&&!g.key||g.key!==g.chestOpen||!g.gateOpen&&(!g.campaign||g.campaign.zone==='crypts')&&same(position,GATE))return null;
     if(!Array.isArray(s.cleared)||s.cleared.some((id:unknown)=>typeof id!=='string'||![...ENCOUNTERS,...CAMPAIGN_ENCOUNTERS].some(e=>e.id===id)))return null;
     if(g.campaign&&g.campaign.stage>=RIVER_STAGE.keeperDefeated&&!s.cleared.includes('river-keeper'))return null;
+    if(g.campaign&&g.campaign.stage>=PILINGS_STAGE.guardianDefeated&&!s.cleared.includes('pilings-warden'))return null;
     if(!Array.isArray(s.seen)||s.seen.length>WIDTH*HEIGHT||s.seen.some((v:unknown)=>typeof v!=='string'||!/^\d+,\d+$/.test(v)||v.split(',').some((n,i)=>+n>=(i===0?WIDTH:HEIGHT))))return null;
     if(!Number.isFinite(s.gold)||s.gold<0||!Number.isFinite(s.playTime)||s.playTime<0)return null;
     if(typeof s.complete!=='boolean'||s.complete&&!s.cleared.includes('guardian'))return null;
