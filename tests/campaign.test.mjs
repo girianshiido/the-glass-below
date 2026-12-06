@@ -175,3 +175,18 @@ test('Undertow remains charged through Fracture and Breakwater protects both her
  assert.deepEqual(g.heroes.map((h,i)=>before[i]-h.hp),[49,49]);
  assert.equal(g.battle.shield,0);
 });
+
+test('Name Theft drains only the targeted hero when allowed to land',()=>{
+ const g=fresh();
+ Object.assign(g.campaign,{stage:23,recruited:true,zone:'wickglass',level:10,expedition:{wickglassLedger:true}});
+ refreshStats(g);
+ const cantor=CAMPAIGN_ENCOUNTERS.find(e=>e.id==='wickglass-cantor');
+ assert(beginBattle(g,cantor));
+ const enemy=g.battle.enemies[0];
+ for(let frame=0;frame<60*7&&enemy.attackCount===0;frame++)tick(g,1/60);
+ assert(enemy.windup>0);
+ const mana=g.heroes.map(h=>h.mp);
+ while(enemy.windup>0)tick(g,1/60);
+ assert.deepEqual(g.heroes.map(h=>h.mp),[mana[0]-12,mana[1]]);
+ assert.match(g.message,/Name Theft/);
+});

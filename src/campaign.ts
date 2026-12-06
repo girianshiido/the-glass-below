@@ -2,12 +2,13 @@ import {EXPEDITION_FIXTURES} from './expedition-world.ts';
 import {cryptAccess,lowWater,pilingsGateOpen} from './expedition-state.ts';
 import type {ExpeditionProgress} from './expedition-state.ts';
 import {PILINGS_STAGE,PILINGS_LYS} from './pilings-world.ts';
+import {WICKGLASS_STAGE,WICKGLASS_MERRIN} from './wickglass-world.ts';
 import {RIVER_STAGE} from './river-world.ts';
 import {ESTUARY_STAGE} from './estuary-world.ts';
 export {ESTUARY_STAGE};
 import {REGION_WORLDS,regionSight,regionWall,nearbyPassage,passageLocked,sharedScene,regionRotation,nearbyFixture,encounterPresent} from './region-world.ts';
 import type {Game} from './engine.ts';
-export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings';
+export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass';
 export interface Campaign {expedition?:ExpeditionProgress;bellShortcut?:boolean;sluiceLoweredAt?:number;worldVersion?:number;worldSeen?:Partial<Record<Zone,string[]>>;villageGateOpen?:boolean;gateOpenedAt?:number;zone:Zone;stage:number;recruited:boolean;level:number;xp:number;potions:number;weapon:'iron'|'tempered';armor:'travel'|'warden';charm:boolean;introRead:boolean;roadCleared:string[];roadAwayAt:Record<string,number>;visited:Zone[]}
 export const ROAD_ENCOUNTERS=REGION_WORLDS.road.encounters.filter(e=>e.id.startsWith('road-'));
 export const FURNACE=REGION_WORLDS.glassworks.encounters[0];
@@ -53,7 +54,7 @@ export function grantXp(g:Game,amount:number){
  return leveled;
 }
 export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.campaign;if(!c)return'';
- const xp=returning?12:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
+ const xp=returning?12:id==='wickglass-cantor'?260:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
  let note=grantXp(g,xp)?`+${xp} XP · Level ${c.level} reached · Minor recovery`:`+${xp} XP`;
  if(id.startsWith('road-')){if(!c.roadCleared.includes(id))c.roadCleared.push(id);if(c.roadCleared.length===3&&c.stage===1){c.stage=2;note+=' · An empty courier’s satchel lies beside the lantern. Continue to the glassworks, or report to Elder Elara.';}}
  if(id==='furnace'&&(c.stage===2||c.stage===3)){c.stage=4;note+=' · The furnace falls silent. Speak to Lys.';}
@@ -61,13 +62,22 @@ export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.ca
  if(id==='bell-keeper'&&c.stage===ESTUARY_STAGE.drained){c.stage=ESTUARY_STAGE.mooring;note+=' · Climb the bell tower stairs, then meet Lys at the mooring.';}
  if(id==='river-keeper'&&c.stage===RIVER_STAGE.gateOpen){c.stage=RIVER_STAGE.keeperDefeated;note+=' · The register is beyond the iron desk.';}
  if(id==='pilings-warden'&&c.stage===PILINGS_STAGE.reunited){c.stage=PILINGS_STAGE.guardianDefeated;note+=' · The witness chamber is open.';}
+ if(id==='wickglass-cantor'&&c.stage===WICKGLASS_STAGE.witness){c.stage=WICKGLASS_STAGE.wardenDefeated;note+=' · The names lie in the casting chamber beyond.';}
  return note;
 }
 export function campaignObjective(g:Game){
   const c=g.campaign;
   if(!c)return '';
   const p=c.expedition;
-  if(c.stage===PILINGS_STAGE.complete)return 'Chapter IV complete · Follow the witness to Wickglass when the route opens';
+  if(c.stage===WICKGLASS_STAGE.complete)return 'Chapter V complete · The names have been returned';
+  if(c.stage===WICKGLASS_STAGE.wardenDefeated)return 'Return the names in the eastern casting chamber';
+  if(c.stage===WICKGLASS_STAGE.witness){
+    if(c.zone!=='wickglass')return 'Return to Wickglass by the lockboat';
+    if(p?.wickglassLedger||p?.wickglassSluice)return 'Enter the bell foundry and face the Hollow Cantor';
+    return 'Find the night register to the north or release the service sluice to the south';
+  }
+  if(c.stage===WICKGLASS_STAGE.arrived)return c.zone==='wickglass'?'Find Merrin by the watch shelter':'Take the lockboat back to Wickglass';
+  if(c.stage===PILINGS_STAGE.complete)return 'Take the lockboat east of the witness cylinder in White Pilings';
   if(c.stage===PILINGS_STAGE.guardianDefeated)return 'Release the witness cylinder in the station’s east chamber';
   if(c.stage===PILINGS_STAGE.reunited){
     if(c.zone!=='pilings')return 'Return to the White Pilings by the canal skiff';
@@ -104,6 +114,7 @@ export function campaignObjective(g:Game){
   ][c.stage]??'';
 }
 export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='explore')return false;if(zone==='road'&&c.stage<1||zone==='glassworks'&&c.stage<2||zone==='crypts'&&!cryptAccess(g))return false;
+ if(zone==='wickglass'&&c.stage<PILINGS_STAGE.complete)return false;
  if(zone==='pilings'&&c.stage<RIVER_STAGE.complete)return false;
  if(zone==='river'&&c.stage<ESTUARY_STAGE.joined)return false;
  if(zone==='annealing'&&c.stage<2||zone==='warehouse'&&c.stage<ESTUARY_STAGE.sluice)return false;
@@ -111,6 +122,7 @@ export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='ex
  const leaving=CAMPAIGN_PATROLS.find(group=>group.zone===c.zone&&group.zone!==zone);
  for(const site of leaving?.sites??[])if(g.cleared.has(site.id)&&!g.roaming.has(site.id))g.respawnAt[site.id]??=g.playTime+PATROL_DELAY;
  if(zone==='pilings'&&c.stage===RIVER_STAGE.complete)c.stage=PILINGS_STAGE.arrived;
+ if(zone==='wickglass'&&c.stage===PILINGS_STAGE.complete)c.stage=WICKGLASS_STAGE.arrived;
  c.zone=zone;if(!c.visited.includes(zone))c.visited.push(zone);g.position={...REGION_WORLDS[zone].spawn};g.direction=REGION_WORLDS[zone].direction;g.message='';return true;}
 export function updateCampaignPatrols(g:Game){
   const c=g.campaign;
@@ -180,6 +192,22 @@ export function campaignAction(g:Game,action:string){const c=g.campaign;if(!c||g
      grantXp(g,95);
      return true;
    }
+   if(action==='wickglass-ledger'||action==='wickglass-sluice'){
+     if(action==='wickglass-ledger'){
+       p.wickglassLedger=true;
+       g.message='The night register bears a seal. The north procession gate is open.';
+     }else{
+       p.wickglassSluice=true;
+       g.message='The culvert drains. The south service tunnel is clear.';
+     }
+     return true;
+   }
+   if(action==='wickglass-names'&&c.stage===WICKGLASS_STAGE.wardenDefeated){
+     c.stage=WICKGLASS_STAGE.complete;
+     g.gold+=95;
+     grantXp(g,125);
+     return true;
+   }
    if(action==='part-ways'){
      if(g.heroes[0].hp<=0)return false;
      c.stage=ESTUARY_STAGE.alone;
@@ -219,7 +247,11 @@ export function campaignAction(g:Game,action:string){const c=g.campaign;if(!c||g
    c.stage=PILINGS_STAGE.reunited;
    return true;
  }
- if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp')&&g.gold>=REST_COST&&partyNeedsRest(g)){
+ if(action==='merrin'&&c.zone==='wickglass'&&c.stage===WICKGLASS_STAGE.arrived&&Math.abs(g.position.x-WICKGLASS_MERRIN.x)+Math.abs(g.position.y-WICKGLASS_MERRIN.y)===1){
+   c.stage=WICKGLASS_STAGE.witness;
+   return true;
+ }
+ if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp'||fixture?.id==='wickglass-rest')&&g.gold>=REST_COST&&partyNeedsRest(g)){
    g.gold-=REST_COST;
    g.heroes.forEach((h,i)=>{if(activeHero(g,i)){h.hp=h.maxHp;h.mp=h.maxMp;}});
    return true;

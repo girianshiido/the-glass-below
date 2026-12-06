@@ -1,3 +1,4 @@
+import {PILINGS_LOCK} from './wickglass-world.ts';
 import {roomMap} from './expedition-world.ts';
 import type {RegionWorld} from './region-world.ts';
 import type {Point} from './world.ts';
@@ -33,6 +34,7 @@ export const PILINGS:RegionWorld={
     [27,11,4,1],[30,9,3,5],
   ]),
   passages:[
+    {id:'wickglass-lock',...PILINGS_LOCK,to:'wickglass',spawn:{x:2,y:11},direction:0,exitDirection:0,label:'Take the lockboat to Wickglass'},
     {id:'pilings-return',...PILINGS_DOCK,to:'river',spawn:{x:ARCHIVE_LANDING.x,y:ARCHIVE_LANDING.y+1},direction:1,exitDirection:2,label:'Return by boat to the Weir Archive'},
   ],
   encounters:[

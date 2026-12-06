@@ -51,6 +51,10 @@ After Neris joins, take her ferry from the east jetty at Saltreach to Mudlark Re
 
 After reading the register in the Weir Archive, follow the passage north from the witness room to the canal skiff. It lands near Lys’s camp. Two causeways lead to the counterweights that lift the siphon station's grille. The Undertow Warden alternates a targeted Anchor Blow with a party-wide Undertow. Fracture interrupts the first, and Neris’s Breakwater softens the second. The camp offers a paid rest and the skiff runs both ways.
 
+## Chapter V · The Unwritten Names
+
+After hearing the witness cylinder at White Pilings, follow the east passage to the lockboat. Meet Merrin near the watch shelter at Wickglass. The foundry has two entrances: the night register unlocks the north gate, and the south sluice drains the service tunnel. Either route reaches the casting floor. Interrupt Name Theft to keep your MP, and use Breakwater when the Hollow Cantor prepares Shattering Peal. Paid rest is available at the watch shelter.
+
 ## Returning patrols
 
 Old Pine Road has five initial encounters. Three still count towards Elara's commission. The glassworks has two new threats along its side aisles. Ordinary sites can repopulate after **20 seconds of active play outside the sector and out of sight**. Up to two returning patrols can be active in each campaign area independently. Story encounters stay cleared and returning patrols never undo quest progress. They grant reduced rewards of 10 shards and 12 XP.

@@ -1,3 +1,4 @@
+import {WICKGLASS_ENTRIES} from './wickglass-world.ts';
 import type {Game} from './engine.ts';
 import type {Point} from './world.ts';
 import {FLOATING_WALKWAY} from './expedition-world.ts';
@@ -5,7 +6,7 @@ import {FLOATING_WALKWAY} from './expedition-world.ts';
 export const EXPEDITION_FLAGS=[
   'ledger','westBurner','eastBurner','courierReported','freight','signal','relayAligned','culvert','lantern','lanternReturned',
   'priorCryptAccess','priorKeeperAccess','riverLetters','riverLettersReturned',
-  'northRatchet','southRatchet','pilingsStock',
+  'northRatchet','southRatchet','pilingsStock','wickglassLedger','wickglassSluice',
 ] as const;
 
 export type ExpeditionProgress=Partial<Record<typeof EXPEDITION_FLAGS[number],boolean>> & {
@@ -36,6 +37,12 @@ export function lowWater(g:Game){
 export function pilingsGateOpen(g:Game){
   const progress=g.campaign?.expedition;
   return !!(progress?.northRatchet&&progress.southRatchet);
+}
+
+export function wickglassEntryLocked(progress:ExpeditionProgress|undefined,{x,y}:Point){
+  if(x===WICKGLASS_ENTRIES.north.x&&y===WICKGLASS_ENTRIES.north.y)return !progress?.wickglassLedger;
+  if(x===WICKGLASS_ENTRIES.south.x&&y===WICKGLASS_ENTRIES.south.y)return !progress?.wickglassSluice;
+  return false;
 }
 
 export function isFloatingWalkway({x,y}:Point){

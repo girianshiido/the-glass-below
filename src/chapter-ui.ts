@@ -1,11 +1,12 @@
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
 import {campaignAction,campaignObjective,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
+import {WICKGLASS_STAGE} from './wickglass-world.ts';
 import {PILINGS_STAGE} from './pilings-world.ts';
 import {RIVER_STAGE} from './river-world.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void){
@@ -87,7 +88,35 @@ export class ChapterUI{
      +'<blockquote class="story-quote">“They took three names out of the book before they asked me to speak. I am recording them here. The people they belong to are still in the settling rooms. If someone finds this, tell Lys I took the night barge to Wickglass. Tell her I went by choice.”</blockquote>'
      +this.dialogue('N','“Those settling rooms are under the camp. I’ll tell Lys where to look. Wickglass is past the next tide lock.”')
      +(completed?'<p class="reward-line">Chapter IV complete · +70 shards · +95 XP</p>':'')
-     +'<button class="primary" data-chapter="walk">Leave the witness chamber</button>');
+     +'<button class="primary" data-chapter="walk">Take the east passage</button>');
+   return;
+ }
+ if(action==='merrin'){
+   if(campaignAction(g,action)){
+     this.changed();
+     this.show('Chapter V · The Unwritten Names',
+       '<blockquote class="story-quote">“You have my recording. Good. They used the names as moulds. Once the bell rings, nobody outside Wickglass will remember the people they took.”</blockquote>'
+       +this.dialogue('N','“We can bring the names back through the bell itself. To get inside, fetch the seal from the night register in the north office, or drain the service tunnel from the south sluice.”')
+       +'<button class="primary" data-chapter="walk">Choose a way into the foundry</button>');
+   }else this.show('Merrin',`<p class="dialog-intro">${c.stage>=WICKGLASS_STAGE.complete?'“Lys will bring the survivors back to Greyhaven. I’m going with her. Someone has to learn their names again.”':'“The two routes meet at the casting floor. Keep enough strength for the Cantor.”'}</p>`);
+   return;
+ }
+ if(action==='wickglass-ledger'||action==='wickglass-sluice'){
+   if(campaignAction(g,action))this.changed();
+   return;
+ }
+ if(action==='wickglass-rest'){
+   this.show('The watch shelter',this.dialogue('N','“We can rest here before we go into the foundry.”')+this.restOption());
+   return;
+ }
+ if(action==='wickglass-names'){
+   const completed=campaignAction(g,action);
+   if(completed)this.changed();
+   this.show('The Unwritten Names',
+     '<p class="dialog-intro">Kael seats the witness cylinder in the bell’s mould. The names come back one by one. At the fourth stroke, he hears his own voice reciting a name he still cannot remember.</p>'
+     +this.dialogue('N','“Merrin got three of them out. There were four lines in that mould. Look at the date on the last one. Whoever signed it knew you before you came to Greyhaven.”')
+     +(completed?'<p class="reward-line">Chapter V complete · +95 shards · +125 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the casting chamber</button>');
    return;
  }
  if(action==='elara'){
@@ -194,6 +223,7 @@ export class ChapterUI{
    if(campaignAction(g,action)){
      this.changed();
      if(c.zone==='estuary')this.neris(false,true);
+     else if(c.zone==='wickglass')this.show('The watch shelter','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='pilings')this.show('The lantern camp','<p class="reward-line">HP and MP fully restored.</p>');
      else this.interior('inn','A quiet night','<p class="service-quote">“You look more like yourself. That matters, these days.”</p><p class="reward-line">HP and MP fully restored.</p>');
    }
@@ -249,8 +279,9 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
+     ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
      <p class="quest-current">${campaignObjective(g)}</p>`);
  }
  journal(){
@@ -282,6 +313,11 @@ export class ChapterUI{
      ['The Lantern on the Cut','Take the canal skiff and speak with Lys on the causeway',c.stage>=PILINGS_STAGE.reunited],
      ['The Siphon Station','Set both counterweights and defeat the Undertow Warden',c.stage>=PILINGS_STAGE.guardianDefeated],
      ['What the Witness Said','Release the cylinder beyond the station’s machinery hall',c.stage>=PILINGS_STAGE.complete],
+   );
+   if(c.stage>=PILINGS_STAGE.complete)quests.push(
+     ['The Night Barge','Take the lockboat from White Pilings and speak to Merrin',c.stage>=WICKGLASS_STAGE.witness],
+     ['North Seal or South Sluice','Open either route to the Wickglass foundry',!!(p?.wickglassLedger||p?.wickglassSluice)],
+     ['The Unwritten Names','Defeat the Hollow Cantor and return the stolen names',c.stage>=WICKGLASS_STAGE.complete],
    );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }

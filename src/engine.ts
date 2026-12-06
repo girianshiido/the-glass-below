@@ -59,6 +59,7 @@ export function beginBattle(g:Game,encounter:EncounterDef){
   g.message=encounter.tactic==='shell'?'Fracture breaks the creature’s shell. Ordinary blows glance off.'
     :encounter.tactic==='riposte'?'The creature punishes interruptions during Riposte stance. Let its normal attack pattern guide you.'
     :encounter.tactic==='undertow'?'Interrupt the anchor blow. Use Breakwater to brace for Undertow.'
+    :encounter.tactic==='recital'?'Interrupt Name Theft to keep your mana. Use Breakwater to survive Shattering Peal.'
     :d.tip;return true;
 }
 export function encounterAhead(g:Game){
@@ -124,6 +125,10 @@ export function skillPower(g:Game,skill:Skill){const level=g.campaign?.level??1;
 }}
 export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=SKILLS[skill];return g.phase==='combat'&&!!b&&partySkills(g).includes(skill)&&g.heroes[d.hero].hp>0&&g.heroes[d.hero].mp>=d.cost&&b.cooldowns[skill]<=0&&(!checkGlobal||b.globalCooldown<=0)&&!!livingTarget(g);}
 export function enemyStrike(enemy:Enemy){
+  if(enemy.tactic==='recital'){
+    if(enemy.attackCount%2!==0)return {name:'Name Theft',party:false,multiplier:.8,interruptible:true,manaDrain:12};
+    return {name:'Shattering Peal',party:true,multiplier:1.21,interruptible:false,manaDrain:0};
+  }
   if(enemy.tactic==='undertow'){
     if(enemy.attackCount%2===0)return {name:'Undertow',party:true,multiplier:1.28,interruptible:false};
     return {name:'Anchor Blow',party:false,multiplier:1,interruptible:true};
@@ -203,7 +208,7 @@ function resolve(g:Game){
     const shards=b.enemies[0].kind==='sentinel'?100:returning?10:20;
     g.gold+=shards;
     const advancement=campaignVictory(g,b.encounter,returning);
-    const result=b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
+    const result=b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
     g.message=`${result} · +${shards} shards`+(advancement?' · '+advancement:'');
   }else if(g.heroes.every((h,i)=>!activeHero(g,i)||h.hp<=0)){g.phase='defeat';b.paused=false;b.queue=[];g.message='Your expedition ends here. Return to the last saved checkpoint.';}
   else b.target=visibleEnemy(b).id;
@@ -235,7 +240,14 @@ export function tick(g:Game,dt:number){
           e.strikeAt=b.time;const living=g.heroes.map((h,i)=>({h,i})).filter(({h,i})=>h.hp>0&&activeHero(g,i));
           const strike=enemyStrike(e);
           const targets=strike.party?living:[living.find(({i})=>i===e.target)??living[0]];
-          for(const {i} of targets)strikeHero(g,e,i,strike.multiplier);
+          for(const {h,i} of targets){
+            strikeHero(g,e,i,strike.multiplier);
+            if(strike.manaDrain){
+              const drained=Math.min(h.mp,b.shield>0?strike.manaDrain/2:strike.manaDrain);
+              h.mp-=drained;
+              if(drained>0)g.message=`${h.name} loses ${Math.ceil(drained)} MP to Name Theft.`;
+            }
+          }
           e.riposte=false;
           b.shield=0;e.target=activeHero(g,1)?(e.target+1)%2:0;e.clock=0;resolve(g);if(g.phase!=='combat')break;
         }

@@ -3,6 +3,7 @@ import {cryptAccess,keeperAccess,lowWater} from '../src/expedition-state.ts';
 import {MOORING,SLUICE_WHEEL,TIDE_GATE,ROAD_TO_ESTUARY,COASTAL_GATE,COASTAL_BRIDGE_TILES,ESTUARY_LINK} from '../src/estuary-world.ts';
 import {RIVER_STAGE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RIVER_LETTERS,RIVER_REGISTER} from '../src/river-world.ts';
 import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LYS,PILINGS_STAGE} from '../src/pilings-world.ts';
+import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_MERRIN,WICKGLASS_STAGE} from '../src/wickglass-world.ts';
 import {CRYPT_TORCHES} from '../src/scene-lights.ts';
 import {forestTrees,CELL,regionGeometry,appendInScene} from '../src/region-geometry.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
@@ -409,4 +410,50 @@ test('Chapter four continues from an existing archive save and keeps both ratche
  assert.equal(g.campaign.zone,'river');
  assert.deepEqual(g.position,{x:ARCHIVE_LANDING.x,y:ARCHIVE_LANDING.y+1});
  assert(deserialize(serialize(g)));
+});
+
+test('An existing White Pilings save can enter Wickglass, use either route and return after the chapter',()=>{
+ const old=setupCampaign(createGame());
+ Object.assign(old.campaign,{zone:'pilings',stage:PILINGS_STAGE.complete,recruited:true,bellShortcut:true,level:10,
+   expedition:{northRatchet:true,southRatchet:true}});
+ refreshStats(old);
+ old.cleared.add('river-keeper');
+ old.cleared.add('pilings-warden');
+ old.position={x:PILINGS_LOCK.x-1,y:PILINGS_LOCK.y};
+ old.heroes[0].hp=91;old.heroes[0].mp=18;
+ for(const [action,entry,other] of [
+   ['wickglass-ledger',WICKGLASS_ENTRIES.north,WICKGLASS_ENTRIES.south],
+   ['wickglass-sluice',WICKGLASS_ENTRIES.south,WICKGLASS_ENTRIES.north],
+ ]){
+   let g=deserialize(serialize(old));
+   assert(g);
+   go(g,PILINGS_LOCK);
+   g.direction=0;
+   assert(move(g,0));
+   assert.equal(g.campaign.stage,WICKGLASS_STAGE.arrived);
+   assert.equal(g.campaign.zone,'wickglass');
+   assert.deepEqual([g.heroes[0].hp,g.heroes[0].mp],[91,18]);
+   assert(!route('wickglass',g.position,WICKGLASS_FIXTURES['wickglass-names'],p=>!!regionObstacle(g,p)));
+   go(g,{x:WICKGLASS_MERRIN.x,y:WICKGLASS_MERRIN.y+1});g.direction=3;
+   assert.equal(nearbyResident(g,residentApproach(g)).id,'merrin');
+   assert(campaignAction(g,'merrin'));
+   go(g,point(WICKGLASS_FIXTURES[action]));
+   assert(campaignAction(g,action));
+   assert(!campaignAction(g,action));
+   assert(!regionObstacle(g,entry));
+   assert(regionObstacle(g,other));
+   g=deserialize(serialize(g));
+   assert(g&&regionObstacle(g,other));
+   go(g,point(WICKGLASS_FIXTURES['wickglass-names']));
+   assert(g.cleared.has('wickglass-cantor'));
+   assert.equal(g.campaign.stage,WICKGLASS_STAGE.wardenDefeated);
+   assert(campaignAction(g,'wickglass-names'));
+   assert(!campaignAction(g,'wickglass-names'));
+   assert.equal(g.campaign.stage,WICKGLASS_STAGE.complete);
+   go(g,WICKGLASS_DOCK);g.direction=2;
+   assert(move(g,0));
+   assert.equal(g.campaign.zone,'pilings');
+   assert.deepEqual(g.position,PILINGS_LOCK);
+   assert(deserialize(serialize(g)));
+ }
 });
