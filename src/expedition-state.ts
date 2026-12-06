@@ -6,10 +6,12 @@ import {FLOATING_WALKWAY} from './expedition-world.ts';
 export const EXPEDITION_FLAGS=[
   'ledger','westBurner','eastBurner','courierReported','freight','signal','relayAligned','culvert','lantern','lanternReturned',
   'priorCryptAccess','priorKeeperAccess','riverLetters','riverLettersReturned',
-  'northRatchet','southRatchet','pilingsStock','wickglassLedger','wickglassSluice',
+  'northRatchet','southRatchet','pilingsStock','wickglassLedger','wickglassSluice','meridianRoster',
 ] as const;
 
 export type ExpeditionProgress=Partial<Record<typeof EXPEDITION_FLAGS[number],boolean>> & {
+  meridianNotes?:number;
+  meridianEnding?:'keep'|'return';
   waterLow?:boolean;
   tideChangedAt?:number;
 };

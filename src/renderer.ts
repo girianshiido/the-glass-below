@@ -3,7 +3,8 @@ import {keeperAccess,lowWater,isFloatingWalkway,burnersLit,pilingsGateOpen,wickg
 import {ESTUARY_STAGE,BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE} from './estuary-world.ts';
 import {RIVER_GATE,RIVER_LAMPS,RIVER_LETTERS,RIVER_STAGE,RIVER_FIXTURES} from './river-world.ts';
 import {PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LAMPS} from './pilings-world.ts';
-import {WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS} from './wickglass-world.ts';
+import {WICKGLASS_STAGE,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS} from './wickglass-world.ts';
+import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from './meridian-world.ts';
 import {CRYPT_TORCHES,TORCH_HEIGHT} from './scene-lights.ts';
 import {regionGeometry,appendInScene,coastalGateLeaves,COLORS,box as regionBox,quad as regionQuad} from './region-geometry.ts';
 import type {Material} from './region-geometry.ts';
@@ -142,6 +143,18 @@ export class DungeonRenderer {
     const mask=document.createElement('canvas');mask.width=mask.height=512;const mc=mask.getContext('2d')!,md=mc.createImageData(512,512);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const cover=Math.round(trailCoverage((x+.5)/512*25-.5,(y+.5)/512*21-.5)*255),i=(y*512+x)*4;md.data[i]=md.data[i+1]=md.data[i+2]=cover;md.data[i+3]=255;}mc.putImageData(md,0,0);this.trailMask=this.texture(mask);
     const rubble=document.createElement('canvas');rubble.width=rubble.height=512;const rc=rubble.getContext('2d')!;rc.fillStyle='#454d43';rc.fillRect(0,0,512,512);let rs=921;const rand=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296;};for(let row=0;row<7;row++)for(let col=-1;col<6;col++){const x=col*102+(row%2)*51,y=row*74,shade=Math.floor(rand()*25);rc.fillStyle=`rgb(${107+shade},${112+shade},${102+shade})`;rc.beginPath();rc.moveTo(x+8,y+8);rc.lineTo(x+92,y+5+rand()*5);rc.lineTo(x+100,y+56);rc.lineTo(x+88,y+69);rc.lineTo(x+6,y+66);rc.lineTo(x+2,y+22);rc.closePath();rc.fill();rc.strokeStyle='#b8b8a155';rc.lineWidth=2;rc.stroke();}for(let k=0;k<20000;k++){rc.fillStyle=k%2?'#f0e9c310':'#17261b18';rc.fillRect(rand()*512,rand()*512,1+rand()*3,1+rand()*3);}this.materials.set('fieldstone',this.texture(rubble,true));const limestone=document.createElement('canvas');limestone.width=limestone.height=256;const lc=limestone.getContext('2d')!;lc.fillStyle='#9b9e8f';lc.fillRect(0,0,256,256);for(let k=0;k<16000;k++){lc.fillStyle=k%3?'#e6e4ce12':'#283b2d25';lc.fillRect(rand()*256,rand()*256,1+rand()*3,1+rand()*2);}this.materials.set('cutstone',this.texture(limestone,true));this.materials.set('cliff',this.materials.get('cutstone')!);this.materials.set('brick',this.wallTexture);
     const pane=document.createElement('canvas');pane.width=pane.height=256;const pc=pane.getContext('2d')!,pg=pc.createLinearGradient(0,0,210,256);pg.addColorStop(0,'#26434d');pg.addColorStop(.28,'#7f9694');pg.addColorStop(.46,'#adac8a');pg.addColorStop(.53,'#304e59');pg.addColorStop(.64,'#b7955b');pg.addColorStop(1,'#e3b46e');pc.fillStyle=pg;pc.fillRect(0,0,256,256);pc.fillStyle='#0e222553';pc.fillRect(0,0,23,256);pc.fillRect(232,0,24,256);pc.strokeStyle='#d5ece64a';pc.lineWidth=8;for(const x of [-90,50,190,330]){pc.beginPath();pc.moveTo(x,0);pc.lineTo(x-110,256);pc.stroke();}for(let y=0;y<256;y+=12){pc.strokeStyle='#cae5e91c';pc.lineWidth=1;pc.beginPath();pc.moveTo(0,y);pc.bezierCurveTo(64,y+7,128,y-9,256,y+3);pc.stroke();}pc.strokeStyle='#172c30cc';pc.lineWidth=3;for(const slope of [-1,1])for(let i=-4;i<6;i++){pc.beginPath();pc.moveTo(i*75,0);pc.lineTo(i*75+slope*256,256);pc.stroke();}this.materials.set('glass',this.texture(pane));this.materials.set('coolglass',this.texture(pane));
+    const mirror=document.createElement('canvas');
+    mirror.width=mirror.height=192;
+    const mcx=mirror.getContext('2d')!,mercury=mcx.createLinearGradient(0,0,158,192);
+    mercury.addColorStop(0,'#1a2636');mercury.addColorStop(.38,'#718f97');mercury.addColorStop(.46,'#bbcbc5');
+    mercury.addColorStop(.53,'#39545c');mercury.addColorStop(.86,'#718185');mercury.addColorStop(1,'#243742');
+    mcx.fillStyle=mercury;mcx.fillRect(0,0,192,192);
+    for(let i=0;i<420;i++){
+      const x=(i*83)%193,y=(i*67)%191;
+      mcx.fillStyle=i%3?'#3b505b25':'#dae4d235';
+      mcx.fillRect(x,y,1+i%3,1+i%2);
+    }
+    this.materials.set('mirror',this.texture(mirror));
     this.ready=Promise.all([this.loadAtlas(),this.loadResidents(),this.loadSurfaces()]).then(()=>{}).catch(error=>{this.error=String(error);throw error;});
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();this.error='The graphics context was lost. Reload to resume your saved expedition.';});
   }
@@ -232,13 +245,14 @@ export class DungeonRenderer {
     const river=region.zone==='river';
     const pilings=region.zone==='pilings';
     const wickglass=region.zone==='wickglass';
-    const indoorEdge=river?RIVER_GATE.x:pilings?PILINGS_GATE.x:wickglass?WICKGLASS_ENTRIES.north.x:undefined;
+    const meridian=region.zone==='meridian';
+    const indoorEdge=meridian?MERIDIAN_THRESHOLD.x:river?RIVER_GATE.x:pilings?PILINGS_GATE.x:wickglass?WICKGLASS_ENTRIES.north.x:undefined;
     const daylight=outdoor?(indoorEdge===undefined?1:Math.max(0,Math.min(1,(indoorEdge+.5-camera.x)/2))):0;
     const fog:Vec=outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
     gl.clearColor(...fog,1);gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
     const lights:Vec[]=region.zone==='crypts'?CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL])
       :workshop?this.workshopLights(g):region.zone==='lockworks'?[[2.4*CELL,1.5,9*CELL],[8.4*CELL,1.5,6*CELL],[12.4*CELL,1.5,5*CELL],[12.4*CELL,1.5,3*CELL],[16.4*CELL,1.5,8*CELL],[21.4*CELL,1.5,10*CELL],[23.4*CELL,1.5,14*CELL]]
-      :river||pilings||wickglass?(wickglass?WICKGLASS_LAMPS:pilings?PILINGS_LAMPS:RIVER_LAMPS).map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
+      :river||pilings||wickglass||meridian?(meridian?MERIDIAN_LAMPS:wickglass?WICKGLASS_LAMPS:pilings?PILINGS_LAMPS:RIVER_LAMPS).map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
     const encounter=battle?encounterDefinition(battle.encounter):undefined;
     const advance=battle?Math.max(0,...battle.enemies.map(e=>{const age=battle.time-e.strikeAt;return age>=0&&age<.3?Math.sin(age/.3*Math.PI)*.22:0;})):0;
     const target=encounter&&battle?regionScenePoint(region.zone,battlePosition(g.position,encounter,battle.time)):undefined;
@@ -251,7 +265,7 @@ export class DungeonRenderer {
       const tex=this.materials.get(material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
       const water=material==='sea'||material==='water';
       if(material==='shadow'||water)gl.depthMask(false);
-      const mode=material==='path'?5:material==='sea'?3.25:water?3:['glass','coolglass'].includes(material)?4:['ember','shadow'].includes(material)?2:0;
+      const mode=material==='path'?5:material==='sea'?3.25:water?3:['glass','coolglass','mirror'].includes(material)?4:['ember','shadow'].includes(material)?2:0;
       this.draw(mesh,tex,COLORS[material],mode,material==='shadow'?.25:water?.82:1);
       gl.depthMask(true);
     }
@@ -390,7 +404,20 @@ export class DungeonRenderer {
         regionBox(glow,x,.13,z,.23,.26,.22);
       }
     }
+    if(c.zone==='meridian'){
+      const x=(MERIDIAN_THRESHOLD.x-.5)*CELL,z=MERIDIAN_THRESHOLD.y*CELL;
+      if(c.stage<MERIDIAN_STAGE.aligned)barred(x,z,true);
+      else{
+        for(let i=-4;i<=4;i++)regionBox(iron,x,3.36,z+i*.25,.095,.64,.13);
+        regionBox(iron,x,3.36,z,.14,.11,2.1);
+      }
+      for(const id of MERIDIAN_ORDER.slice(0,p?.meridianNotes??0)){
+        const fixture=MERIDIAN_FIXTURES[id];
+        regionBox(glow,fixture.x*CELL,.64,(fixture.y-.055)*CELL,.22,.14,.063);
+      }
+    }
     if(c.zone==='wickglass'){
+      if(c.stage<WICKGLASS_STAGE.complete)barred((WICKGLASS_LIFT.x+.47)*CELL,WICKGLASS_LIFT.y*CELL,true);
       for(const entry of Object.values(WICKGLASS_ENTRIES)){
         const x=(entry.x-.5)*CELL,z=entry.y*CELL;
         if(wickglassEntryLocked(p,entry))barred(x,z,true);
@@ -467,6 +494,10 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     }
     const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
+    if(region?.zone==='meridian'){
+      if(Object.values(MERIDIAN_FIXTURES).some(f=>same(f,p)))color='#e2c476';
+      if(same(p,MERIDIAN_THRESHOLD)&&g.campaign!.stage<MERIDIAN_STAGE.aligned)color='#c8885a';
+    }
     if(region?.zone==='wickglass'){
       if(Object.values(WICKGLASS_FIXTURES).some(f=>same(f,p)))color='#e2c476';
       if(wickglassEntryLocked(g.campaign!.expedition,p))color='#c8885a';

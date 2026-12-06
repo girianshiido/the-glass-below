@@ -5,12 +5,13 @@ import {REGION_WORLDS,regionWall,VILLAGE_DETAILS,trailCoverage,regionOffset,regi
 import {insideRiverArchive,RIVER_GATE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RIVER_REGISTER,RIVER_LAMPS} from './river-world.ts';
 import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_GATE,PILINGS_FIXTURES,PILINGS_LAMPS,insidePilingsStation} from './pilings-world.ts';
 import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS,WICKGLASS_MERRIN,insideWickglassFoundry} from './wickglass-world.ts';
+import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_LIFT,MERIDIAN_THRESHOLD,WICKGLASS_LIFT,insideMeridian} from './meridian-world.ts';
 import {DIRECTIONS} from './world.ts';
 import type {Zone} from './campaign.ts';
 export type Vec=[number,number,number];
 export const CELL=2.6;
-export type Material='stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea';
-export const COLORS:Record<Material,Vec>={sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
+export type Material='stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror';
+export const COLORS:Record<Material,Vec>={mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
 export function quad(out:number[],a:Vec,b:Vec,c:Vec,d:Vec,n:Vec,uv=[0,0,1,1]){const[u0,v0,u1,v1]=uv;for(const[p,u,v]of [[a,u0,v0],[b,u1,v0],[c,u1,v1],[a,u0,v0],[c,u1,v1],[d,u0,v1]]as [Vec,number,number][])out.push(...p,...n,u,v);}
 export function box(out:number[],x:number,y:number,z:number,w:number,h:number,d:number){const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,t=y+h;quad(out,[a,y,c],[b,y,c],[b,t,c],[a,t,c],[0,0,-1],[0,0,w/2.6,h/2.6]);quad(out,[b,y,e],[a,y,e],[a,t,e],[b,t,e],[0,0,1],[0,0,w/2.6,h/2.6]);quad(out,[a,y,e],[a,y,c],[a,t,c],[a,t,e],[-1,0,0],[0,0,d/2.6,h/2.6]);quad(out,[b,y,c],[b,y,e],[b,t,e],[b,t,c],[1,0,0],[0,0,d/2.6,h/2.6]);quad(out,[a,t,c],[b,t,c],[b,t,e],[a,t,e],[0,1,0]);}
 export function cone(out:number[],x:number,z:number,y:number,r:number,h:number,sides=10){for(let k=0;k<sides;k++){const a=k*Math.PI*2/sides,b=(k+1)*Math.PI*2/sides;quad(out,[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],[x,y+h,z],[x,y+h,z],[Math.cos((a+b)/2),r/h,Math.sin((a+b)/2)]);}}
@@ -35,12 +36,13 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   const riverBank=zone==='river'&&!insideRiverArchive({x,y});
   const pilingsBank=zone==='pilings'&&!insidePilingsStation({x,y});
   const wickglassBank=zone==='wickglass'&&!insideWickglassFoundry({x,y});
-  const indoors=!w.outdoor||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank;
+  const meridianTerrace=zone==='meridian'&&!insideMeridian({x,y});
+  const indoors=!w.outdoor||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
   const glassworksHall=zone==='glassworks'&&x>0&&x<width-1&&y>0&&y<height-1;
   // A blocked furnace or pillar tile still has a ceiling above it.
   if(indoors&&(walkable||glassworksHall))quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
   if(!walkable&&!(zone==='village'&&VILLAGE_DETAILS.some(([px,py])=>px===x&&py===y)))continue;
-  const ground=pilingsBank||wickglassBank?(x<4?wood:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
+  const ground=meridianTerrace?cutstone:pilingsBank||wickglassBank?(x<4?wood:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
   if(indoors){for(const[dx,dy]of [[0,-1],[0,1],[-1,0],[1,0]]){
    if(!regionWall(zone,x+dx,y+dy))continue;
    const edgeDoor=w.passages.find(p=>{
@@ -128,6 +130,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='river')riverArchitecture(groups);
  if(zone==='pilings')pilingsArchitecture(groups);
  if(zone==='wickglass')wickglassArchitecture(groups);
+ if(zone==='meridian')meridianArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -520,6 +523,7 @@ function wickglassArchitecture(groups:Record<Material,number[]>){
     }
     box(metal,tx*CELL,4.99,11*CELL,.31,.34,7.21);
   }
+  liftCage(groups,(WICKGLASS_LIFT.x+.54)*CELL,WICKGLASS_LIFT.y*CELL);
   const casting=WICKGLASS_FIXTURES['wickglass-names'],bx=casting.x*CELL,bz=(casting.y-.38)*CELL;
   box(fieldstone,bx,0,bz,2.1,.68,1.14);
   box(cutstone,bx,.67,bz,2.24,.15,1.29);
@@ -534,6 +538,104 @@ function wickglassArchitecture(groups:Record<Material,number[]>){
     box(metal,x*CELL,1.84,y*CELL,.24,.56,.27);
     box(ember,x*CELL,2,y*CELL,.29,.26,.29);
     box(metal,x*CELL,2.36,y*CELL,.34,.11,.35);
+  }
+}
+
+function liftCage({wood,metal,ember}:Record<Material,number[]>,x:number,z:number){
+  box(wood,x,-.15,z,2.1,.15,2.3);
+  for(const dz of [-1.03,1.03]){
+    for(const dx of [-.89,.89])box(metal,x+dx,0,z+dz,.13,3.8,.12);
+    box(metal,x,1.03,z+dz,1.82,.11,.13);
+    box(metal,x,3.15,z+dz,1.89,.18,.15);
+  }
+  box(metal,x,3.31,z,1.99,.23,2.29);
+  box(metal,x,3.54,z,.15,2.6,.15);
+  box(ember,x,.86,z-.98,.22,.33,.15);
+}
+
+function meridianArchitecture(groups:Record<Material,number[]>){
+  const {fieldstone,cutstone,stone,mountain,metal,wood,ember,coolglass,shadow}=groups;
+  for(let i=0;i<24;i++){
+    const angle=i*Math.PI/12,r=88+25*Math.sin(i*2.7);
+    cone(mountain,28+Math.cos(angle)*r,26+Math.sin(angle)*r,-22,13+7*Math.cos(i),26+14*Math.sin(i*4.4),7);
+  }
+  for(const [x,z,r,h] of [[-13,12,16,19],[15,9,13,16],[22,49,16,17],[38,27,24,17]]){
+    cone(groups.cliff,x,z,-18,r,h,8);
+  }
+  quad(shadow,[-100,-21,-100],[160,-21,-100],[160,-21,150],[-100,-21,150],[0,1,0]);
+  const region=REGION_WORLDS.meridian;
+  for(let y=0;y<region.map.length;y++)for(let x=0;x<MERIDIAN_THRESHOLD.x;x++){
+    if(regionWall('meridian',x,y))continue;
+    const px=x*CELL,pz=y*CELL;
+    box(fieldstone,px,-2.5,pz,CELL-.01,2.485,CELL-.01);
+    for(const [dx,dy] of DIRECTIONS){
+      if(!regionWall('meridian',x+dx,y+dy))continue;
+      const ex=px+dx*1.22,ez=pz+dy*1.22;
+      box(cutstone,ex,-.07,ez,dx?.27:CELL,.31,dy?.27:CELL);
+      if((x+y)%2===0)cylinder(cutstone,ex,ez,.19,.15,.78,9);
+    }
+  }
+  liftCage(groups,(MERIDIAN_LIFT.x-.45)*CELL,MERIDIAN_LIFT.y*CELL);
+  for(const [x,y,w,d] of [[12,10,4,1],[16,8,7,5],[23,9,2,3],[25,10,3,1],[28,8,5,5]]){
+    const px=(x+(w-1)/2)*CELL,pz=(y+(d-1)/2)*CELL;
+    box(fieldstone,px,-2.7,pz,w*CELL-.03,2.69,d*CELL-.03);
+    for(const offset of w<5?[0]:[-.31,.31]){
+      const buttress=px+w*CELL*offset;
+      box(fieldstone,buttress,-21,pz,Math.min(w*CELL*.54,4.7),19,Math.min(d*CELL,4.9));
+      box(cutstone,buttress,-3.28,pz,Math.min(w*CELL*.61,5.17),.64,Math.min(d*CELL,5.4));
+    }
+  }
+  const gx=(MERIDIAN_THRESHOLD.x-.5)*CELL,gz=MERIDIAN_THRESHOLD.y*CELL;
+  for(const sign of [-1,1]){
+    box(fieldstone,gx+.37,-2.3,gz+sign*3.2,2.4,8.52,4);
+    box(cutstone,gx-.8,0,gz+sign*1.23,.99,3.41,.4);
+    box(coolglass,gx-.88,2.7,gz+sign*2.82,.065,1.74,1.1);
+    cylinder(cutstone,gx+.26,gz+sign*4.5,6.12,.66,1.6,10);
+    cone(cutstone,gx+.26,gz+sign*4.5,7.72,.73,.7,10);
+  }
+  box(cutstone,gx-.32,3.27,gz,2.25,.4,2.76);
+  box(fieldstone,gx+.32,3.67,gz,2.6,2.55,2.83);
+  box(cutstone,gx+.53,6.13,gz,3.13,.37,11.06);
+
+  for(const [key,material] of [['meridian-bronze',metal],['meridian-glass',coolglass],['meridian-stone',stone]] as const){
+    const fixture=MERIDIAN_FIXTURES[key],x=fixture.x*CELL,z=(fixture.y-.27)*CELL;
+    box(fieldstone,x,0,z,1.73,.63,.94);
+    box(cutstone,x,.61,z,1.83,.16,1.06);
+    for(const sign of [-1,1])box(wood,x+sign*.68,.74,z,.14,1.66,.25);
+    box(wood,x,2.34,z,1.6,.18,.29);
+    if(key==='meridian-bronze'){
+      cylinder(material,x,z,1.39,.49,.18,18);
+      cone(material,x,z,1.54,.48,.71,18);
+      cylinder(material,x,z,2.16,.11,.28,10);
+    }else if(key==='meridian-glass'){
+      for(let i=-2;i<=2;i++)box(material,x+i*.23,1.13+Math.abs(i)*.15,z,.14,1.23-Math.abs(i)*.15,.18);
+    }else{
+      cylinder(material,x,z,.78,.54,.6,12);
+      cylinder(cutstone,x,z,1.32,.56,.14,12);
+    }
+  }
+  for(const key of ['meridian-inscription','meridian-tablet'] as const){
+    const {x,y}=MERIDIAN_FIXTURES[key];
+    box(cutstone,x*CELL,0,(y+.35)*CELL,1.5,1.09,.4);
+    for(let line=0;line<3;line++)box(stone,x*CELL,.6+line*.11,(y+.35)*CELL-.208,1.12-line*.13,.035,.025);
+  }
+  const fire=MERIDIAN_FIXTURES['meridian-rest'];
+  cylinder(stone,fire.x*CELL,(fire.y+.37)*CELL,0,.38,.16,11);
+  cone(ember,fire.x*CELL,(fire.y+.37)*CELL,.14,.18,.37,8);
+  for(const x of [17.02,21.08,29.03,31.76])for(const offset of [-1.18,1.18]){
+    cylinder(cutstone,x*CELL,(10+offset)*CELL,0,.43,.22,12);
+    cylinder(stone,x*CELL,(10+offset)*CELL,.2,.3,5.6,12);
+    box(cutstone,x*CELL,5.71,(10+offset)*CELL,.94,.33,.97);
+  }
+  const mirror=MERIDIAN_FIXTURES['meridian-memory'],mx=(mirror.x+.38)*CELL,mz=mirror.y*CELL;
+  box(stone,mx,0,mz,.91,.35,1.89);
+  box(cutstone,mx,.35,mz,.39,3.48,1.69);
+  const face=mx-.24;
+  quad(groups.mirror,[face,.51,mz+.68],[face,.51,mz-.68],[face,3.65,mz-.68],[face,3.65,mz+.68],[-1,0,0]);
+  for(const {x,y} of MERIDIAN_LAMPS){
+    box(metal,x*CELL,1.88,y*CELL,.24,.56,.27);
+    box(ember,x*CELL,2,y*CELL,.29,.26,.29);
+    box(cutstone,x*CELL,2.37,y*CELL,.34,.11,.35);
   }
 }
 

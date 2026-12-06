@@ -1,3 +1,4 @@
+import {MERIDIAN_STAGE,MERIDIAN_ORDER,insideMeridian} from './meridian-world.ts';
 import {WICKGLASS_STAGE,insideWickglassFoundry} from './wickglass-world.ts';
 import {PILINGS_STAGE,insidePilingsStation} from './pilings-world.ts';
 import {RIVER_STAGE,insideRiverArchive} from './river-world.ts';
@@ -15,12 +16,16 @@ export function deserialize(raw:string):Game|null{
     const g=createGame();
     if(s.campaign!==undefined){
       const c=s.campaign,zones=Object.keys(REGION_WORLDS);
-      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>WICKGLASS_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
+      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>MERIDIAN_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
       if(!Array.isArray(c.roadCleared)||c.roadCleared.some((id:string)=>!ROAD_ENCOUNTERS.some(e=>e.id===id))||new Set(c.roadCleared).size!==c.roadCleared.length||!Array.isArray(c.visited)||c.visited.some((z:string)=>!zones.includes(z)))return null;
       if(!c.roadAwayAt||typeof c.roadAwayAt!=='object'||Array.isArray(c.roadAwayAt)||Object.entries(c.roadAwayAt).some(([id,t])=>!ROAD_ENCOUNTERS.some(e=>e.id===id)||typeof t!=='number'||!Number.isFinite(t)||t<0))return null;
       if(c.zone==='estuary'&&c.stage<ESTUARY_STAGE.trail||c.zone==='lockworks'&&c.stage<ESTUARY_STAGE.drained)return null;
       if(c.bellShortcut!==undefined&&typeof c.bellShortcut!=='boolean'||c.bellShortcut&&c.stage<ESTUARY_STAGE.mooring||c.stage>=ESTUARY_STAGE.alone&&!c.bellShortcut)return null;
       if(c.sluiceLoweredAt!==undefined&&(!Number.isFinite(c.sluiceLoweredAt)||c.sluiceLoweredAt<0||c.sluiceLoweredAt>s.playTime||c.stage<ESTUARY_STAGE.drained))return null;
+      if(c.zone==='meridian'&&(c.stage<MERIDIAN_STAGE.arrived||
+         insideMeridian(s.position)&&c.stage<MERIDIAN_STAGE.aligned))return null;
+      if(c.stage>=MERIDIAN_STAGE.aligned&&c.expedition?.meridianNotes!==MERIDIAN_ORDER.length)return null;
+      if(c.stage===MERIDIAN_STAGE.complete&&c.expedition?.meridianEnding===undefined)return null;
       if(c.zone==='wickglass'&&(c.stage<WICKGLASS_STAGE.arrived||
          wickglassEntryLocked(c.expedition,s.position)||
          insideWickglassFoundry(s.position)&&!(c.expedition?.wickglassLedger||c.expedition?.wickglassSluice)))return null;
@@ -34,6 +39,9 @@ export function deserialize(raw:string):Game|null{
         const progress=c.expedition;
         if(!progress||typeof progress!=='object'||Array.isArray(progress))return null;
         if(EXPEDITION_FLAGS.some(key=>progress[key]!==undefined&&typeof progress[key]!=='boolean'))return null;
+        if(progress.meridianNotes!==undefined&&(!Number.isInteger(progress.meridianNotes)||progress.meridianNotes<0||progress.meridianNotes>MERIDIAN_ORDER.length||
+          (progress.meridianNotes===MERIDIAN_ORDER.length)!==(c.stage>=MERIDIAN_STAGE.aligned)))return null;
+        if(progress.meridianEnding!==undefined&&(c.stage!==MERIDIAN_STAGE.complete||!['keep','return'].includes(progress.meridianEnding)))return null;
         if(progress.waterLow!==undefined&&typeof progress.waterLow!=='boolean')return null;
         const at=progress.tideChangedAt;
         if(at!==undefined&&(!Number.isFinite(at)||at<0||at>s.playTime))return null;
@@ -61,6 +69,7 @@ export function deserialize(raw:string):Game|null{
     if(g.campaign&&g.campaign.stage>=RIVER_STAGE.keeperDefeated&&!s.cleared.includes('river-keeper'))return null;
     if(g.campaign&&g.campaign.stage>=PILINGS_STAGE.guardianDefeated&&!s.cleared.includes('pilings-warden'))return null;
     if(g.campaign&&g.campaign.stage>=WICKGLASS_STAGE.wardenDefeated&&!s.cleared.includes('wickglass-cantor'))return null;
+    if(g.campaign&&g.campaign.stage>=MERIDIAN_STAGE.echoDefeated&&!s.cleared.includes('meridian-double'))return null;
     if(!Array.isArray(s.seen)||s.seen.length>WIDTH*HEIGHT||s.seen.some((v:unknown)=>typeof v!=='string'||!/^\d+,\d+$/.test(v)||v.split(',').some((n,i)=>+n>=(i===0?WIDTH:HEIGHT))))return null;
     if(!Number.isFinite(s.gold)||s.gold<0||!Number.isFinite(s.playTime)||s.playTime<0)return null;
     if(typeof s.complete!=='boolean'||s.complete&&!s.cleared.includes('guardian'))return null;

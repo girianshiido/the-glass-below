@@ -225,6 +225,21 @@
       "rms": 0.038349214003879833,
       "surface": "earth",
       "variant": 3
+    },
+    "meridian-bronze": {
+      "seconds": 1.72,
+      "peak": 0.53,
+      "rms": 0.10423
+    },
+    "meridian-glass": {
+      "seconds": 1.4899773242630385,
+      "peak": 0.53,
+      "rms": 0.10552
+    },
+    "meridian-stone": {
+      "seconds": 0.9100226757369615,
+      "peak": 0.53,
+      "rms": 0.11086
     }
   },
   "music_sample_rate": 48000

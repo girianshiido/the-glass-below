@@ -4,6 +4,7 @@ import {MOORING,SLUICE_WHEEL,TIDE_GATE,ROAD_TO_ESTUARY,COASTAL_GATE,COASTAL_BRID
 import {RIVER_STAGE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RIVER_LETTERS,RIVER_REGISTER} from '../src/river-world.ts';
 import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LYS,PILINGS_STAGE} from '../src/pilings-world.ts';
 import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_MERRIN,WICKGLASS_STAGE} from '../src/wickglass-world.ts';
+import {MERIDIAN_FIXTURES,MERIDIAN_LIFT,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from '../src/meridian-world.ts';
 import {CRYPT_TORCHES} from '../src/scene-lights.ts';
 import {forestTrees,CELL,regionGeometry,appendInScene} from '../src/region-geometry.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
@@ -455,5 +456,57 @@ test('An existing White Pilings save can enter Wickglass, use either route and r
    assert.equal(g.campaign.zone,'pilings');
    assert.deepEqual(g.position,PILINGS_LOCK);
    assert(deserialize(serialize(g)));
+ }
+});
+
+test('A Wickglass save can solve the Bell Meridian, record either ending and use the lift back',()=>{
+ const old=setupCampaign(createGame());
+ Object.assign(old.campaign,{zone:'wickglass',stage:WICKGLASS_STAGE.complete,recruited:true,bellShortcut:true,level:12,
+   expedition:{northRatchet:true,southRatchet:true,wickglassLedger:true}});
+ refreshStats(old);
+ for(const id of ['river-keeper','pilings-warden','wickglass-cantor'])old.cleared.add(id);
+ old.position=point(WICKGLASS_FIXTURES['wickglass-names']);
+ old.heroes[0].hp=98;old.heroes[0].mp=19;
+ let g=deserialize(serialize(old));
+ assert(g);
+ go(g,WICKGLASS_LIFT);g.direction=0;
+ assert(move(g,0));
+ assert.equal(g.campaign.stage,MERIDIAN_STAGE.arrived);
+ assert.equal(g.campaign.zone,'meridian');
+ assert.deepEqual([g.heroes[0].hp,g.heroes[0].mp],[98,19]);
+ assert(!route('meridian',g.position,MERIDIAN_FIXTURES['meridian-memory'],p=>!!regionObstacle(g,p)));
+ const ring=id=>{go(g,point(MERIDIAN_FIXTURES[id]));assert(campaignAction(g,id));};
+ ring(MERIDIAN_ORDER[0]);ring(MERIDIAN_ORDER[2]);
+ assert.equal(g.campaign.expedition.meridianNotes,0);
+ ring(MERIDIAN_ORDER[0]);
+ g=deserialize(serialize(g));
+ assert.equal(g.campaign.expedition.meridianNotes,1);
+ ring(MERIDIAN_ORDER[1]);ring(MERIDIAN_ORDER[2]);
+ assert.equal(g.campaign.stage,MERIDIAN_STAGE.aligned);
+ assert(!regionObstacle(g,MERIDIAN_THRESHOLD));
+ assert(!campaignAction(g,'meridian-return-memory'));
+ go(g,point(MERIDIAN_FIXTURES['meridian-tablet']));
+ assert(campaignAction(g,'meridian-tablet'));
+ assert(!campaignAction(g,'meridian-tablet'));
+ go(g,point(MERIDIAN_FIXTURES['meridian-memory']));
+ assert(g.cleared.has('meridian-double'));
+ const beforeChoice=serialize(g);
+ for(const ending of ['keep','return']){
+   const branch=deserialize(beforeChoice);
+   assert(branch);
+   const action=ending==='keep'?'meridian-keep':'meridian-return-memory';
+   const gold=branch.gold;
+   assert(campaignAction(branch,action));
+   assert(!campaignAction(branch,action));
+   assert.equal(branch.gold,gold+115);
+   assert.equal(branch.campaign.stage,MERIDIAN_STAGE.complete);
+   assert.equal(branch.campaign.expedition.meridianEnding,ending);
+   go(branch,MERIDIAN_LIFT);branch.direction=2;
+   assert(move(branch,0));
+   assert.equal(branch.campaign.zone,'wickglass');
+   assert.deepEqual(branch.position,WICKGLASS_LIFT);
+   const restored=deserialize(serialize(branch));
+   assert.equal(restored.campaign.expedition.meridianEnding,ending);
+   assert(restored.campaign.expedition.meridianRoster);
  }
 });

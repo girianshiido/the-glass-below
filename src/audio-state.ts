@@ -1,9 +1,10 @@
+import {insideMeridian} from './meridian-world.ts';
 import {insideWickglassFoundry} from './wickglass-world.ts';
 import {insidePilingsStation} from './pilings-world.ts';
 import {insideRiverArchive} from './river-world.ts';
 import type {Game} from './engine.ts';
 export type MusicScene='level'|'combat'|'boss'|'title'|'village'|'road'|'estuary';
-export type Sound='slash-1'|'slash-2'|'slash-3'|'slash-4'|'hit'|'frost'|'heal'|'fracture'|'step'|'step-stone-2'|'step-stone-3'|'step-earth-1'|'step-earth-2'|'step-earth-3'|'gate'|'reward';
+export type Sound='slash-1'|'slash-2'|'slash-3'|'slash-4'|'hit'|'frost'|'heal'|'fracture'|'step'|'step-stone-2'|'step-stone-3'|'step-earth-1'|'step-earth-2'|'step-earth-3'|'gate'|'reward'|'meridian-bronze'|'meridian-glass'|'meridian-stone';
 export interface SoundSettings {muted:boolean;music:number;effects:number}
 export const DEFAULT_SOUND:SoundSettings={muted:false,music:.3,effects:.65};
 export function parseSoundSettings(raw:string|null):SoundSettings{
@@ -11,6 +12,7 @@ export function parseSoundSettings(raw:string|null):SoundSettings{
 }
 export function musicScene(g:Game,started:boolean):MusicScene|null{
   if(!started)return g.campaign?'title':null;
+  if(g.phase==='explore'&&g.campaign?.zone==='meridian'&&!insideMeridian(g.position))return 'estuary';
   if(g.phase==='explore'&&g.campaign?.zone==='wickglass'&&!insideWickglassFoundry(g.position))return 'village';
   if(g.phase==='explore'&&(g.campaign?.zone==='estuary'||g.campaign?.zone==='river'&&!insideRiverArchive(g.position)||g.campaign?.zone==='pilings'&&!insidePilingsStation(g.position)))return 'estuary';
   if(g.phase==='explore')return g.campaign?.zone==='village'?'village':g.campaign?.zone==='road'?'road':'level';
@@ -20,6 +22,9 @@ export function musicScene(g:Game,started:boolean):MusicScene|null{
 export const MUSIC_FILES:Record<MusicScene,[string,string]>={title:['./audio/title.ogg','./audio/title.m4a'],village:['./audio/village.ogg','./audio/village.m4a'],road:['./audio/road.ogg','./audio/road.m4a'],estuary:['./audio/estuary.ogg','./audio/estuary.m4a'],level:['./audio/level.ogg','./audio/level.m4a'],combat:['./audio/combat.ogg','./audio/combat.m4a'],boss:['./audio/boss.ogg','./audio/boss.m4a']};
 export const MUSIC_LOOP_SECONDS:Record<MusicScene,number>={level:53.3333125,combat:24.8275625,boss:21.176458333333333,title:42.3529375,village:44.65114583333333,road:38.4,estuary:42.3529375};
 export const SOUND_FILES:Record<Sound,[string,string]>={
+  'meridian-bronze':['./audio/meridian-bronze.ogg','./audio/meridian-bronze.m4a'],
+  'meridian-glass':['./audio/meridian-glass.ogg','./audio/meridian-glass.m4a'],
+  'meridian-stone':['./audio/meridian-stone.ogg','./audio/meridian-stone.m4a'],
   'step-stone-2':['./audio/step-stone-2.ogg','./audio/step-stone-2.m4a'],
   'step-stone-3':['./audio/step-stone-3.ogg','./audio/step-stone-3.m4a'],
   'step-earth-1':['./audio/step-earth-1.ogg','./audio/step-earth-1.m4a'],

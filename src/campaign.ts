@@ -2,13 +2,14 @@ import {EXPEDITION_FIXTURES} from './expedition-world.ts';
 import {cryptAccess,lowWater,pilingsGateOpen} from './expedition-state.ts';
 import type {ExpeditionProgress} from './expedition-state.ts';
 import {PILINGS_STAGE,PILINGS_LYS} from './pilings-world.ts';
+import {MERIDIAN_STAGE,MERIDIAN_ORDER} from './meridian-world.ts';
 import {WICKGLASS_STAGE,WICKGLASS_MERRIN} from './wickglass-world.ts';
 import {RIVER_STAGE} from './river-world.ts';
 import {ESTUARY_STAGE} from './estuary-world.ts';
 export {ESTUARY_STAGE};
 import {REGION_WORLDS,regionSight,regionWall,nearbyPassage,passageLocked,sharedScene,regionRotation,nearbyFixture,encounterPresent} from './region-world.ts';
 import type {Game} from './engine.ts';
-export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass';
+export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass'|'meridian';
 export interface Campaign {expedition?:ExpeditionProgress;bellShortcut?:boolean;sluiceLoweredAt?:number;worldVersion?:number;worldSeen?:Partial<Record<Zone,string[]>>;villageGateOpen?:boolean;gateOpenedAt?:number;zone:Zone;stage:number;recruited:boolean;level:number;xp:number;potions:number;weapon:'iron'|'tempered';armor:'travel'|'warden';charm:boolean;introRead:boolean;roadCleared:string[];roadAwayAt:Record<string,number>;visited:Zone[]}
 export const ROAD_ENCOUNTERS=REGION_WORLDS.road.encounters.filter(e=>e.id.startsWith('road-'));
 export const FURNACE=REGION_WORLDS.glassworks.encounters[0];
@@ -54,7 +55,7 @@ export function grantXp(g:Game,amount:number){
  return leveled;
 }
 export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.campaign;if(!c)return'';
- const xp=returning?12:id==='wickglass-cantor'?260:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
+ const xp=returning?12:id==='meridian-double'?300:id==='wickglass-cantor'?260:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
  let note=grantXp(g,xp)?`+${xp} XP · Level ${c.level} reached · Minor recovery`:`+${xp} XP`;
  if(id.startsWith('road-')){if(!c.roadCleared.includes(id))c.roadCleared.push(id);if(c.roadCleared.length===3&&c.stage===1){c.stage=2;note+=' · An empty courier’s satchel lies beside the lantern. Continue to the glassworks, or report to Elder Elara.';}}
  if(id==='furnace'&&(c.stage===2||c.stage===3)){c.stage=4;note+=' · The furnace falls silent. Speak to Lys.';}
@@ -63,13 +64,21 @@ export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.ca
  if(id==='river-keeper'&&c.stage===RIVER_STAGE.gateOpen){c.stage=RIVER_STAGE.keeperDefeated;note+=' · The register is beyond the iron desk.';}
  if(id==='pilings-warden'&&c.stage===PILINGS_STAGE.reunited){c.stage=PILINGS_STAGE.guardianDefeated;note+=' · The witness chamber is open.';}
  if(id==='wickglass-cantor'&&c.stage===WICKGLASS_STAGE.witness){c.stage=WICKGLASS_STAGE.wardenDefeated;note+=' · The names lie in the casting chamber beyond.';}
+ if(id==='meridian-double'&&c.stage===MERIDIAN_STAGE.aligned){c.stage=MERIDIAN_STAGE.echoDefeated;note+=' · The last mirror lies beyond the bridge.';}
  return note;
 }
 export function campaignObjective(g:Game){
   const c=g.campaign;
   if(!c)return '';
   const p=c.expedition;
-  if(c.stage===WICKGLASS_STAGE.complete)return 'Chapter V complete · The names have been returned';
+  if(c.stage===MERIDIAN_STAGE.complete)return p?.meridianEnding==='return'
+    ?'Chapter VI complete · Kael has returned the bellkeeper’s power'
+    :'Chapter VI complete · Kael has kept the bellkeeper’s power';
+  if(c.stage>=MERIDIAN_STAGE.arrived&&c.zone!=='meridian')return 'Take the service lift in the Wickglass casting chamber';
+  if(c.stage===MERIDIAN_STAGE.echoDefeated)return 'Touch the last mirror beyond the bridge';
+  if(c.stage===MERIDIAN_STAGE.aligned)return 'Cross the inner bridge and defeat the echo';
+  if(c.stage===MERIDIAN_STAGE.arrived)return `Read the inscription and sound the resonators · ${p?.meridianNotes??0} / 3`;
+  if(c.stage===WICKGLASS_STAGE.complete)return 'Take the service lift east of the Wickglass casting mould';
   if(c.stage===WICKGLASS_STAGE.wardenDefeated)return 'Return the names in the eastern casting chamber';
   if(c.stage===WICKGLASS_STAGE.witness){
     if(c.zone!=='wickglass')return 'Return to Wickglass by the lockboat';
@@ -114,6 +123,7 @@ export function campaignObjective(g:Game){
   ][c.stage]??'';
 }
 export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='explore')return false;if(zone==='road'&&c.stage<1||zone==='glassworks'&&c.stage<2||zone==='crypts'&&!cryptAccess(g))return false;
+ if(zone==='meridian'&&c.stage<WICKGLASS_STAGE.complete)return false;
  if(zone==='wickglass'&&c.stage<PILINGS_STAGE.complete)return false;
  if(zone==='pilings'&&c.stage<RIVER_STAGE.complete)return false;
  if(zone==='river'&&c.stage<ESTUARY_STAGE.joined)return false;
@@ -123,6 +133,7 @@ export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='ex
  for(const site of leaving?.sites??[])if(g.cleared.has(site.id)&&!g.roaming.has(site.id))g.respawnAt[site.id]??=g.playTime+PATROL_DELAY;
  if(zone==='pilings'&&c.stage===RIVER_STAGE.complete)c.stage=PILINGS_STAGE.arrived;
  if(zone==='wickglass'&&c.stage===PILINGS_STAGE.complete)c.stage=WICKGLASS_STAGE.arrived;
+ if(zone==='meridian'&&c.stage===WICKGLASS_STAGE.complete)c.stage=MERIDIAN_STAGE.arrived;
  c.zone=zone;if(!c.visited.includes(zone))c.visited.push(zone);g.position={...REGION_WORLDS[zone].spawn};g.direction=REGION_WORLDS[zone].direction;g.message='';return true;}
 export function updateCampaignPatrols(g:Game){
   const c=g.campaign;
@@ -208,6 +219,23 @@ export function campaignAction(g:Game,action:string){const c=g.campaign;if(!c||g
      grantXp(g,125);
      return true;
    }
+   if(MERIDIAN_ORDER.some(id=>id===action)){
+     const step=p.meridianNotes??0;
+     if(action!==MERIDIAN_ORDER[step]){
+       p.meridianNotes=0;
+       g.message='The notes fall silent. Begin the sequence again.';
+     }else{
+       p.meridianNotes=step+1;
+       if(p.meridianNotes===MERIDIAN_ORDER.length)c.stage=MERIDIAN_STAGE.aligned;
+       g.message=c.stage===MERIDIAN_STAGE.aligned?'The three notes hold. The bridge gate opens.':`The note holds · ${p.meridianNotes} / 3`;
+     }
+     return true;
+   }
+   if(action==='meridian-tablet'&&!p.meridianRoster){
+     p.meridianRoster=true;
+     grantXp(g,85);
+     return true;
+   }
    if(action==='part-ways'){
      if(g.heroes[0].hp<=0)return false;
      c.stage=ESTUARY_STAGE.alone;
@@ -251,7 +279,14 @@ export function campaignAction(g:Game,action:string){const c=g.campaign;if(!c||g
    c.stage=WICKGLASS_STAGE.witness;
    return true;
  }
- if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp'||fixture?.id==='wickglass-rest')&&g.gold>=REST_COST&&partyNeedsRest(g)){
+ if((action==='meridian-keep'||action==='meridian-return-memory')&&fixture?.id==='meridian-memory'&&c.stage===MERIDIAN_STAGE.echoDefeated){
+   p.meridianEnding=action==='meridian-keep'?'keep':'return';
+   c.stage=MERIDIAN_STAGE.complete;
+   g.gold+=115;
+   grantXp(g,150);
+   return true;
+ }
+ if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp'||fixture?.id==='wickglass-rest'||fixture?.id==='meridian-rest')&&g.gold>=REST_COST&&partyNeedsRest(g)){
    g.gold-=REST_COST;
    g.heroes.forEach((h,i)=>{if(activeHero(g,i)){h.hp=h.maxHp;h.mp=h.maxMp;}});
    return true;

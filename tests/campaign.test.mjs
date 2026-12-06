@@ -190,3 +190,28 @@ test('Name Theft drains only the targeted hero when allowed to land',()=>{
  assert.deepEqual(g.heroes.map(h=>h.mp),[mana[0]-12,mana[1]]);
  assert.match(g.message,/Name Theft/);
 });
+
+test('Kael’s Echo changes from a group strike to an alternating shell and riposte below half health',()=>{
+ const g=fresh();
+ Object.assign(g.campaign,{stage:27,recruited:true,zone:'meridian',level:12,expedition:{meridianNotes:3}});
+ refreshStats(g);
+ assert(beginBattle(g,CAMPAIGN_ENCOUNTERS.find(e=>e.id==='meridian-double')));
+ const e=g.battle.enemies[0];
+ function charge(){
+   for(let frame=0;frame<60*10&&e.windup===0;frame++)tick(g,1/60);
+   assert(e.windup>0);
+ }
+ charge();
+ assert(!e.shell&&!e.riposte);
+ e.hp=e.maxHp/2;
+ assert(useSkill(g,'fracture'));
+ assert.equal(e.windup,0);
+ charge();
+ assert(e.riposte&&!e.shell);
+ assert(useSkill(g,'breakwater'));
+ while(e.windup>0)tick(g,1/60);
+ charge();
+ assert(e.shell&&!e.riposte);
+ assert(useSkill(g,'fracture'));
+ assert(!e.shell);
+});

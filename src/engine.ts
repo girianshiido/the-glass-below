@@ -60,6 +60,7 @@ export function beginBattle(g:Game,encounter:EncounterDef){
     :encounter.tactic==='riposte'?'The creature punishes interruptions during Riposte stance. Let its normal attack pattern guide you.'
     :encounter.tactic==='undertow'?'Interrupt the anchor blow. Use Breakwater to brace for Undertow.'
     :encounter.tactic==='recital'?'Interrupt Name Theft to keep your mana. Use Breakwater to survive Shattering Peal.'
+    :encounter.tactic==='mirror'?'Interrupt Shardfall. When the echo mirrors your stance, use Breakwater and allow its reply to land.'
     :d.tip;return true;
 }
 export function encounterAhead(g:Game){
@@ -125,6 +126,10 @@ export function skillPower(g:Game,skill:Skill){const level=g.campaign?.level??1;
 }}
 export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=SKILLS[skill];return g.phase==='combat'&&!!b&&partySkills(g).includes(skill)&&g.heroes[d.hero].hp>0&&g.heroes[d.hero].mp>=d.cost&&b.cooldowns[skill]<=0&&(!checkGlobal||b.globalCooldown<=0)&&!!livingTarget(g);}
 export function enemyStrike(enemy:Enemy){
+  if(enemy.tactic==='mirror'){
+    if(enemy.riposte)return {name:'Borrowed Strike',party:false,multiplier:1.04,interruptible:true};
+    return {name:'Shardfall',party:true,multiplier:1.09,interruptible:true};
+  }
   if(enemy.tactic==='recital'){
     if(enemy.attackCount%2!==0)return {name:'Name Theft',party:false,multiplier:.8,interruptible:true,manaDrain:12};
     return {name:'Shattering Peal',party:true,multiplier:1.21,interruptible:false,manaDrain:0};
@@ -208,7 +213,7 @@ function resolve(g:Game){
     const shards=b.enemies[0].kind==='sentinel'?100:returning?10:20;
     g.gold+=shards;
     const advancement=campaignVictory(g,b.encounter,returning);
-    const result=b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
+    const result=b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
     g.message=`${result} · +${shards} shards`+(advancement?' · '+advancement:'');
   }else if(g.heroes.every((h,i)=>!activeHero(g,i)||h.hp<=0)){g.phase='defeat';b.paused=false;b.queue=[];g.message='Your expedition ends here. Return to the last saved checkpoint.';}
   else b.target=visibleEnemy(b).id;
@@ -251,7 +256,20 @@ export function tick(g:Game,dt:number){
           e.riposte=false;
           b.shield=0;e.target=activeHero(g,1)?(e.target+1)%2:0;e.clock=0;resolve(g);if(g.phase!=='combat')break;
         }
-      }else{e.clock+=step;if(e.clock>=d.period){e.windup=d.windup;e.clock=0;e.riposte=e.tactic==='riposte'&&e.attackCount%2===0;e.attackCount++;}}
+      }else{
+        e.clock+=step;
+        if(e.clock>=d.period){
+          e.windup=d.windup;
+          e.clock=0;
+          e.riposte=e.tactic==='riposte'&&e.attackCount%2===0||
+            e.tactic==='mirror'&&e.hp<=e.maxHp/2&&e.attackCount%2===1;
+          if(e.tactic==='mirror'&&e.attackCount%2===0&&e.hp<=e.maxHp/2&&!e.shell){
+            e.shell=true;
+            g.message='The echo forms a glass shell. Break it with Fracture.';
+          }
+          e.attackCount++;
+        }
+      }
     }
   }
 }

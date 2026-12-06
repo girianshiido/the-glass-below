@@ -1,3 +1,4 @@
+import {WICKGLASS_LIFT} from './meridian-world.ts';
 import {roomMap} from './expedition-world.ts';
 import type {Point} from './world.ts';
 import type {RegionWorld} from './region-world.ts';
@@ -38,6 +39,7 @@ export const WICKGLASS:RegionWorld={
     [19,7,1,9],[19,10,7,3],[25,11,5,1],[29,9,4,5],
   ]),
   passages:[
+    {id:'meridian-lift',...WICKGLASS_LIFT,to:'meridian',spawn:{x:2,y:10},direction:0,exitDirection:0,label:'Take the service lift to the Bell Meridian'},
     {id:'wickglass-return',...WICKGLASS_DOCK,to:'pilings',spawn:{...PILINGS_LOCK},direction:2,exitDirection:2,label:'Take the lockboat back to White Pilings'},
   ],
   encounters:[

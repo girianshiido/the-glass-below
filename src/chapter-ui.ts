@@ -1,15 +1,17 @@
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
 import {campaignAction,campaignObjective,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
+import {MERIDIAN_STAGE,MERIDIAN_ORDER} from './meridian-world.ts';
 import {WICKGLASS_STAGE} from './wickglass-world.ts';
 import {PILINGS_STAGE} from './pilings-world.ts';
 import {RIVER_STAGE} from './river-world.ts';
+import type {Sound} from './audio-state.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
- constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void){
+ constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
  root.addEventListener('click',e=>{const action=(e.target as Element).closest<HTMLElement>('[data-chapter]')?.dataset.chapter;if(action)this.action(action);});
  document.getElementById('dialog-body')!.addEventListener('click',e=>{const el=(e.target as Element).closest<HTMLElement>('[data-chapter]');if(el&&!el.hasAttribute('disabled'))this.action(el.dataset.chapter!);});
  }
@@ -116,10 +118,62 @@ export class ChapterUI{
      '<p class="dialog-intro">Kael seats the witness cylinder in the bell’s mould. The names come back one by one. At the fourth stroke, he hears his own voice reciting a name he still cannot remember.</p>'
      +this.dialogue('N','“Merrin got three of them out. There were four lines in that mould. Look at the date on the last one. Whoever signed it knew you before you came to Greyhaven.”')
      +(completed?'<p class="reward-line">Chapter V complete · +95 shards · +125 XP</p>':'')
-     +'<button class="primary" data-chapter="walk">Leave the casting chamber</button>');
+     +'<button class="primary" data-chapter="walk">Look for the service lift</button>');
+   return;
+ }
+ if(action==='lys-meridian'){
+   this.show('Chapter VI · The Last Witness',this.dialogue('L','“Merrin is taking the survivors home. I stayed to hear what the bell remembers about you. There’s an inscription by the bridge. It tells the keepers how to wake the old resonators.”'));
+   return;
+ }
+ if(action==='meridian-inscription'){
+   this.show('The keeper’s inscription','<blockquote class="story-quote">Let bronze call the living. Let glass answer with their names. Let stone keep what remains.</blockquote><p class="dialog-intro">The bronze bell stands on the south terrace. The glass chimes hang on the north terrace. The stone drum waits by the bridge.</p>');
+   return;
+ }
+ const resonator=MERIDIAN_ORDER.find(id=>id===action);
+ if(resonator){
+   if(campaignAction(g,resonator)){
+     this.play(resonator);
+     this.changed();
+   }
+   return;
+ }
+ if(action==='meridian-rest'){
+   this.show('The watchfire',this.dialogue('N','“The old keepers left dry wood under the bench.”')+this.restOption());
+   return;
+ }
+ if(action==='meridian-tablet'){
+   const found=campaignAction(g,action);
+   if(found)this.changed();
+   this.show('The erased duty roster','<blockquote class="story-quote">Kael Vey, keeper of the fourth bell. Record amended by his own hand. Names released without leave.</blockquote>'+(found?'<p class="reward-line">+85 XP</p>':''));
+   return;
+ }
+ if(action==='meridian-memory'||action==='meridian-keep'||action==='meridian-return-memory'){
+   if(action!=='meridian-memory'&&campaignAction(g,action))this.changed();
+   const ending=c.expedition?.meridianEnding;
+   if(ending){
+     this.show('The Last Witness',
+       (ending==='return'
+         ?this.dialogue('K','“The bell can have the power back. My name is mine.”')+this.dialogue('L','“Kael Vey. I’ll tell Merrin who opened the doors.”')
+         :this.dialogue('K','“I’ll carry what I took. Someone should remember the faces the bell hid.”')+this.dialogue('N','“Then when you hear it ring again, tell us. No more keeping watch alone.”'))
+       +'<p class="reward-line">Chapter VI complete</p><button class="primary" data-chapter="walk">Leave the mirror chamber</button>');
+     return;
+   }
+   this.show('The last mirror',
+     '<p class="dialog-intro">The mirror remembers Kael Vey, keeper of the fourth bell. To release the first prisoners, he fed the bell his own name. The bargain left him with the power to hear stolen names, and with no memory of how he had acquired it.</p>'
+     +this.dialogue('L','“You’ve heard your name now. You can give up the power that came with it, or carry it and remember every name it has taken.”')
+     +'<button class="primary" data-chapter="meridian-return-memory">Give up the power</button><button class="secondary" data-chapter="meridian-keep">Keep carrying the names</button>');
    return;
  }
  if(action==='elara'){
+ if(c.stage>=MERIDIAN_STAGE.complete){
+   const evidence=c.expedition?.meridianRoster
+     ?this.dialogue('E','“Your name is still on the roster, under the scraping. We’ll show them the line you struck out and the names you put back.”'):'';
+   this.show('Elara in Greyhaven',this.dialogue('E',c.expedition?.meridianEnding==='return'
+     ?'“The survivors said the bell stopped calling their names. They remember who let them out.”'
+     :'“Merrin said you remembered the fourth bell. If it calls again, come to us before you answer.”')+evidence);
+   return;
+ }
+
  const report=c.expedition?.ledger&&!c.expedition.courierReported
    ?'<button class="secondary" data-chapter="report-courier">Show her the courier’s ledger</button>':'';
 
@@ -223,6 +277,7 @@ export class ChapterUI{
    if(campaignAction(g,action)){
      this.changed();
      if(c.zone==='estuary')this.neris(false,true);
+     else if(c.zone==='meridian')this.show('The watchfire','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='wickglass')this.show('The watch shelter','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='pilings')this.show('The lantern camp','<p class="reward-line">HP and MP fully restored.</p>');
      else this.interior('inn','A quiet night','<p class="service-quote">“You look more like yourself. That matters, these days.”</p><p class="reward-line">HP and MP fully restored.</p>');
@@ -279,9 +334,10 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass','meridian'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
+     ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
      <p class="quest-current">${campaignObjective(g)}</p>`);
  }
  journal(){
@@ -318,6 +374,11 @@ export class ChapterUI{
      ['The Night Barge','Take the lockboat from White Pilings and speak to Merrin',c.stage>=WICKGLASS_STAGE.witness],
      ['North Seal or South Sluice','Open either route to the Wickglass foundry',!!(p?.wickglassLedger||p?.wickglassSluice)],
      ['The Unwritten Names','Defeat the Hollow Cantor and return the stolen names',c.stage>=WICKGLASS_STAGE.complete],
+   );
+   if(c.stage>=WICKGLASS_STAGE.complete)quests.push(
+     ['The Bell Meridian','Take the lift at Wickglass and align the three resonators',c.stage>=MERIDIAN_STAGE.aligned],
+     ['The Erased Roster','Optional · Look in the side passage south of the inner hall',!!p?.meridianRoster],
+     ['The Last Witness','Face Kael’s Echo and decide what to do with the fourth bell’s power',c.stage>=MERIDIAN_STAGE.complete],
    );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }
