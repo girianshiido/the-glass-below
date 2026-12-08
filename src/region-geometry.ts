@@ -6,6 +6,7 @@ import {insideRiverArchive,RIVER_GATE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RI
 import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_GATE,PILINGS_FIXTURES,PILINGS_LAMPS,insidePilingsStation} from './pilings-world.ts';
 import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS,WICKGLASS_MERRIN,insideWickglassFoundry} from './wickglass-world.ts';
 import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_LIFT,MERIDIAN_THRESHOLD,WICKGLASS_LIFT,insideMeridian} from './meridian-world.ts';
+import {ARCHIVE_FIXTURES,ARCHIVE_LAMPS,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from './root-archive.ts';
 import {DIRECTIONS} from './world.ts';
 import type {Zone} from './campaign.ts';
 export type Vec=[number,number,number];
@@ -77,6 +78,10 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   for(const x of [0,maxX])for(const z of [0,maxZ])cylinder(fieldstone,x,z,0,.54,2.35,10);
   for(const side of [-1,1]){const z=gz+side*(CELL/2+.2);box(fieldstone,maxX,0,z,1,3.35,.7);box(fieldstone,maxX,3.35,z,1.12,.18,.86);}box(wood,maxX,3.25,gz,.45,.3,3.8);
   fountain(cutstone,water);
+  const ax=GREYHAVEN_ARCHIVE.x*CELL,az=(GREYHAVEN_ARCHIVE.y-.5)*CELL;
+  for(const off of [-.79,.79])box(cutstone,ax+off,0,az+.18,.22,2.38,.36);
+  box(cutstone,ax,2.27,az+.19,1.81,.28,.48);
+  box(fieldstone,ax,.005,az+.53,1.72,.1,.76);
   for(const tx of [8,12]){const x=tx*CELL,z=8*CELL;ring(fieldstone,x,z,.02,.71,.56,.36);cylinder(grass,x,z,.06,.56,.12);for(let j=0;j<7;j++){const a=j*Math.PI*2/7,cx=x+Math.cos(a)*.31,cz=z+Math.sin(a)*.31;for(let k=0;k<10;k++){const u=k*Math.PI/5,v=(k+1)*Math.PI/5;quad(leaf,[cx+Math.cos(u)*.25,.25,cz+Math.sin(u)*.25],[cx+Math.cos(v)*.25,.25,cz+Math.sin(v)*.25],[cx+Math.cos(v)*.19,.68+j%3*.07,cz+Math.sin(v)*.19],[cx+Math.cos(u)*.19,.68+j%3*.07,cz+Math.sin(u)*.19],[Math.cos(u),.5,Math.sin(u)]);quad(leaf,[cx,.88,cz],[cx+Math.cos(u)*.19,.68+j%3*.07,cz+Math.sin(u)*.19],[cx+Math.cos(v)*.19,.68+j%3*.07,cz+Math.sin(v)*.19],[cx,.88,cz],[0,1,0]);}}}
   for(const tx of [7,13]){const x=tx*CELL,z=9*CELL;for(let j=0;j<3;j++)box(wood,x,.48,z+(j-1)*.18,1.9,.1,.15);box(wood,x,.85,z+.33,1.9,.35,.09);for(const side of [-1,1]){box(metal,x+side*.72,.02,z,.1,.5,.55);box(metal,x+side*.72,.48,z+.33,.08,.8,.08);}}
 
@@ -131,6 +136,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='pilings')pilingsArchitecture(groups);
  if(zone==='wickglass')wickglassArchitecture(groups);
  if(zone==='meridian')meridianArchitecture(groups);
+ if(zone==='rootarchive')rootArchiveArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -569,13 +575,29 @@ function meridianArchitecture(groups:Record<Material,number[]>){
     const px=x*CELL,pz=y*CELL;
     box(fieldstone,px,-2.5,pz,CELL-.01,2.485,CELL-.01);
     for(const [dx,dy] of DIRECTIONS){
-      if(!regionWall('meridian',x+dx,y+dy))continue;
+      if(!regionWall('meridian',x+dx,y+dy)||x===MERIDIAN_TRAIL.x&&y===MERIDIAN_TRAIL.y&&dy===-1)continue;
       const ex=px+dx*1.22,ez=pz+dy*1.22;
       box(cutstone,ex,-.07,ez,dx?.27:CELL,.31,dy?.27:CELL);
       if((x+y)%2===0)cylinder(cutstone,ex,ez,.19,.15,.78,9);
     }
   }
   liftCage(groups,(MERIDIAN_LIFT.x-.45)*CELL,MERIDIAN_LIFT.y*CELL);
+  const tx=MERIDIAN_TRAIL.x*CELL,tz=(MERIDIAN_TRAIL.y-.5)*CELL;
+  for(let i=0;i<8;i++){
+    const z=tz-.2-i*.47,x=tx-.019*i*i;
+    box(fieldstone,x,-.18-(i+1)*.14,z,2.23,.32,.49);
+    for(const side of [-1,1])box(cutstone,x+side*1.04,-.15-(i+1)*.14,z,.18,.39,.49);
+  }
+  for(const side of [-1,1])box(fieldstone,tx+side*1.04,-1.7,tz-1.42,.39,1.57,3.54);
+  const trail:Vec[]=[[tx-.94,-1.3,tz-3.72],[tx-2.2,-1.69,tz-5.67],[tx-4.1,-2.14,tz-8.1],[tx-6.57,-2.83,tz-10.66]];
+  for(let i=0;i<trail.length-1;i++){
+    const [x,y,z]=trail[i],[xx,yy,zz]=trail[i+1];
+    quad(cutstone,[x-1.18,y,z],[x+1.18,y,z],[xx+1.09,yy,zz],[xx-1.09,yy,zz],[0,1,0]);
+    quad(fieldstone,[x+1.18,-10,z],[xx+1.09,-10,zz],[xx+1.09,yy,zz],[x+1.18,y,z],[1,0,0]);
+    quad(fieldstone,[xx-1.09,-10,zz],[x-1.18,-10,z],[x-1.18,y,z],[xx-1.09,yy,zz],[-1,0,0]);
+  }
+  cone(groups.cliff,tx-9.16,tz-12.18,-14,5.25,12.41,8);
+  cone(groups.cliff,tx-6.47,tz-11.04,-14,3.72,10.06,9);
   for(const [x,y,w,d] of [[12,10,4,1],[16,8,7,5],[23,9,2,3],[25,10,3,1],[28,8,5,5]]){
     const px=(x+(w-1)/2)*CELL,pz=(y+(d-1)/2)*CELL;
     box(fieldstone,px,-2.7,pz,w*CELL-.03,2.69,d*CELL-.03);
@@ -636,6 +658,64 @@ function meridianArchitecture(groups:Record<Material,number[]>){
     box(metal,x*CELL,1.88,y*CELL,.24,.56,.27);
     box(ember,x*CELL,2,y*CELL,.29,.26,.29);
     box(cutstone,x*CELL,2.37,y*CELL,.34,.11,.35);
+  }
+}
+
+function rootOnWall(out:number[],points:readonly Vec[],width:number){
+  for(let i=0;i<points.length-1;i++){
+    const [x,y,z]=points[i], [nx,ny,nz]=points[i+1];
+    const a=width*(1-.83*i/(points.length-1)),b=width*(1-.83*(i+1)/(points.length-1));
+    quad(out,[x-a,y,z],[x+a,y,z],[nx+b,ny,nz],[nx-b,ny,nz],[0,0,1],[0,0,1,1.2]);
+    quad(out,[x,y,z+a],[x,y,z-a],[nx,ny,nz-b],[nx,ny,nz+b],[1,0,0],[0,0,1,1.2]);
+  }
+}
+
+function rootArchiveArchitecture(groups:Record<Material,number[]>){
+  const {wood,metal,cutstone,fieldstone,stone,ember,coolglass}=groups;
+  for(const [x,y] of [[3,10],[13,10],[20,10],[23.3,10],[25.7,10]]){
+    const wx=x*CELL,z=y*CELL;
+    for(const side of [-1,1]){
+      const wz=z+side*1.12;
+      box(fieldstone,wx,0,wz,.68,.38,.32);
+      box(cutstone,wx,.38,wz,.52,3.62,.26);
+      box(cutstone,wx,3.97,wz,.66,.29,.34);
+    }
+    box(fieldstone,wx,4.2,z,.79,.51,2.63);
+  }
+  for(const [px,pz] of [[15.8,7.53],[18.8,7.53],[25.1,7.53],[27.5,12.45]]){
+    const x=px*CELL,z=pz*CELL,side=pz>10?-1:1;
+    rootOnWall(wood,[[x-.3,5.17,z],[x+.09,4.23,z+side*.16],[x-.2,3.43,z+side*.25],[x+.36,2.54,z+side*.39],[x+.7,1.33,z+side*.54],[x+1.1,.12,z+side*.92]],.28);
+    rootOnWall(wood,[[x-.12,4.39,z+side*.19],[x-.74,3.58,z+side*.35],[x-.94,2.66,z+side*.42],[x-1.45,1.83,z+side*.67]],.14);
+  }
+  for(const key of ['archive-echo','archive-affidavit','archive-shelf'] as const){
+    const {x,y}=ARCHIVE_FIXTURES[key],px=x*CELL,pz=(y+.34)*CELL;
+    box(fieldstone,px,0,pz,1.18,.92,.57);
+    box(cutstone,px,.9,pz,1.37,.14,.67);
+    box(key==='archive-echo'?coolglass:metal,px,1.04,pz,.49,.11,.32);
+    for(const side of [-1,1])box(wood,px+side*.71,0,pz-.04,.075,1.17,.08);
+  }
+  for(const [x,y,length] of [[16.1,15.95,1.7],[19.1,16.3,1.7],[15.9,8.03,1.89],[17.71,11.94,1.96],[18.54,8.06,2.1],[24.6,8.29,1.55],[27.7,8.29,1.75]]){
+    const px=x*CELL,pz=y*CELL;
+    for(const off of [-.5,.5])box(wood,px+off*length,.02,pz,.14,2.82,.35);
+    for(let i=0;i<4;i++){
+      const height=.15+i*.62;
+      box(wood,px,height,pz,length+.1,.08,.51);
+      for(let book=0;book<5;book++){
+        const h=.2+.22*Math.abs(Math.sin(x*11+book*4+i));
+        box(book%3===0?metal:wood,px+length*(book-2)*.17,height+.07,pz,.21,h,.28);
+      }
+    }
+  }
+  const {x,y}=ARCHIVE_FIXTURES['archive-roll'],rx=x*CELL,rz=(y-.36)*CELL;
+  box(stone,rx,0,rz,1.71,.89,.84);
+  box(cutstone,rx,.88,rz,1.86,.13,.96);
+  box(metal,rx,1.01,rz,.96,.08,.6);
+  for(const side of [-1,1])cylinder(cutstone,rx+side*.47,rz,1.07,.08,.35,10);
+  box(coolglass,rx,1.11,rz,.74,.07,.38);
+  for(const {x,y} of ARCHIVE_LAMPS){
+    box(metal,x*CELL,1.8,y*CELL,.25,.58,.29);
+    box(ember,x*CELL,1.97,y*CELL,.29,.27,.32);
+    box(cutstone,x*CELL,2.37,y*CELL,.39,.12,.39);
   }
 }
 

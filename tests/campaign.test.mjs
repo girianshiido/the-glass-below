@@ -215,3 +215,20 @@ test('Kael’s Echo changes from a group strike to an alternating shell and ripo
  assert(useSkill(g,'fracture'));
  assert(!e.shell);
 });
+
+test('Redaction locks the skills only on an unguarded hit',()=>{
+ const registrar=CAMPAIGN_ENCOUNTERS.find(e=>e.id==='archive-registrar');
+ for(const guard of [false,true]){
+   const g=fresh();
+   Object.assign(g.campaign,{stage:30,recruited:true,zone:'rootarchive',level:13,expedition:{archiveSeal:true}});
+   refreshStats(g);
+   for(const hero of g.heroes){hero.hp=hero.maxHp;hero.mp=hero.maxMp;}
+   assert(beginBattle(g,registrar));
+   const enemy=g.battle.enemies[0];
+   for(let frame=0;frame<60*10&&enemy.windup===0;frame++)tick(g,1/60);
+   assert(enemy.windup>0);
+   if(guard)assert(useSkill(g,'breakwater'));
+   while(enemy.windup>0)tick(g,1/60);
+   assert.equal(g.battle.cooldowns.fracture,guard?0:4);
+ }
+});

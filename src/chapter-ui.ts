@@ -1,5 +1,6 @@
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
 import {campaignAction,campaignObjective,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
+import {ARCHIVE_STAGE} from './root-archive.ts';
 import {MERIDIAN_STAGE,MERIDIAN_ORDER} from './meridian-world.ts';
 import {WICKGLASS_STAGE} from './wickglass-world.ts';
 import {PILINGS_STAGE} from './pilings-world.ts';
@@ -8,7 +9,7 @@ import type {Sound} from './audio-state.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
@@ -155,7 +156,7 @@ export class ChapterUI{
        (ending==='return'
          ?this.dialogue('K','“The bell can have the power back. My name is mine.”')+this.dialogue('L','“Kael Vey. I’ll tell Merrin who opened the doors.”')
          :this.dialogue('K','“I’ll carry what I took. Someone should remember the faces the bell hid.”')+this.dialogue('N','“Then when you hear it ring again, tell us. No more keeping watch alone.”'))
-       +'<p class="reward-line">Chapter VI complete</p><button class="primary" data-chapter="walk">Leave the mirror chamber</button>');
+       +'<p class="reward-line">Chapter VI complete</p><button class="primary" data-chapter="walk">Return to the watchfire</button>');
      return;
    }
    this.show('The last mirror',
@@ -164,13 +165,64 @@ export class ChapterUI{
      +'<button class="primary" data-chapter="meridian-return-memory">Give up the power</button><button class="secondary" data-chapter="meridian-keep">Keep carrying the names</button>');
    return;
  }
+ if(action==='archive-echo'||action==='archive-affidavit'){
+   const oath=action==='archive-echo';
+   const opened=campaignAction(g,action);
+   if(opened){this.play('gate');this.changed();}
+   const matching=oath===(c.expedition?.meridianEnding==='keep');
+   this.show(oath?'The listening door':'The witness counter',
+     matching?(oath
+       ?this.dialogue('K','“I name the person before the debt.” The bell answers in Kael’s voice. The seal lifts.')
+       :'<p class="dialog-intro">Merrin’s statement slides into the register. One by one, three impressions glow beside the signatures. The seal lifts.</p>')
+       :'<p class="dialog-intro">The seal stays dark. The other approach offers a different way in.</p>');
+   return;
+ }
+ if(action==='archive-shelf'){
+   const found=campaignAction(g,action);
+   if(found)this.changed();
+   this.show('The original transfer list',
+     '<blockquote class="story-quote">Duplicate sent to the capital. Request for release refused. Original retained by the Root Archive.</blockquote>'
+     +(found?'<p class="reward-line">+95 XP</p>':''));
+   return;
+ }
+ if(action==='archive-roll'){
+   const restored=campaignAction(g,action);
+   if(restored){this.play('reward');this.changed();}
+   this.show('The living roll',
+     '<p class="dialog-intro">Kael returns the names to the register. Beside each one, the archive writes a place where its owner may be found. Three names lead back to Greyhaven. A fourth points to the capital.</p>'
+     +this.dialogue('N','“The people we brought home can give evidence now. This book says who ordered the transfers.”')
+     +(restored?'<p class="reward-line">Chapter VII complete · +130 shards · +175 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the archive</button>');
+   return;
+ }
+ if(action==='elara-archive'){
+   if(campaignAction(g,action)){
+     this.changed();
+     this.show('Chapter VII · The Living Roll',this.dialogue('E',c.expedition?.meridianEnding==='keep'
+       ?'“The old door beside the council hall opens into our archive. Go north at the first stair. The listening door will recognise the oath you still carry.”'
+       :'“Merrin brought three signed statements. Take them into the archive through the old door beside the council hall. Use the south counter. Its seal answers to living witnesses.”')
+       +'<button class="primary" data-chapter="walk">Find the old door</button>');
+   }
+   return;
+ }
  if(action==='elara'){
+ if(c.stage>=ARCHIVE_STAGE.complete){
+   this.show('Elara in Greyhaven',this.dialogue('E','“Three households have their names back. We’ll take the living roll to the council tomorrow.”')
+     +(c.expedition?.archiveTransferList?this.dialogue('E','“The original orders bear the capital’s seal. Keep a copy with you when you travel.”'):''));
+   return;
+ }
+ if(c.stage>=ARCHIVE_STAGE.briefed){
+   this.show('Elara in Greyhaven',this.dialogue('E','“The archive door is at the front of the council hall, just to my right. Bring the living roll back into use.”'));
+   return;
+ }
  if(c.stage>=MERIDIAN_STAGE.complete){
    const evidence=c.expedition?.meridianRoster
      ?this.dialogue('E','“Your name is still on the roster, under the scraping. We’ll show them the line you struck out and the names you put back.”'):'';
    this.show('Elara in Greyhaven',this.dialogue('E',c.expedition?.meridianEnding==='return'
      ?'“The survivors said the bell stopped calling their names. They remember who let them out.”'
-     :'“Merrin said you remembered the fourth bell. If it calls again, come to us before you answer.”')+evidence);
+     :'“Merrin said you remembered the fourth bell. If it calls again, come to us before you answer.”')+evidence
+     +this.dialogue('E','“Names returned by the bell still need a place in the living roll. The original lies beneath our council hall.”')
+     +'<button class="primary" data-chapter="elara-archive">Ask about the Root Archive</button>');
    return;
  }
 
@@ -334,7 +386,7 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass','meridian'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass','meridian','rootarchive'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
      ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
@@ -379,6 +431,10 @@ export class ChapterUI{
      ['The Bell Meridian','Take the lift at Wickglass and align the three resonators',c.stage>=MERIDIAN_STAGE.aligned],
      ['The Erased Roster','Optional · Look in the side passage south of the inner hall',!!p?.meridianRoster],
      ['The Last Witness','Face Kael’s Echo and decide what to do with the fourth bell’s power',c.stage>=MERIDIAN_STAGE.complete],
+   );
+   if(c.stage>=MERIDIAN_STAGE.complete)quests.push(
+     ['The Living Roll','Speak with Elara in Greyhaven, then investigate the Root Archive',c.stage>=ARCHIVE_STAGE.complete],
+     ['The Transfer Orders','Optional · Search the southern shelves in the Root Archive',!!p?.archiveTransferList],
    );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }

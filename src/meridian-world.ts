@@ -1,3 +1,4 @@
+import {MERIDIAN_TRAIL} from './root-archive.ts';
 import {roomMap} from './expedition-world.ts';
 import type {RegionWorld} from './region-world.ts';
 import type {Point} from './world.ts';
@@ -35,6 +36,7 @@ export const MERIDIAN:RegionWorld={
     [16,8,7,5],[18,12,1,2],[22,9,3,3],[24,10,6,1],[28,8,5,5],
   ]),
   passages:[
+    {id:'meridian-trail',...MERIDIAN_TRAIL,to:'village',spawn:{x:8,y:6},direction:0,exitDirection:3,label:'Follow the mountain path to Greyhaven'},
     {id:'meridian-return',...MERIDIAN_LIFT,to:'wickglass',spawn:{...WICKGLASS_LIFT},direction:2,exitDirection:2,label:'Take the lift back to Wickglass'},
   ],
   encounters:[

@@ -1,10 +1,11 @@
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,SERVICE_DOOR} from './expedition-world.ts';
-import {keeperAccess,lowWater,isFloatingWalkway,burnersLit,pilingsGateOpen,wickglassEntryLocked} from './expedition-state.ts';
+import {keeperAccess,lowWater,isFloatingWalkway,burnersLit,pilingsGateOpen,wickglassEntryLocked,archiveSealLocked} from './expedition-state.ts';
 import {ESTUARY_STAGE,BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE} from './estuary-world.ts';
 import {RIVER_GATE,RIVER_LAMPS,RIVER_LETTERS,RIVER_STAGE,RIVER_FIXTURES} from './river-world.ts';
 import {PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LAMPS} from './pilings-world.ts';
 import {WICKGLASS_STAGE,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS} from './wickglass-world.ts';
 import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from './meridian-world.ts';
+import {ARCHIVE_FIXTURES,ARCHIVE_LAMPS,ARCHIVE_SEALS} from './root-archive.ts';
 import {CRYPT_TORCHES,TORCH_HEIGHT} from './scene-lights.ts';
 import {regionGeometry,appendInScene,coastalGateLeaves,COLORS,box as regionBox,quad as regionQuad} from './region-geometry.ts';
 import type {Material} from './region-geometry.ts';
@@ -251,6 +252,7 @@ export class DungeonRenderer {
     const fog:Vec=outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
     gl.clearColor(...fog,1);gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
     const lights:Vec[]=region.zone==='crypts'?CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL])
+      :region.zone==='rootarchive'?ARCHIVE_LAMPS.map((p):Vec=>[p.x*CELL,2.08,p.y*CELL])
       :workshop?this.workshopLights(g):region.zone==='lockworks'?[[2.4*CELL,1.5,9*CELL],[8.4*CELL,1.5,6*CELL],[12.4*CELL,1.5,5*CELL],[12.4*CELL,1.5,3*CELL],[16.4*CELL,1.5,8*CELL],[21.4*CELL,1.5,10*CELL],[23.4*CELL,1.5,14*CELL]]
       :river||pilings||wickglass||meridian?(meridian?MERIDIAN_LAMPS:wickglass?WICKGLASS_LAMPS:pilings?PILINGS_LAMPS:RIVER_LAMPS).map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
     const encounter=battle?encounterDefinition(battle.encounter):undefined;
@@ -404,6 +406,16 @@ export class DungeonRenderer {
         regionBox(glow,x,.13,z,.23,.26,.22);
       }
     }
+    if(c.zone==='rootarchive'){
+      for(const seal of Object.values(ARCHIVE_SEALS)){
+        const x=seal.x*CELL,z=seal.y*CELL;
+        if(archiveSealLocked(p,seal))barred(x,z,true);
+        else{
+          for(let bar=-4;bar<=4;bar++)regionBox(iron,x,3.08,z+bar*.25,.095,.8,.13);
+          regionBox(glow,x,3.08,z,.15,.13,.43);
+        }
+      }
+    }
     if(c.zone==='meridian'){
       const x=(MERIDIAN_THRESHOLD.x-.5)*CELL,z=MERIDIAN_THRESHOLD.y*CELL;
       if(c.stage<MERIDIAN_STAGE.aligned)barred(x,z,true);
@@ -494,6 +506,10 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     }
     const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
+    if(region?.zone==='rootarchive'){
+      if(Object.values(ARCHIVE_FIXTURES).some(f=>same(f,p)))color='#e2c476';
+      if(archiveSealLocked(g.campaign!.expedition,p))color='#c8885a';
+    }
     if(region?.zone==='meridian'){
       if(Object.values(MERIDIAN_FIXTURES).some(f=>same(f,p)))color='#e2c476';
       if(same(p,MERIDIAN_THRESHOLD)&&g.campaign!.stage<MERIDIAN_STAGE.aligned)color='#c8885a';

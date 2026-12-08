@@ -5,6 +5,7 @@ import {RIVER_STAGE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RIVER_LETTERS,RIVER_
 import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LYS,PILINGS_STAGE} from '../src/pilings-world.ts';
 import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_MERRIN,WICKGLASS_STAGE} from '../src/wickglass-world.ts';
 import {MERIDIAN_FIXTURES,MERIDIAN_LIFT,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from '../src/meridian-world.ts';
+import {ARCHIVE_ENTRY,ARCHIVE_FIXTURES,ARCHIVE_SEALS,ARCHIVE_STAGE,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from '../src/root-archive.ts';
 import {CRYPT_TORCHES} from '../src/scene-lights.ts';
 import {forestTrees,CELL,regionGeometry,appendInScene} from '../src/region-geometry.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
@@ -508,5 +509,55 @@ test('A Wickglass save can solve the Bell Meridian, record either ending and use
    const restored=deserialize(serialize(branch));
    assert.equal(restored.campaign.expedition.meridianEnding,ending);
    assert(restored.campaign.expedition.meridianRoster);
+ }
+});
+
+test('A chapter-six save reaches Greyhaven and uses only the archive route its choice unlocked',()=>{
+ for(const ending of ['keep','return']){
+   const old=setupCampaign(createGame());
+   Object.assign(old.campaign,{zone:'meridian',stage:MERIDIAN_STAGE.complete,recruited:true,bellShortcut:true,level:13,
+     expedition:{northRatchet:true,southRatchet:true,wickglassLedger:true,meridianNotes:3,meridianEnding:ending}});
+   refreshStats(old);
+   for(const id of ['river-keeper','pilings-warden','wickglass-cantor','meridian-double'])old.cleared.add(id);
+   old.position=point(MERIDIAN_FIXTURES['meridian-rest']);
+   old.heroes[0].hp=129;old.heroes[0].mp=24;
+   let g=deserialize(serialize(old));
+   assert(g);
+   go(g,MERIDIAN_TRAIL);g.direction=3;
+   assert(move(g,0));
+   assert.equal(g.campaign.zone,'village');
+   assert.deepEqual([g.heroes[0].hp,g.heroes[0].mp],[129,24]);
+   go(g,GREYHAVEN_ARCHIVE);g.direction=3;
+   assert(!move(g,0));
+   assert(campaignAction(g,'elara-archive'));
+   assert(!campaignAction(g,'elara-archive'));
+   assert(move(g,0));
+   assert.equal(g.campaign.zone,'rootarchive');
+   assert(!route('rootarchive',g.position,ARCHIVE_FIXTURES['archive-roll'],p=>!!regionObstacle(g,p)));
+   const action=ending==='keep'?'archive-echo':'archive-affidavit';
+   const otherAction=ending==='keep'?'archive-affidavit':'archive-echo';
+   go(g,point(ARCHIVE_FIXTURES[otherAction]));
+   assert(!campaignAction(g,otherAction));
+   go(g,point(ARCHIVE_FIXTURES[action]));
+   assert(campaignAction(g,action));
+   assert(!regionObstacle(g,ARCHIVE_SEALS[ending]));
+   assert(regionObstacle(g,ARCHIVE_SEALS[ending==='keep'?'return':'keep']));
+   g=deserialize(serialize(g));
+   assert(g?.campaign.expedition.archiveSeal);
+   go(g,point(ARCHIVE_FIXTURES['archive-shelf']));
+   assert(campaignAction(g,'archive-shelf'));
+   assert(!campaignAction(g,'archive-shelf'));
+   go(g,point(ARCHIVE_FIXTURES['archive-roll']));
+   assert(g.cleared.has('archive-registrar'));
+   assert(campaignAction(g,'archive-roll'));
+   assert(!campaignAction(g,'archive-roll'));
+   assert.equal(g.campaign.stage,ARCHIVE_STAGE.complete);
+   go(g,ARCHIVE_ENTRY);g.direction=2;
+   assert(move(g,0));
+   assert.equal(g.campaign.zone,'village');
+   assert.deepEqual(g.position,GREYHAVEN_ARCHIVE);
+   const reloaded=deserialize(serialize(g));
+   assert.equal(reloaded.campaign.expedition.meridianEnding,ending);
+   assert(reloaded.campaign.expedition.archiveTransferList);
  }
 });
