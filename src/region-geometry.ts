@@ -1,3 +1,4 @@
+import {CAPITAL_COURT,CAPITAL_FIXTURES,capitalCovered} from './capital-world.ts';
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,ANNEALING_DOOR,SERVICE_DOOR} from './expedition-world.ts';
 import {isFloatingWalkway} from './expedition-state.ts';
 import {BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE,COASTAL_GATE,COASTAL_SHORE_Y,COASTAL_BRIDGE_TILES,ROAD_TO_ESTUARY,ESTUARY_LINK} from './estuary-world.ts';
@@ -6,7 +7,7 @@ import {insideRiverArchive,RIVER_GATE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RI
 import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_GATE,PILINGS_FIXTURES,PILINGS_LAMPS,insidePilingsStation} from './pilings-world.ts';
 import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS,WICKGLASS_MERRIN,insideWickglassFoundry} from './wickglass-world.ts';
 import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_LIFT,MERIDIAN_THRESHOLD,WICKGLASS_LIFT,insideMeridian} from './meridian-world.ts';
-import {ARCHIVE_FIXTURES,ARCHIVE_LAMPS,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from './root-archive.ts';
+import {ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_LAMPS,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from './root-archive.ts';
 import {DIRECTIONS} from './world.ts';
 import type {Zone} from './campaign.ts';
 export type Vec=[number,number,number];
@@ -38,12 +39,13 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   const pilingsBank=zone==='pilings'&&!insidePilingsStation({x,y});
   const wickglassBank=zone==='wickglass'&&!insideWickglassFoundry({x,y});
   const meridianTerrace=zone==='meridian'&&!insideMeridian({x,y});
-  const indoors=!w.outdoor||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
+  const capitalStreet=zone==='capital'&&!capitalCovered({x,y});
+  const indoors=!w.outdoor||zone==='capital'&&!capitalStreet||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
   const glassworksHall=zone==='glassworks'&&x>0&&x<width-1&&y>0&&y<height-1;
   // A blocked furnace or pillar tile still has a ceiling above it.
   if(indoors&&(walkable||glassworksHall))quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
   if(!walkable&&!(zone==='village'&&VILLAGE_DETAILS.some(([px,py])=>px===x&&py===y)))continue;
-  const ground=meridianTerrace?cutstone:pilingsBank||wickglassBank?(x<4?wood:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
+  const ground=capitalStreet?cobble:meridianTerrace?cutstone:pilingsBank||wickglassBank?(x<4?wood:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
   if(indoors){for(const[dx,dy]of [[0,-1],[0,1],[-1,0],[1,0]]){
    if(!regionWall(zone,x+dx,y+dy))continue;
    const edgeDoor=w.passages.find(p=>{
@@ -58,8 +60,8 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
    if(dx===-1)quad(stone,[l,0,b],[l,0,t],[l,w.ceiling,t],[l,w.ceiling,b],[1,0,0],[0,0,1,w.ceiling/2.6]);if(dx===1)quad(stone,[r,0,t],[r,0,b],[r,w.ceiling,b],[r,w.ceiling,t],[-1,0,0],[0,0,1,w.ceiling/2.6]);if(dy===-1)quad(stone,[l,0,t],[r,0,t],[r,w.ceiling,t],[l,w.ceiling,t],[0,0,1],[0,0,1,w.ceiling/2.6]);if(dy===1)quad(stone,[r,0,b],[l,0,b],[l,w.ceiling,b],[r,w.ceiling,b],[0,0,-1],[0,0,1,w.ceiling/2.6]);
   }}
  }
- if(zone==='village'||zone==='estuary'||zone==='wickglass'){
-  for(const b of w.buildings){const x=(b.x+(b.w-1)/2)*CELL,z=(b.y+(b.d-1)/2)*CELL,bw=b.w*CELL,bd=b.d*CELL;box(fieldstone,x,0,z,bw,.45,bd);box(plaster,x,.45,z,bw,b.h-.45,bd);
+ if(zone==='village'||zone==='estuary'||zone==='wickglass'||zone==='capital'){
+  for(const b of w.buildings){const x=(b.x+(b.w-1)/2)*CELL,z=(b.y+(b.d-1)/2)*CELL,bw=b.w*CELL,bd=b.d*CELL;box(fieldstone,x,0,z,bw,.45,bd);box(zone==='capital'?fieldstone:plaster,x,.45,z,bw,b.h-.45,bd);
    // Pitched roofs with timber ridges and triangular gables.
    const a=x-bw/2-.4,c=x+bw/2+.4,n=z-bd/2-.4,s=z+bd/2+.4,h=b.h,top=h+b.roof;
    quad(roof,[a,h,n],[c,h,n],[c,top,z],[a,top,z],[0,.7,-.7],[0,0,b.w,2]);quad(roof,[c,h,s],[a,h,s],[a,top,z],[c,top,z],[0,.7,.7],[0,0,b.w,2]);quad(plaster,[a,h,s],[a,h,n],[a,top,z],[a,top,z],[-1,0,0]);quad(plaster,[c,h,n],[c,h,s],[c,top,z],[c,top,z],[1,0,0]);box(wood,x,top-.08,z,bw+.9,.18,.2);
@@ -137,6 +139,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='wickglass')wickglassArchitecture(groups);
  if(zone==='meridian')meridianArchitecture(groups);
  if(zone==='rootarchive')rootArchiveArchitecture(groups);
+ if(zone==='capital')capitalArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -706,6 +709,10 @@ function rootArchiveArchitecture(groups:Record<Material,number[]>){
       }
     }
   }
+  const exitX=(ARCHIVE_EXIT.x+.5)*CELL,exitZ=ARCHIVE_EXIT.y*CELL;
+  for(const off of [-1.17,1.17])box(cutstone,exitX,0,exitZ+off,.46,3.15,.24);
+  box(cutstone,exitX,3.09,exitZ,.58,.2,CELL);
+  box(stone,exitX,3.28,exitZ,.32,1.92,CELL);
   const {x,y}=ARCHIVE_FIXTURES['archive-roll'],rx=x*CELL,rz=(y-.36)*CELL;
   box(stone,rx,0,rz,1.71,.89,.84);
   box(cutstone,rx,.88,rz,1.86,.13,.96);
@@ -716,6 +723,68 @@ function rootArchiveArchitecture(groups:Record<Material,number[]>){
     box(metal,x*CELL,1.8,y*CELL,.25,.58,.29);
     box(ember,x*CELL,1.97,y*CELL,.29,.27,.32);
     box(cutstone,x*CELL,2.37,y*CELL,.39,.12,.39);
+  }
+}
+
+function capitalArchitecture(groups:Record<Material,number[]>){
+  const {stone,cutstone,fieldstone,metal,wood,roof,coolglass,ember,grass}=groups;
+  const entrance=(CAPITAL_COURT.x-.5)*CELL,z=CAPITAL_COURT.y*CELL;
+  for(const x of [1.2,3.8]){
+    box(metal,x*CELL,1.9,z-1.03,.22,.46,.24);
+    box(ember,x*CELL,2.06,z-1.03,.27,.25,.27);
+  }
+  // The colonnade anchors the court in the street and frames a single entrance.
+  box(fieldstone,entrance+.65,0,z-2.95,1.7,5.25,3.3);
+  box(fieldstone,entrance+.65,0,z+2.95,1.7,5.25,3.3);
+  box(stone,entrance+.48,3.3,z,.9,1.95,CELL);
+  box(cutstone,entrance+.35,4.96,z,1.5,.36,9.3);
+  for(const side of [-1,1]){
+    for(const offset of [1.32,3.32]){
+      const pillar=z+side*offset;
+      box(cutstone,entrance-.32,0,pillar,.71,.24,.68);
+      cylinder(cutstone,entrance-.32,pillar,.24,.28,4.61,12);
+      box(cutstone,entrance-.32,4.72,pillar,.77,.24,.76);
+    }
+    const panel=z+side*2.35;
+    box(metal,entrance-.28,3.61,panel,.09,.08,1.28);
+    box(roof,entrance-.29,2.4,panel,.045,1.19,1.05);
+    box(metal,entrance-.33,2.86,panel,.045,.36,.065);
+    box(metal,entrance-.33,3.03,panel,.045,.065,.36);
+  }
+  for(const x of [18.8,21.1,23.5]){
+    for(const side of [-1,1]){
+      const edge=z+side*5.96;
+      box(cutstone,x*CELL,0,edge,.57,4.66,.52);
+      box(cutstone,x*CELL,4.62,edge,.75,.22,.71);
+      box(metal,x*CELL,1.9,edge-side*.32,.23,.46,.24);
+      box(ember,x*CELL,2.07,edge-side*.32,.27,.25,.27);
+    }
+    box(cutstone,x*CELL,4.86,z,.45,.25,3*CELL+4.4);
+  }
+  const docket=CAPITAL_FIXTURES['capital-docket'],east=docket.x*CELL+.73;
+  box(wood,east,.02,z,1.01,1.14,3.18);
+  box(cutstone,east,1.13,z,1.11,.15,3.3);
+  box(metal,east-.17,1.27,z,.51,.08,.72);
+  box(coolglass,east-.17,1.34,z,.38,.032,.64);
+  const orders=CAPITAL_FIXTURES['capital-orders'];
+  archiveTable(groups,orders.x*CELL,orders.y*CELL-.69);
+  const rest=CAPITAL_FIXTURES['capital-rest'];
+  box(wood,rest.x*CELL,.03,rest.y*CELL+.77,1.44,.58,.6);
+  box(ember,rest.x*CELL,.63,rest.y*CELL+.77,.17,.27,.16);
+  // Raised foundations and roofs give the ward a skyline across the alleys.
+  for(const side of [-1,1]){
+    for(const [x,y,h] of [[5,2,9],[10,1,13],[15,3,11],[19,4,14],[23,1,12]]){
+      const zz=(10+side*(10-y*.43))*CELL;
+      box(fieldstone,x*CELL,0,zz,2.65,h,2.8);
+      box(cutstone,x*CELL,h-.31,zz,3.03,.22,3.1);
+      cone(roof,x*CELL,zz,h,2.3,h*.37,4);
+    }
+  }
+  for(const [x,y] of [[8,3.2],[11.8,3.25],[7.2,15.4],[9.2,16.3]]){
+    const px=x*CELL,pz=y*CELL;
+    ring(fieldstone,px,pz,.015,.43,.33,.32);
+    cylinder(grass,px,pz,.2,.34,.11);
+    for(let i=0;i<5;i++)cone(groups.leaf,px+Math.cos(i*1.6)*.16,pz+Math.sin(i*1.6)*.17,.25,.16,.29+(i%3)*.07,5);
   }
 }
 

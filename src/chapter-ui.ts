@@ -1,3 +1,4 @@
+import {CAPITAL_STAGE} from './capital-world.ts';
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
 import {campaignAction,campaignObjective,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
 import {ARCHIVE_STAGE} from './root-archive.ts';
@@ -9,7 +10,7 @@ import type {Sound} from './audio-state.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
@@ -17,7 +18,7 @@ export class ChapterUI{
  document.getElementById('dialog-body')!.addEventListener('click',e=>{const el=(e.target as Element).closest<HTMLElement>('[data-chapter]');if(el&&!el.hasAttribute('disabled'))this.action(el.dataset.chapter!);});
  }
  render(){this.root.hidden=true;}
- action(action:string){const g=this.get(),c=g.campaign;if(!c)return;
+ action(action:string,origin?:Game['position']){const g=this.get(),c=g.campaign;if(!c)return;
  if(action==='walk'){this.close();g.message='';this.changed();return;}
  if(action==='furnace'){this.close();g.message='Approach the Watcher in the centre of the furnace hall.';this.changed();return;}
  if(action==='region'){this.region();return;}
@@ -165,6 +166,54 @@ export class ChapterUI{
      +'<button class="primary" data-chapter="meridian-return-memory">Give up the power</button><button class="secondary" data-chapter="meridian-keep">Keep carrying the names</button>');
    return;
  }
+ if(action==='lys-capital'){
+   if(!origin)return;
+   const met=campaignAction(g,action,origin);
+   if(met)this.changed();
+   this.show(met?'Chapter VIII · The Public Docket':'Lys in the Crown Ward',
+     this.dialogue('L',c.stage>=CAPITAL_STAGE.magistrateDefeated
+       ?'“Merrin is waiting at the east quay. I’ll tell him what we did here.”'
+       :'“Merrin was the fourth name on your roll. He came back to the capital to get the court’s copy of the orders. He made it out through the east quay, but I stayed. I saw who signed them.”')
+     +this.dialogue('N','“We can make the court reopen the case with a copy of the order and your testimony.”')
+     +'<button class="primary" data-chapter="walk">Return to the street</button>');
+   return;
+ }
+ if(action==='capital-rest'){
+   this.show('The safehouse',this.dialogue('N','“Lys left a lamp burning. We can rest here.”')+this.restOption());
+   return;
+ }
+ if(action==='capital-orders'){
+   const found=campaignAction(g,action);
+   if(found){this.play('reward');this.changed();}
+   this.show('The countersigned orders',
+     '<blockquote class="story-quote">The Office of the Gilt Magistrate confirms custody. Deliver all four witnesses to the Crown Mint. Strike every name from the public record.</blockquote>'
+     +this.dialogue('K',c.expedition?.archiveTransferList
+       ?'“The copy from the Root Archive has the same docket number. We can match every order to a witness.”'
+       :'“These are the orders for Greyhaven. The court’s own seal is still on the wax.”')
+     +'<button class="primary" data-chapter="walk">Take the court copy</button>');
+   return;
+ }
+ if(action==='capital-docket'){
+   const verdict=c.expedition?.capitalVerdict;
+   this.show('The public docket',
+     verdict?'<p class="dialog-intro">'+(verdict==='public'
+       ?'The court’s signed orders are on the public docket. A second copy has reached the east quay.'
+       :'The orders are filed under seal. Lys holds the only key.')+'</p>'
+       :this.dialogue('L','“The people we brought home are safe for tonight. Publish the names and they can claim their houses and wages in the morning. The Mint will know where to find them.”')
+       +this.dialogue('N','“If we seal the evidence, we have time to get them away. We’ll have to find another way to give them their lives back.”')
+       +'<button class="primary" data-chapter="capital-public">Publish the orders and names</button><button class="secondary" data-chapter="capital-sealed">Seal the witnesses’ names</button>');
+   return;
+ }
+ if((action==='capital-public'||action==='capital-sealed')&&campaignAction(g,action)){
+   this.play('reward');this.changed();
+   this.show('Chapter VIII · The Public Docket',
+     '<p class="dialog-intro">'+(action==='capital-public'
+       ?'Copies of the docket are already out on the street. The Crown Mint sends guards to collect them, but the first copies have made it across the ward.'
+       :'Lys locks the witness list in the court casket and takes the key. By the time the Mint’s guards reach the ward, the witnesses’ boat is out on the river.')+'</p>'
+     +this.dialogue('N','“The Magistrate signed the orders, but the Mint paid for every transfer. I’d like to know what they were buying.”')
+     +'<p class="reward-line">Chapter VIII complete · +150 shards · +200 XP</p><button class="primary" data-chapter="walk">Leave the court</button>');
+   return;
+ }
  if(action==='archive-echo'||action==='archive-affidavit'){
    const oath=action==='archive-echo';
    const opened=campaignAction(g,action);
@@ -192,7 +241,7 @@ export class ChapterUI{
      '<p class="dialog-intro">Kael returns the names to the register. Beside each one, the archive writes a place where its owner may be found. Three names lead back to Greyhaven. A fourth points to the capital.</p>'
      +this.dialogue('N','“The people we brought home can give evidence now. This book says who ordered the transfers.”')
      +(restored?'<p class="reward-line">Chapter VII complete · +130 shards · +175 XP</p>':'')
-     +'<button class="primary" data-chapter="walk">Leave the archive</button>');
+     +'<button class="primary" data-chapter="walk">Look for the east passage</button>');
    return;
  }
  if(action==='elara-archive'){
@@ -329,6 +378,7 @@ export class ChapterUI{
    if(campaignAction(g,action)){
      this.changed();
      if(c.zone==='estuary')this.neris(false,true);
+     else if(c.zone==='capital')this.show('The safehouse','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='meridian')this.show('The watchfire','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='wickglass')this.show('The watch shelter','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='pilings')this.show('The lantern camp','<p class="reward-line">HP and MP fully restored.</p>');
@@ -386,7 +436,7 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass','meridian','rootarchive'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass','meridian','rootarchive','capital'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
      ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
@@ -435,6 +485,11 @@ export class ChapterUI{
    if(c.stage>=MERIDIAN_STAGE.complete)quests.push(
      ['The Living Roll','Speak with Elara in Greyhaven, then investigate the Root Archive',c.stage>=ARCHIVE_STAGE.complete],
      ['The Transfer Orders','Optional · Search the southern shelves in the Root Archive',!!p?.archiveTransferList],
+   );
+   if(c.stage>=ARCHIVE_STAGE.complete)quests.push(
+     ['The Crown Ward','Take the passage beyond the living roll in the Root Archive',c.stage>=CAPITAL_STAGE.arrived],
+     ['The Counterseal','Find the court copy in the north records yard and Lys in the south alley',!!(p?.capitalOrders&&p?.capitalWitness)],
+     ['The Public Docket','Defeat the Gilt Magistrate and decide how to file the evidence',c.stage===CAPITAL_STAGE.complete],
    );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }

@@ -2,7 +2,7 @@ import {COASTAL_GATE} from './estuary-world.ts';
 import {regionOf,regionWall,regionObstacle,regionSight,nearbyPassage,passageLocked,passageHint,regionEncounter,revealRegion,roadThreat,encounterPresent} from './region-world.ts';
 import {activeHero,campaignVictory,updateCampaignPatrols,CAMPAIGN_ENCOUNTERS,crossPassage,companion,PATROL_DELAY} from './campaign.ts';
 import type {Campaign} from './campaign.ts';
-import {ENCOUNTERS,START,CHEST,GATE,SHRINE,EXIT,DIRECTIONS,wall,same,reveal,lineOfSight} from './world.ts';
+import {ENCOUNTERS,START,CHEST,GATE,SHRINE,EXIT,DIRECTIONS,wall,same,reveal,lineOfSight,isBoss} from './world.ts';
 import type {Point,CreatureKind,EncounterDef} from './world.ts';
 export type Phase='explore'|'combat'|'victory'|'defeat'|'complete';
 export type Skill='fracture'|'frost'|'heal'|'breakwater'|'hook';
@@ -11,10 +11,15 @@ export interface Enemy {id:number;kind:CreatureKind;name:string;hp:number;maxHp:
 export interface Battle {encounter:string;enemies:Enemy[];target:number;time:number;paused:boolean;speed:number;queue:Skill[];cooldowns:Record<Skill,number>;shield:number;exposed:boolean;globalCooldown:number}
 export interface Feedback {id:number;kind:'hit'|'hurt'|'heal'|'ice'|'break'|'guard';text:string;enemy?:number;hero?:number;time:number}
 export interface Game {campaign?:Campaign;phase:Phase;position:Point;direction:number;heroes:Hero[];battle:Battle|null;cleared:Set<string>;roaming:Set<string>;respawnAt:Record<string,number>;seen:Set<string>;key:boolean;gateOpen:boolean;chestOpen:boolean;shrineUsed:boolean;gold:number;message:string;feedback:Feedback[];eventId:number;playTime:number}
-export const CREATURES:Record<CreatureKind,{name:string;hp:number;attack:number;period:number;windup:number;skill:string;tip:string;row:number}>={
-  scavenger:{name:'Glass Scavenger',hp:115,attack:16,period:2.4,windup:1.6,skill:'Crystal Bite',tip:'Fracture breaks its crystalline shell.',row:0},
-  wraith:{name:'Lantern Watcher',hp:150,attack:26,period:3,windup:2.1,skill:'Devouring Light',tip:'Interrupt its spell with Frost Shard.',row:1},
-  sentinel:{name:'The Faceless Warden',hp:580,attack:36,period:4.1,windup:2.6,skill:'Warden’s Judgment',tip:'Its heavy strikes threaten the entire party. Save Frost Shard to interrupt them.',row:2},
+export const CREATURES:Record<CreatureKind,{name:string;hp:number;attack:number;period:number;windup:number;skill:string;tip:string}>={
+  scavenger:{name:'Glass Scavenger',hp:115,attack:16,period:2.4,windup:1.6,skill:'Crystal Bite',tip:'Fracture breaks its crystalline shell.'},
+  wraith:{name:'Lantern Watcher',hp:150,attack:26,period:3,windup:2.1,skill:'Devouring Light',tip:'Interrupt its spell with Frost Shard.'},
+  sentinel:{name:'The Faceless Warden',hp:580,attack:36,period:4.1,windup:2.6,skill:'Warden’s Judgment',tip:'Its heavy strikes threaten the entire party. Save Frost Shard to interrupt them.'},
+  hound:{name:'Cinder Hound',hp:98,attack:15,period:1.75,windup:1.25,skill:'Hamstring',tip:'The hound strikes quickly. Save Fracture for its heavier Pounce.'},
+  newt:{name:'Sump Newt',hp:122,attack:19,period:2.55,windup:1.8,skill:'Split Bite',tip:'Interrupt Split Bite. Brace when the newt sweeps the party with its tail.'},
+  moth:{name:'Marrow Moth',hp:132,attack:19,period:2.8,windup:1.9,skill:'Bone Dust',tip:'Interrupt Bone Dust before it closes off your skills. Breakwater wards off the effect.'},
+  quill:{name:'Inkwell Scribe',hp:149,attack:23,period:2.95,windup:1.95,skill:'Ink Siphon',tip:'Interrupt Ink Siphon to keep your mana. Its second attack hits the whole party.'},
+  magistrate:{name:'The Gilt Magistrate',hp:595,attack:36,period:3.85,windup:2.45,skill:'Writ of Seizure',tip:'Interrupt Writ of Seizure. Brace for Sentence. Its attacks quicken below half health.'},
 };
 export const SKILLS:Record<Skill,{name:string;cost:number;cooldown:number;hero:number;description:string}>={
   fracture:{name:'Fracture',cost:5,cooldown:5,hero:0,description:'Deals 38 damage and interrupts the target.'},
@@ -127,6 +132,26 @@ export function skillPower(g:Game,skill:Skill){const level=g.campaign?.level??1;
 }}
 export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=SKILLS[skill];return g.phase==='combat'&&!!b&&partySkills(g).includes(skill)&&g.heroes[d.hero].hp>0&&g.heroes[d.hero].mp>=d.cost&&b.cooldowns[skill]<=0&&(!checkGlobal||b.globalCooldown<=0)&&!!livingTarget(g);}
 export function enemyStrike(enemy:Enemy){
+  const pattern=enemy.attackCount%2;
+  switch(enemy.kind){
+    case 'hound':return pattern===0
+      ?{name:'Pounce',party:false,multiplier:1.4,interruptible:true}
+      :{name:'Hamstring',party:false,multiplier:.88,interruptible:true};
+    case 'newt':return pattern===0
+      ?{name:'Tail Sweep',party:true,multiplier:.88,interruptible:false}
+      :{name:'Split Bite',party:false,multiplier:1.16,interruptible:true};
+    case 'moth':return pattern===0
+      ?{name:'Wingbeat',party:true,multiplier:.91,interruptible:false}
+      :{name:'Bone Dust',party:false,multiplier:.7,interruptible:true,locksSkills:true};
+    case 'quill':return pattern===0
+      ?{name:'Spilled Ink',party:true,multiplier:.89,interruptible:true}
+      :{name:'Ink Siphon',party:false,multiplier:.72,interruptible:true,manaDrain:9};
+    case 'magistrate':switch(enemy.attackCount%3){
+      case 1:return {name:'Writ of Seizure',party:true,multiplier:.74,interruptible:true,locksSkills:true};
+      case 2:return {name:'Sentence',party:true,multiplier:1.15,interruptible:false};
+      default:return {name:'Forfeit',party:false,multiplier:1.22,interruptible:true,manaDrain:14};
+    }
+  }
   if(enemy.tactic==='redaction'){
     if(enemy.riposte)return {name:'Countersign',party:false,multiplier:1,interruptible:true};
     return {name:'Redaction',party:true,multiplier:.88,interruptible:true,locksSkills:true};
@@ -215,10 +240,10 @@ function resolve(g:Game){
     if(PATROL_SITES.some(id=>id===b.encounter))g.respawnAt[b.encounter]=g.playTime+RESPAWN_DELAY;
     g.cleared.add(b.encounter);g.phase='victory';b.paused=false;b.queue=[];
     const warden=b.encounter==='guardian',keeper=b.encounter==='bell-keeper';
-    const shards=b.enemies[0].kind==='sentinel'?100:returning?10:20;
+    const shards=isBoss(b.enemies[0].kind)?100:returning?10:20;
     g.gold+=shards;
     const advancement=campaignVictory(g,b.encounter,returning);
-    const result=b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
+    const result=b.encounter==='capital-magistrate'?'The Gilt Magistrate falls.':b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
     g.message=`${result} · +${shards} shards`+(advancement?' · '+advancement:'');
   }else if(g.heroes.every((h,i)=>!activeHero(g,i)||h.hp<=0)){g.phase='defeat';b.paused=false;b.queue=[];g.message='Your expedition ends here. Return to the last saved checkpoint.';}
   else b.target=visibleEnemy(b).id;
@@ -255,20 +280,21 @@ export function tick(g:Game,dt:number){
             if(strike.manaDrain){
               const drained=Math.min(h.mp,b.shield>0?strike.manaDrain/2:strike.manaDrain);
               h.mp-=drained;
-              if(drained>0)g.message=`${h.name} loses ${Math.ceil(drained)} MP to Name Theft.`;
+              if(drained>0)g.message=`${h.name} loses ${Math.ceil(drained)} MP to ${strike.name}.`;
             }
           }
           if(strike.locksSkills&&b.shield<=0){
             for(const skill of Object.keys(b.cooldowns) as Skill[])b.cooldowns[skill]=Math.max(4,b.cooldowns[skill]);
-            g.message='Redaction locks the party’s skills for four seconds.';
+            g.message=`${strike.name} locks the party’s skills for four seconds.`;
           }
           e.riposte=false;
           b.shield=0;e.target=activeHero(g,1)?(e.target+1)%2:0;e.clock=0;resolve(g);if(g.phase!=='combat')break;
         }
       }else{
         e.clock+=step;
-        if(e.clock>=d.period){
-          e.windup=d.windup;
+        const hurried=e.kind==='magistrate'&&e.hp<=e.maxHp/2;
+        if(e.clock>=d.period*(hurried?.74:1)){
+          e.windup=d.windup*(hurried?.87:1);
           e.clock=0;
           e.riposte=e.tactic==='riposte'&&e.attackCount%2===0||
             (e.tactic==='redaction'||e.tactic==='mirror'&&e.hp<=e.maxHp/2)&&e.attackCount%2===1;

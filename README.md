@@ -63,6 +63,12 @@ After returning the stolen names in Wickglass, step onto the service lift east o
 
 Follow the mountain trail beside Lys’s camp after the Bell Meridian, then speak with Elara. Enter the Root Archive through the old door at the front of the Greyhaven council hall. Kael's decision at the mirror determines how he can enter the inner archive. Interrupt Redaction or use Breakwater to prevent it from disabling the party's skills. The southern shelves contain optional evidence.
 
+## Chapter VIII · The Public Docket
+
+The east door beyond the living roll leads through a continuous 3D passage to the Crown Ward. Recover a court copy of the transfer orders in the north records yard and ask Lys to testify in the south alley. Once both are in hand, enter the court and face the Gilt Magistrate. Interrupt Writ of Seizure and use Breakwater against Sentence. After the fight, publish the orders and names or seal the witnesses’ names. Both decisions are saved. The safehouse in the south alley offers paid rest.
+
+Distinct creatures appear throughout the expedition, with the Cinder Hound on Old Pine Road, the Sluice Newt below Saltreach, the Marrow Moth at White Pilings and the Inkwell Scribe in Wickglass. Their attacks, timing and sprites differ. Already cleared encounters retain their clearance in existing saves.
+
 ## Returning patrols
 
 Old Pine Road has five initial encounters. Three still count towards Elara's commission. The glassworks has two new threats along its side aisles. Ordinary sites can repopulate after **20 seconds of active play outside the sector and out of sight**. Up to two returning patrols can be active in each campaign area independently. Story encounters stay cleared and returning patrols never undo quest progress. They grant reduced rewards of 10 shards and 12 XP.

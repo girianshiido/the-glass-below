@@ -3,7 +3,7 @@
 import type {CreatureKind} from './world.ts';
 export type SpriteRect=readonly [number,number,number,number];
 export const ATLAS_SIZE=[1619,971] as const;
-export const CREATURE_FRAMES:Record<CreatureKind,readonly SpriteRect[]>={
+export const CREATURE_FRAMES={
   "scavenger": [
     [
       10,
@@ -100,4 +100,14 @@ export const CREATURE_FRAMES:Record<CreatureKind,readonly SpriteRect[]>={
       954
     ]
   ]
-};
+} as const satisfies Partial<Record<CreatureKind,readonly SpriteRect[]>>;
+
+// Additional painted creatures, with individual idle, wind-up, strike and hurt frames.
+export const EXPANDED_ATLAS_SIZE=[1600,1500] as const;
+export const EXPANDED_CREATURE_FRAMES={
+  hound:[[31,83,289,280],[352,77,610,279],[668,73,914,280],[993,105,1278,280],[1308,96,1557,280]],
+  quill:[[51,340,268,580],[371,334,588,580],[696,329,913,581],[1000,363,1228,580],[1335,355,1553,580]],
+  magistrate:[[31,648,289,880],[350,642,608,881],[690,637,933,881],[966,669,1248,880],[1327,662,1573,880]],
+  newt:[[31,1007,289,1180],[351,1002,609,1181],[670,1000,927,1181],[991,1026,1252,1180],[1310,1018,1568,1180]],
+  moth:[[31,1248,289,1480],[364,1235,600,1480],[689,1234,904,1481],[993,1260,1279,1480],[1298,1242,1550,1480]],
+} as const satisfies Partial<Record<CreatureKind,readonly SpriteRect[]>>;

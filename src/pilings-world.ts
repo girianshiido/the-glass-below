@@ -39,7 +39,7 @@ export const PILINGS:RegionWorld={
   ],
   encounters:[
     {id:'pilings-north-guard',x:8,y:8,kind:'scavenger',name:'Chalkglass Carapace',strength:1.9,tactic:'shell'},
-    {id:'pilings-south-guard',x:8,y:15,kind:'wraith',name:'Counterweight Wraith',strength:1.8},
+    {id:'pilings-south-guard',x:8,y:15,kind:'moth',strength:1.8},
     {id:'pilings-gantry',x:12,y:11,kind:'wraith',name:'Gantry Watcher',strength:1.85},
     {id:'pilings-strainer',x:18,y:11,kind:'scavenger',name:'Sill Crawler',strength:1.95},
     {id:'pilings-store-guard',x:25,y:8,kind:'scavenger',name:'Sluice Carapace',strength:2,tactic:'shell'},

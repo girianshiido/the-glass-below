@@ -61,7 +61,7 @@ export const LOCKWORKS: RegionWorld = {
     {id:'bell-stairs',x:14,y:1,to:'estuary',spawn:{x:21,y:3},direction:2,label:'Unbolt the tower door and return outside'},
   ],
   encounters:[
-    {id:'lock-trap',x:4,y:8,kind:'scavenger',name:'Sluice Crawler',strength:1.55},
+    {id:'lock-trap',x:4,y:8,kind:'newt',name:'Sluice Newt',strength:1.55},
     {id:'lock-channel',x:10,y:6,kind:'wraith',name:'Drowned Lamplighter',strength:1.7},
     {id:'lock-sump',x:16,y:8,kind:'scavenger',name:'Sump Carapace',strength:1.7,tactic:'shell'},
     {id:'lock-siphon',x:21,y:12,kind:'wraith',name:'Echo of the Lock',strength:1.65,tactic:'riposte'},

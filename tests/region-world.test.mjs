@@ -1,3 +1,4 @@
+import {CAPITAL_COURT,CAPITAL_ENTRY,CAPITAL_FIXTURES,CAPITAL_STAGE} from '../src/capital-world.ts';
 import {EXPEDITION_FIXTURES,ANNEALING_DOOR,ANNEALING_RETURN,ANNEALING_SERVICE,SERVICE_DOOR,BELL_BARRIER} from '../src/expedition-world.ts';
 import {cryptAccess,keeperAccess,lowWater} from '../src/expedition-state.ts';
 import {MOORING,SLUICE_WHEEL,TIDE_GATE,ROAD_TO_ESTUARY,COASTAL_GATE,COASTAL_BRIDGE_TILES,ESTUARY_LINK} from '../src/estuary-world.ts';
@@ -5,7 +6,7 @@ import {RIVER_STAGE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RIVER_LETTERS,RIVER_
 import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LYS,PILINGS_STAGE} from '../src/pilings-world.ts';
 import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_MERRIN,WICKGLASS_STAGE} from '../src/wickglass-world.ts';
 import {MERIDIAN_FIXTURES,MERIDIAN_LIFT,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from '../src/meridian-world.ts';
-import {ARCHIVE_ENTRY,ARCHIVE_FIXTURES,ARCHIVE_SEALS,ARCHIVE_STAGE,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from '../src/root-archive.ts';
+import {ARCHIVE_ENTRY,ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_SEALS,ARCHIVE_STAGE,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from '../src/root-archive.ts';
 import {CRYPT_TORCHES} from '../src/scene-lights.ts';
 import {forestTrees,CELL,regionGeometry,appendInScene} from '../src/region-geometry.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
@@ -559,5 +560,53 @@ test('A chapter-six save reaches Greyhaven and uses only the archive route its c
    const reloaded=deserialize(serialize(g));
    assert.equal(reloaded.campaign.expedition.meridianEnding,ending);
    assert(reloaded.campaign.expedition.archiveTransferList);
+ }
+});
+
+test('A chapter-seven save crosses continuously into the Crown Ward and can file either verdict',()=>{
+ const old=setupCampaign(createGame());
+ Object.assign(old.campaign,{zone:'rootarchive',stage:ARCHIVE_STAGE.complete,recruited:true,bellShortcut:true,level:15,
+   expedition:{northRatchet:true,southRatchet:true,wickglassLedger:true,meridianNotes:3,meridianEnding:'return',archiveSeal:true}});
+ refreshStats(old);
+ for(const id of ['river-keeper','pilings-warden','wickglass-cantor','meridian-double','archive-registrar'])old.cleared.add(id);
+ old.position={...ARCHIVE_EXIT};
+ old.direction=0;
+ old.heroes[0].hp=83;old.heroes[0].mp=29;
+
+ let g=deserialize(serialize(old));
+ assert(g);
+ assert(move(g,0));
+ assert.equal(g.campaign.stage,CAPITAL_STAGE.arrived);
+ assert.equal(g.campaign.zone,'capital');
+ assert.deepEqual(g.position,CAPITAL_ENTRY);
+ assert.deepEqual([g.heroes[0].hp,g.heroes[0].mp],[83,29]);
+ assert.deepEqual(regionScenePoint('capital',CAPITAL_ENTRY),{x:ARCHIVE_EXIT.x+1,y:ARCHIVE_EXIT.y});
+ assert(move(g,2));
+ assert.deepEqual(g.position,ARCHIVE_EXIT);
+ assert.equal(g.direction,0);
+ assert(move(g,0));
+ assert(regionObstacle(g,CAPITAL_COURT));
+ assert(!campaignAction(g,'capital-public'));
+
+ go(g,point(CAPITAL_FIXTURES['capital-orders']));
+ assert(campaignAction(g,'capital-orders'));
+ assert(regionObstacle(g,CAPITAL_COURT));
+ assert(!campaignAction(g,'lys-capital',g.position));
+ go(g,{x:8,y:14});
+ g.direction=1;
+ assert(campaignAction(g,'lys-capital',residentApproach(g)));
+ assert(!regionObstacle(g,CAPITAL_COURT));
+ g=deserialize(serialize(g));
+ assert(g);
+ go(g,point(CAPITAL_FIXTURES['capital-docket']));
+ assert(g.cleared.has('capital-magistrate'));
+ const cleared=serialize(g);
+ for(const verdict of ['public','sealed']){
+   const branch=deserialize(cleared);
+   assert(campaignAction(branch,'capital-'+verdict));
+   assert(!campaignAction(branch,'capital-'+verdict));
+   const finished=deserialize(serialize(branch));
+   assert.equal(finished.campaign.stage,CAPITAL_STAGE.complete);
+   assert.equal(finished.campaign.expedition.capitalVerdict,verdict);
  }
 });

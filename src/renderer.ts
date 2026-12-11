@@ -1,3 +1,4 @@
+import {CAPITAL_COURT,CAPITAL_FIXTURES} from './capital-world.ts';
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,SERVICE_DOOR} from './expedition-world.ts';
 import {keeperAccess,lowWater,isFloatingWalkway,burnersLit,pilingsGateOpen,wickglassEntryLocked,archiveSealLocked} from './expedition-state.ts';
 import {ESTUARY_STAGE,BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE} from './estuary-world.ts';
@@ -5,7 +6,7 @@ import {RIVER_GATE,RIVER_LAMPS,RIVER_LETTERS,RIVER_STAGE,RIVER_FIXTURES} from '.
 import {PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LAMPS} from './pilings-world.ts';
 import {WICKGLASS_STAGE,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS} from './wickglass-world.ts';
 import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from './meridian-world.ts';
-import {ARCHIVE_FIXTURES,ARCHIVE_LAMPS,ARCHIVE_SEALS} from './root-archive.ts';
+import {ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_LAMPS,ARCHIVE_SEALS,ARCHIVE_STAGE} from './root-archive.ts';
 import {CRYPT_TORCHES,TORCH_HEIGHT} from './scene-lights.ts';
 import {regionGeometry,appendInScene,coastalGateLeaves,COLORS,box as regionBox,quad as regionQuad} from './region-geometry.ts';
 import type {Material} from './region-geometry.ts';
@@ -15,10 +16,11 @@ import {makeStone,makeFlame} from './stone-art.ts';
 import {MAP,WIDTH,HEIGHT,wall,ENCOUNTERS,CHEST,SHRINE,GATE,EXIT,same} from './world.ts';
 import {CREATURES,visibleEnemy,encounterActive,encounterDefinition} from './engine.ts';
 import type {Game,Enemy} from './engine.ts';
-import {creatureFrame,creatureLayout,battlePosition,VERTICAL_FOV,CAMERA_HEIGHT,DEFAULT_INSETS} from './combat-view.ts';
+import {creatureFrame,expandedCreature,creatureLayout,battlePosition,VERTICAL_FOV,CAMERA_HEIGHT,DEFAULT_INSETS} from './combat-view.ts';
 import type {CombatInsets} from './combat-view.ts';
 export interface Camera {x:number;y:number;yaw:number}
 const CELL=2.6,TOP=3.05;
+const COURT_DISTRICT=['rootarchive','capital'] as const;
 type Vec=[number,number,number];
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec2 aUv;uniform mat4 uProjection;uniform mat4 uView;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;void main(){vWorld=aPosition;vNormal=aNormal;vUv=aUv;gl_Position=uProjection*uView*vec4(aPosition,1.);}`;
 const FRAGMENT=`precision mediump float;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
@@ -57,10 +59,12 @@ export class DungeonRenderer {
   private dynamic:Mesh;private ornament:Mesh;
   private wallTexture:WebGLTexture;private floorTexture:WebGLTexture;private white:WebGLTexture;private glow:WebGLTexture;private flame:WebGLTexture;
   private atlas:WebGLTexture|null=null;
+  private expandedAtlas:WebGLTexture|null=null;
   private residents:WebGLTexture|null=null;
   private sky:WebGLTexture;private trailMask:WebGLTexture;
   private regions=new Map<Zone,{material:Material;mesh:Mesh}[]>();
   private coastalGates:{open:Mesh;closed:Mesh};
+  private courtMeshes:{material:Material;mesh:Mesh}[]=[];
   private workshopMeshes:{material:Material;mesh:Mesh}[]=[];
   private outdoorMeshes:{material:Material;mesh:Mesh}[]=[];
   private materials=new Map<Material,WebGLTexture>();
@@ -122,7 +126,7 @@ export class DungeonRenderer {
       for(const material of Object.keys(COLORS) as Material[])groups[material]=[];
       return groups;
     };
-    const outdoorGroups=emptyGroups(),workshopGroups=emptyGroups();
+    const outdoorGroups=emptyGroups(),workshopGroups=emptyGroups(),courtGroups=emptyGroups();
     const meshOrder=(m:string)=>m==='water'||m==='sea'?2:m==='shadow'?1:0;
     const meshes=(groups:Record<Material,number[]>)=>Object.entries(groups)
       .filter(([,vertices])=>vertices.length)
@@ -130,13 +134,14 @@ export class DungeonRenderer {
       .map(([material,vertices])=>({material:material as Material,mesh:this.mesh(vertices)}));
     for(const zone of Object.keys(REGION_WORLDS) as Zone[]){
       const groups=regionGeometry(zone);
-      const shared=isCoastalOutdoor(zone)?outdoorGroups:isGlassworksInterior(zone)?workshopGroups:undefined;
+      const shared=isCoastalOutdoor(zone)?outdoorGroups:isGlassworksInterior(zone)?workshopGroups:COURT_DISTRICT.some(part=>part===zone)?courtGroups:undefined;
       if(shared){
         for(const material of Object.keys(groups) as Material[])appendInScene(zone,groups[material],shared[material]);
       }else this.regions.set(zone,meshes(groups));
     }
     this.outdoorMeshes=meshes(outdoorGroups);
     this.workshopMeshes=meshes(workshopGroups);
+    this.courtMeshes=meshes(courtGroups);
     const roadOrigin=regionOffset('road');
     const gateMesh=(open:boolean)=>this.mesh(coastalGateLeaves(roadOrigin.x*CELL,roadOrigin.y*CELL,open));
     this.coastalGates={open:gateMesh(true),closed:gateMesh(false)};
@@ -156,12 +161,13 @@ export class DungeonRenderer {
       mcx.fillRect(x,y,1+i%3,1+i%2);
     }
     this.materials.set('mirror',this.texture(mirror));
-    this.ready=Promise.all([this.loadAtlas(),this.loadResidents(),this.loadSurfaces()]).then(()=>{}).catch(error=>{this.error=String(error);throw error;});
+    this.ready=Promise.all([this.loadAtlas('./art/bestiary.png').then(texture=>{this.atlas=texture;}),
+      this.loadAtlas('./art/bestiary-ii.webp').then(texture=>{this.expandedAtlas=texture;}),this.loadResidents(),this.loadSurfaces()]).then(()=>{}).catch(error=>{this.error=String(error);throw error;});
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();this.error='The graphics context was lost. Reload to resume your saved expedition.';});
   }
   private async loadSurfaces(){const img=new Image();img.src='./art/surfaces.webp';await img.decode();for(const[material,col,row]of [['path',0,0],['wood',1,0],['plaster',0,1],['roof',1,1]]as [Material,number,number][]){const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d')!.drawImage(img,col*img.width/2,row*img.height/2,img.width/2,img.height/2,0,0,512,512);this.materials.set(material,this.texture(c,true));}}
   private async loadResidents(){const img=new Image();img.src='./art/residents.webp';await img.decode();this.residents=this.texture(img);}
-  private async loadAtlas(){const img=new Image();img.src='./art/bestiary.png';await img.decode();this.atlas=this.texture(img);}
+  private async loadAtlas(path:string){const img=new Image();img.src=path;await img.decode();return this.texture(img);}
   private texture(image:TexImageSource,repeat=false){const gl=this.gl,t=gl.createTexture()!;gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);return t;}
   private mesh(vertices:number[]):Mesh{const buffer=this.gl.createBuffer()!;this.gl.bindBuffer(this.gl.ARRAY_BUFFER,buffer);this.gl.bufferData(this.gl.ARRAY_BUFFER,new Float32Array(vertices),this.gl.STATIC_DRAW);return{buffer,count:vertices.length/8};}
   private draw(mesh:Mesh,texture:WebGLTexture,tint:Vec=[1,1,1],mode=0,alpha=1){
@@ -242,17 +248,26 @@ export class DungeonRenderer {
     const position=regionScenePoint(region.zone,camera);
     const eye:Vec=[position.x*CELL,CAMERA_HEIGHT,position.y*CELL];
     const yaw=camera.yaw+regionRotation(region.zone)*Math.PI/2;
-    const outdoor=region.outdoor,coastalExterior=isCoastalOutdoor(region.zone),workshop=isGlassworksInterior(region.zone);
+    const courtDistrict=COURT_DISTRICT.some(zone=>zone===region.zone);
+    const outdoor=region.outdoor||courtDistrict,coastalExterior=isCoastalOutdoor(region.zone),workshop=isGlassworksInterior(region.zone);
     const river=region.zone==='river';
     const pilings=region.zone==='pilings';
     const wickglass=region.zone==='wickglass';
     const meridian=region.zone==='meridian';
     const indoorEdge=meridian?MERIDIAN_THRESHOLD.x:river?RIVER_GATE.x:pilings?PILINGS_GATE.x:wickglass?WICKGLASS_ENTRIES.north.x:undefined;
-    const daylight=outdoor?(indoorEdge===undefined?1:Math.max(0,Math.min(1,(indoorEdge+.5-camera.x)/2))):0;
-    const fog:Vec=outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
+    const wardX=position.x-regionOffset('capital').x;
+    const daylight=courtDistrict?Math.max(0,Math.min(1,(wardX-2.5)/2,(16.7-wardX)/2)):outdoor?(indoorEdge===undefined?1:Math.max(0,Math.min(1,(indoorEdge+.5-camera.x)/2))):0;
+    const fog:Vec=courtDistrict?[.025+.355*daylight,.065+.425*daylight,.08+.46*daylight]:outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
     gl.clearColor(...fog,1);gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
+    const districtLights=()=>[
+      ...ARCHIVE_LAMPS.map((p):Vec=>[p.x*CELL,2.08,p.y*CELL]),
+      ...[[1.2,9.604],[3.8,9.604],...[18.8,21.1,23.5].flatMap(x=>[[x,7.83],[x,12.17]])].map(([x,y])=>{
+        const lamp=regionScenePoint('capital',{x,y});
+        return [lamp.x*CELL,2.18,lamp.y*CELL] as Vec;
+      }),
+    ].sort((a,b)=>Math.hypot(a[0]-eye[0],a[2]-eye[2])-Math.hypot(b[0]-eye[0],b[2]-eye[2])).slice(0,10);
     const lights:Vec[]=region.zone==='crypts'?CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL])
-      :region.zone==='rootarchive'?ARCHIVE_LAMPS.map((p):Vec=>[p.x*CELL,2.08,p.y*CELL])
+      :courtDistrict?districtLights()
       :workshop?this.workshopLights(g):region.zone==='lockworks'?[[2.4*CELL,1.5,9*CELL],[8.4*CELL,1.5,6*CELL],[12.4*CELL,1.5,5*CELL],[12.4*CELL,1.5,3*CELL],[16.4*CELL,1.5,8*CELL],[21.4*CELL,1.5,10*CELL],[23.4*CELL,1.5,14*CELL]]
       :river||pilings||wickglass||meridian?(meridian?MERIDIAN_LAMPS:wickglass?WICKGLASS_LAMPS:pilings?PILINGS_LAMPS:RIVER_LAMPS).map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
     const encounter=battle?encounterDefinition(battle.encounter):undefined;
@@ -261,9 +276,9 @@ export class DungeonRenderer {
     const depth=target?Math.max(.7,(target.x*CELL-eye[0])*Math.cos(yaw)+(target.y*CELL-eye[2])*Math.sin(yaw)-advance):0;
     const framing=encounter&&battle?creatureLayout(encounter.kind,this.canvas.clientWidth,this.canvas.clientHeight,depth,this.combatInsets):undefined;
     gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,yaw));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],lights.length?lights.flat():[0,0,0]);gl.uniform1f(this.uniforms.uTorchCount,lights.length);gl.uniform3fv(this.uniforms.uAmbient,outdoor?[.28+.52*daylight,.35+.51*daylight,.39+.51*daylight]:region.zone==='crypts'?[.13,.18,.2]:[.3,.36,.38]);gl.uniform1f(this.uniforms.uHeadlamp,0);gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uOutside,daylight);gl.uniform3fv(this.uniforms.uFogColor,fog);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);
-    if(outdoor){const skybox:number[]=[],cx=20*CELL,cz=8*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,this.sky,[1,1,1],2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
+    if(outdoor){const skybox:number[]=[],cx=(courtDistrict?position.x:20)*CELL,cz=(courtDistrict?position.y:8)*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,this.sky,[1,1,1],2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
     if(outdoor){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.trailMask);gl.uniform1i(this.uniforms.uTrailMask,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.materials.get('grass')!);gl.uniform1i(this.uniforms.uGrass,2);gl.activeTexture(gl.TEXTURE0);}
-    for(const {material,mesh} of (coastalExterior?this.outdoorMeshes:workshop?this.workshopMeshes:this.regions.get(region.zone)!)){
+    for(const {material,mesh} of (coastalExterior?this.outdoorMeshes:workshop?this.workshopMeshes:courtDistrict?this.courtMeshes:this.regions.get(region.zone)!)){
       const tex=this.materials.get(material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
       const water=material==='sea'||material==='water';
       if(material==='shadow'||water)gl.depthMask(false);
@@ -299,7 +314,7 @@ export class DungeonRenderer {
     this.drawExpeditionFixtures(g);
     // Opaque world geometry writes depth first; alpha cutout characters then occlude correctly.
     const sprites:{x:number;y:number;kind?:keyof typeof CREATURES;enemy?:Enemy;frame?:number;scale:number}[]=[];
-    const visibleZones:readonly Zone[]=coastalExterior?COASTAL_OUTDOORS:workshop?GLASSWORKS_INTERIOR:[region.zone];
+    const visibleZones:readonly Zone[]=coastalExterior?COASTAL_OUTDOORS:workshop?GLASSWORKS_INTERIOR:courtDistrict?COURT_DISTRICT:[region.zone];
     for(const zone of visibleZones){
       const visible=REGION_WORLDS[zone];
       for(const e of visible.encounters){
@@ -315,8 +330,10 @@ export class DungeonRenderer {
     }
     const distance=(s:{x:number;y:number})=>Math.hypot(s.x-position.x,s.y-position.y);
     sprites.sort((a,b)=>distance(b)-distance(a));
-    for(const s of sprites){if(s.frame!==undefined){if(this.residents)this.transient(this.billboard(s.x*CELL,s.y*CELL,.82,1.9,yaw,[s.frame/4,0,(s.frame+1)/4,1]),this.residents,[1,1,1],1);continue;}if(!this.atlas||!s.kind)continue;
-      const e=s.enemy;let pose=Math.floor(clock*1.7)%2;if(e){if(e.hp<=0||battle!.time-e.hurtAt<.24)pose=4;else if(battle!.time-e.strikeAt<.32)pose=3;else if(e.windup>0)pose=2;}const f=creatureFrame(s.kind,pose),attack=e&&battle!.time-e.strikeAt<.3?Math.sin((battle!.time-e.strikeAt)/.3*Math.PI)*.22:0;this.transient(this.billboard(s.x*CELL-Math.cos(yaw)*attack,s.y*CELL-Math.sin(yaw)*attack,f.width*s.scale,f.height*s.scale,yaw,f.uv),this.atlas,e&&e.frozen&&e.stunned>0?[.56,.94,1]:e&&battle!.time-e.hurtAt<.18?[1.4,.74,.65]:[1,1,1],1);
+    for(const s of sprites){if(s.frame!==undefined){if(this.residents)this.transient(this.billboard(s.x*CELL,s.y*CELL,.82,1.9,yaw,[s.frame/4,0,(s.frame+1)/4,1]),this.residents,[1,1,1],1);continue;}if(!s.kind)continue;
+      const atlas=expandedCreature(s.kind)?this.expandedAtlas:this.atlas;
+      if(!atlas)continue;
+      const e=s.enemy;let pose=Math.floor(clock*1.7)%2;if(e){if(e.hp<=0||battle!.time-e.hurtAt<.24)pose=4;else if(battle!.time-e.strikeAt<.32)pose=3;else if(e.windup>0)pose=2;}const f=creatureFrame(s.kind,pose),attack=e&&battle!.time-e.strikeAt<.3?Math.sin((battle!.time-e.strikeAt)/.3*Math.PI)*.22:0;this.transient(this.billboard(s.x*CELL-Math.cos(yaw)*attack,s.y*CELL-Math.sin(yaw)*attack,f.width*s.scale,f.height*s.scale,yaw,f.uv),atlas,e&&e.frozen&&e.stunned>0?[.56,.94,1]:e&&battle!.time-e.hurtAt<.18?[1.4,.74,.65]:[1,1,1],1);
     }
     gl.depthMask(true);
   }
@@ -404,6 +421,13 @@ export class DungeonRenderer {
         const tag=EXPEDITION_FIXTURES.lantern,x=tag.x*CELL,z=tag.y*CELL-.57;
         regionBox(iron,x,0,z,.35,.13,.29);
         regionBox(glow,x,.13,z,.23,.26,.22);
+      }
+    }
+    if(COURT_DISTRICT.some(zone=>zone===c.zone)){
+      if(c.stage<ARCHIVE_STAGE.complete)barred((ARCHIVE_EXIT.x+.46)*CELL,ARCHIVE_EXIT.y*CELL,true);
+      if(!p?.capitalOrders||!p.capitalWitness){
+        const door=regionScenePoint('capital',{x:CAPITAL_COURT.x-.5,y:CAPITAL_COURT.y});
+        barred(door.x*CELL,door.y*CELL,true);
       }
     }
     if(c.zone==='rootarchive'){
@@ -506,6 +530,10 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     }
     const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
+    if(region?.zone==='capital'){
+      if(Object.values(CAPITAL_FIXTURES).some(f=>same(f,p)))color='#e2c476';
+      if(same(p,CAPITAL_COURT)&&!(g.campaign?.expedition?.capitalOrders&&g.campaign.expedition.capitalWitness))color='#c8885a';
+    }
     if(region?.zone==='rootarchive'){
       if(Object.values(ARCHIVE_FIXTURES).some(f=>same(f,p)))color='#e2c476';
       if(archiveSealLocked(g.campaign!.expedition,p))color='#c8885a';

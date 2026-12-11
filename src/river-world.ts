@@ -36,7 +36,7 @@ export const RIVER:RegionWorld={
     {id:'return-ferry',...RIVER_FERRY,to:'estuary',spawn:SALTREACH_FERRY,direction:2,exitDirection:2,label:'Take the ferry back to Saltreach'},
   ],
   encounters:[
-    {id:'river-towpath',x:5,y:9,kind:'scavenger',name:'Reedglass Crawler',strength:1.8},
+    {id:'river-towpath',x:5,y:9,kind:'newt',name:'Reedglass Newt',strength:1.7},
     {id:'river-sluice',x:8,y:5,kind:'wraith',name:'Drowned Locktender',strength:1.69},
     {id:'river-mail',x:12,y:11,kind:'scavenger',name:'Mudglass Carapace',strength:1.85,tactic:'shell'},
     {id:'river-vestibule',x:21,y:6,kind:'scavenger',name:'Chainbound Porter',strength:2,tactic:'shell'},

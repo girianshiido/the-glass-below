@@ -1,3 +1,4 @@
+import {isBoss} from './world.ts';
 import {insideMeridian} from './meridian-world.ts';
 import {insideWickglassFoundry} from './wickglass-world.ts';
 import {insidePilingsStation} from './pilings-world.ts';
@@ -16,7 +17,7 @@ export function musicScene(g:Game,started:boolean):MusicScene|null{
   if(g.phase==='explore'&&g.campaign?.zone==='wickglass'&&!insideWickglassFoundry(g.position))return 'village';
   if(g.phase==='explore'&&(g.campaign?.zone==='estuary'||g.campaign?.zone==='river'&&!insideRiverArchive(g.position)||g.campaign?.zone==='pilings'&&!insidePilingsStation(g.position)))return 'estuary';
   if(g.phase==='explore')return g.campaign?.zone==='village'?'village':g.campaign?.zone==='road'?'road':'level';
-  if(g.phase==='combat')return g.battle?.enemies.some(e=>e.kind==='sentinel')?'boss':'combat';
+  if(g.phase==='combat')return g.battle?.enemies.some(e=>isBoss(e.kind))?'boss':'combat';
   return null;
 }
 export const MUSIC_FILES:Record<MusicScene,[string,string]>={title:['./audio/title.ogg','./audio/title.m4a'],village:['./audio/village.ogg','./audio/village.m4a'],road:['./audio/road.ogg','./audio/road.m4a'],estuary:['./audio/estuary.ogg','./audio/estuary.m4a'],level:['./audio/level.ogg','./audio/level.m4a'],combat:['./audio/combat.ogg','./audio/combat.m4a'],boss:['./audio/boss.ogg','./audio/boss.m4a']};

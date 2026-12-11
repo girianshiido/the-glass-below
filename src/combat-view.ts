@@ -1,20 +1,24 @@
 import type {CreatureKind} from './world.ts';
-import {ATLAS_SIZE,CREATURE_FRAMES} from './creature-frames.ts';
+import {ATLAS_SIZE,CREATURE_FRAMES,EXPANDED_ATLAS_SIZE,EXPANDED_CREATURE_FRAMES} from './creature-frames.ts';
 export const VERTICAL_FOV=67*Math.PI/180;
 export const CAMERA_HEIGHT=1.22;
 export interface CombatInsets {top:number;bottom:number}
 export interface CreatureLayout {scale:number;shiftY:number;bottom:number;top:number;maxHeight:number;maxWidth:number}
 export const DEFAULT_INSETS:CombatInsets={top:72,bottom:100};
-const HEIGHTS:Record<CreatureKind,number>={scavenger:1.55,wraith:2.05,sentinel:2.45};
+const HEIGHTS:Record<CreatureKind,number>={scavenger:1.55,wraith:2.05,sentinel:2.45,
+  hound:1.38,newt:1.47,moth:2.04,quill:2.15,magistrate:2.64};
+const FRAMES={...CREATURE_FRAMES,...EXPANDED_CREATURE_FRAMES};
+export function expandedCreature(kind:CreatureKind){return Object.hasOwn(EXPANDED_CREATURE_FRAMES,kind);}
 export function creatureFrame(kind:CreatureKind,pose:number){
-  const rect=CREATURE_FRAMES[kind][Math.max(0,Math.min(4,pose))],reference=CREATURE_FRAMES[kind][0];
+  const rect=FRAMES[kind][Math.max(0,Math.min(4,pose))],reference=FRAMES[kind][0];
   const unit=HEIGHTS[kind]/(reference[3]-reference[1]);
   const [left,top,right,bottom]=rect;
-  return{width:(right-left)*unit,height:(bottom-top)*unit,uv:[(left+.5)/ATLAS_SIZE[0],1-(bottom-.5)/ATLAS_SIZE[1],(right-.5)/ATLAS_SIZE[0],1-(top+.5)/ATLAS_SIZE[1]]};
+  const size=expandedCreature(kind)?EXPANDED_ATLAS_SIZE:ATLAS_SIZE;
+  return{width:(right-left)*unit,height:(bottom-top)*unit,uv:[(left+.5)/size[0],1-(bottom-.5)/size[1],(right-.5)/size[0],1-(top+.5)/size[1]]};
 }
 /** Keep every pose inside the visible scene and inside the corridor, at its normal size. */
 export function creatureLayout(kind:CreatureKind,width:number,height:number,depth:number,insets:CombatInsets=DEFAULT_INSETS):CreatureLayout{
-  const frames=CREATURE_FRAMES[kind].map((_,pose)=>creatureFrame(kind,pose));
+  const frames=FRAMES[kind].map((_,pose)=>creatureFrame(kind,pose));
   const maxHeight=Math.max(...frames.map(f=>f.height)),maxWidth=Math.max(...frames.map(f=>f.width));
   const focal=height/(2*Math.tan(VERTICAL_FOV/2)),distance=Math.max(.7,depth);
   const top=Math.min(insets.top,height*.35),bottom=Math.max(top+30,height-insets.bottom);

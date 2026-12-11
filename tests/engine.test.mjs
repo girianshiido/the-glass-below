@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,beginBattle,tick,togglePause,useSkill,SKILLS,move,turn,interact,continueAfterBattle,retreat} from '../src/engine.ts';
+import {createGame,beginBattle,tick,togglePause,useSkill,enemyStrike,encounterDefinition,SKILLS,move,turn,interact,continueAfterBattle,retreat} from '../src/engine.ts';
 import {setupCampaign,refreshStats} from '../src/campaign.ts';
 import {MAP,ENCOUNTERS,CHEST,GATE,EXIT,SHRINE,wall,lineOfSight,START,DIRECTIONS} from '../src/world.ts';
 import {serialize,deserialize} from '../src/save.ts';
@@ -117,4 +117,27 @@ test('A complete expedition works through real movements, encounters, key, gate 
  go(SHRINE);interact(g);
  go({x:17,y:8});interact(g);assert(g.gateOpen);
  go(EXIT);assert(g.cleared.has('guardian'));assert.equal(g.phase,'complete');assert(deserialize(serialize(g)));
+});
+
+test('The Gilt Magistrate rewards counterplay at the chapter’s level',()=>{
+ function fight(react){
+  const g=setupCampaign(createGame());
+  Object.assign(g.campaign,{zone:'capital',stage:33,recruited:true,level:12,weapon:'tempered',armor:'warden'});
+  refreshStats(g);
+  for(const hero of g.heroes){hero.hp=hero.maxHp;hero.mp=hero.maxMp;}
+  beginBattle(g,encounterDefinition('capital-magistrate'));
+  for(let frame=0;frame<60*90&&g.phase==='combat';frame++){
+    if(react){
+      const enemy=g.battle.enemies[0],strike=enemyStrike(enemy);
+      if(enemy.windup>0)useSkill(g,strike.interruptible?'fracture':'breakwater');
+      if(!enemy.windup&&enemy.clock<1&&g.battle.cooldowns.fracture>2)useSkill(g,'hook');
+    }
+    tick(g,1/60);
+  }
+  return g;
+ }
+ assert.equal(fight(false).phase,'defeat');
+ const ready=fight(true);
+ assert.equal(ready.phase,'victory');
+ assert(ready.heroes.every(hero=>hero.hp>0&&hero.hp<hero.maxHp));
 });

@@ -45,8 +45,8 @@ export const WICKGLASS:RegionWorld={
   encounters:[
     {id:'wickglass-register-guard',x:10,y:6,kind:'scavenger',name:'Sealbound Porter',strength:2.12,tactic:'shell'},
     {id:'wickglass-sluice-guard',x:12,y:16,kind:'wraith',name:'Sluice Bailiff',strength:1.9,tactic:'riposte'},
-    {id:'wickglass-north-guard',x:17,y:7,kind:'wraith',name:'Procession Shade',strength:1.98},
-    {id:'wickglass-south-guard',x:17,y:15,kind:'scavenger',name:'Furnace Crawler',strength:2.06},
+    {id:'wickglass-north-guard',x:17,y:7,kind:'quill',strength:1.98},
+    {id:'wickglass-south-guard',x:17,y:15,kind:'quill',name:'Ashen Scribe',strength:1.98},
     {id:'wickglass-cinder-guard',x:23,y:11,kind:'scavenger',name:'Cinder Carapace',strength:2.14,tactic:'shell'},
     {id:'wickglass-cantor',x:27,y:11,kind:'sentinel',name:'The Hollow Cantor',strength:2.35,tactic:'recital'},
   ],
