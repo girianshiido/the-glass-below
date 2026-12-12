@@ -1,3 +1,4 @@
+import {BRIDGE_SECONDS,CISTERN_STAGE,pipeSignal} from './cistern-world.ts';
 import {HARBOUR_STAGE} from './harbour-world.ts';
 import {ASSIZE_STAGE} from './assize-world.ts';
 import {WEST_STAGE} from './west-weir.ts';
@@ -17,13 +18,14 @@ export {ESTUARY_STAGE};
 import {REGION_WORLDS,regionSight,regionWall,nearbyPassage,nearbyResident,passageLocked,sharedScene,regionRotation,nearbyFixture,encounterPresent} from './region-world.ts';
 import type {Game} from './engine.ts';
 import {isBoss} from './world.ts';
-export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass'|'meridian'|'rootarchive'|'capital'|'mint'|'observatory'|'westweir'|'assize'|'harbour';
+export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass'|'meridian'|'rootarchive'|'capital'|'mint'|'observatory'|'westweir'|'assize'|'harbour'|'cistern';
 export interface Campaign {expedition?:ExpeditionProgress;bellShortcut?:boolean;sluiceLoweredAt?:number;worldVersion?:number;worldSeen?:Partial<Record<Zone,string[]>>;villageGateOpen?:boolean;gateOpenedAt?:number;zone:Zone;stage:number;recruited:boolean;level:number;xp:number;potions:number;weapon:'iron'|'tempered';armor:'travel'|'warden';charm:boolean;introRead:boolean;roadCleared:string[];roadAwayAt:Record<string,number>;visited:Zone[]}
 export const ROAD_ENCOUNTERS=REGION_WORLDS.road.encounters.filter(e=>e.id.startsWith('road-'));
 export const FURNACE=REGION_WORLDS.glassworks.encounters[0];
 export const CAMPAIGN_ENCOUNTERS=Object.values(REGION_WORLDS).flatMap(world=>world.encounters);
 export const PATROL_DELAY=20;
 export const REST_COST=5;
+export const MAX_LEVEL=24;
 export const LEVEL_UP_RECOVERY_PERCENT=5;
 export const CAMPAIGN_PATROL_LIMIT=2;
 export const CAMPAIGN_PATROLS=Object.values(REGION_WORLDS).map(world=>({
@@ -49,7 +51,7 @@ export function grantXp(g:Game,amount:number){
  if(!c)return false;
  c.xp+=amount;
  let leveled=false;
- while(c.level<20&&c.xp>=xpNeeded(c.level)){
+ while(c.level<MAX_LEVEL&&c.xp>=xpNeeded(c.level)){
    c.xp-=xpNeeded(c.level);
    c.level++;
    leveled=true;
@@ -63,7 +65,7 @@ export function grantXp(g:Game,amount:number){
  return leveled;
 }
 export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.campaign;if(!c)return'';
- const xp=returning?12:id==='harbour-wyrm'?680:id==='assize-marshal'?615:id==='west-regent'?550:id==='sky-astronomer'?490:id==='mint-assayer'?445:id==='capital-magistrate'?390:id==='archive-registrar'?340:id==='meridian-double'?300:id==='wickglass-cantor'?260:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
+ const xp=returning?12:id==='cistern-choir'?750:id==='harbour-wyrm'?680:id==='assize-marshal'?615:id==='west-regent'?550:id==='sky-astronomer'?490:id==='mint-assayer'?445:id==='capital-magistrate'?390:id==='archive-registrar'?340:id==='meridian-double'?300:id==='wickglass-cantor'?260:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
  let note=grantXp(g,xp)?`+${xp} XP · Level ${c.level} reached · Minor recovery`:`+${xp} XP`;
  if(id.startsWith('road-')){if(!c.roadCleared.includes(id))c.roadCleared.push(id);if(c.roadCleared.length===3&&c.stage===1){c.stage=2;note+=' · An empty courier’s satchel lies beside the lantern. Continue to the glassworks, or report to Elder Elara.';}}
  if(id==='furnace'&&(c.stage===2||c.stage===3)){c.stage=4;note+=' · The furnace falls silent. Speak to Lys.';}
@@ -78,6 +80,10 @@ export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.ca
  if(id==='mint-assayer'&&c.stage===MINT_STAGE.arrived){c.stage=MINT_STAGE.assayerDefeated;note+=' · The crucible clamp is within reach.';}
  if(id==='sky-astronomer'&&c.stage===SKY_STAGE.arrived){c.stage=SKY_STAGE.astronomerDefeated;note+=' · The release wheel is below the telescope.';}
  if(id==='west-regent'&&c.stage===WEST_STAGE.arrived){c.stage=WEST_STAGE.regentDefeated;note+=' · The final register lies across the chamber.';}
+ if(id==='cistern-choir'&&c.stage===CISTERN_STAGE.answered){
+   c.stage=CISTERN_STAGE.quiet;
+   note+=' · Open the air lock at the north wall.';
+ }
  if(id==='harbour-wyrm'&&c.stage===HARBOUR_STAGE.lit){
    c.stage=HARBOUR_STAGE.clear;
    note+=' · Sail home from the end of the south pier.';
@@ -89,7 +95,15 @@ export function campaignObjective(g:Game){
   const c=g.campaign;
   if(!c)return '';
   const p=c.expedition;
-  if(c.stage>=HARBOUR_STAGE.complete)return 'Chapter XIII complete · Both crews are home in Greyhaven';
+  if(c.stage>=CISTERN_STAGE.complete)return 'Chapter XIV complete · Iva has taken her seat';
+  if(c.stage===CISTERN_STAGE.rescued)return c.zone==='cistern'?'Bring Iva out by the south stair':'Bring Iva to Elder Elara in Greyhaven';
+  if(c.stage>=HARBOUR_STAGE.complete){
+    if(c.zone!=='cistern')return 'Open the hatch on the south side of Greyhaven’s fountain';
+    if(c.stage===CISTERN_STAGE.quiet)return 'Open the air lock on the north wall of the organ chamber';
+    if(c.stage===CISTERN_STAGE.answered)return p?.bridgeAcross?'Turn the bridge north–south at its centre':'Follow the north gallery to the Stone Choir';
+    if(!p?.bridgeAcross)return 'Turn the bridge east–west at its centre';
+    return p.pumpLog?'Use the pump log to find Iva’s voice at the west pipes':'Look for the pump log in the east gallery';
+  }
   if(c.stage===HARBOUR_STAGE.home)return 'Speak to Elder Elara by the fountain in Greyhaven';
   if(c.stage>=ASSIZE_STAGE.complete){
     if(c.zone!=='harbour')return 'Take the south door of the hearing chamber in the Last Assize';
@@ -189,6 +203,7 @@ export function campaignObjective(g:Game){
   ][c.stage]??'';
 }
 export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='explore')return false;if(zone==='road'&&c.stage<1||zone==='glassworks'&&c.stage<2||zone==='crypts'&&!cryptAccess(g))return false;
+ if(zone==='cistern'&&c.stage<HARBOUR_STAGE.complete)return false;
  if(zone==='harbour'&&c.stage<ASSIZE_STAGE.complete)return false;
  if(zone==='assize'&&c.stage<WEST_STAGE.complete)return false;
  if(zone==='westweir'&&c.stage<SKY_STAGE.complete)return false;
@@ -211,6 +226,7 @@ export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='ex
  if(zone==='mint'&&c.stage===CAPITAL_STAGE.complete)c.stage=MINT_STAGE.arrived;
  if(zone==='observatory'&&c.stage===MINT_STAGE.complete)c.stage=SKY_STAGE.arrived;
  if(zone==='westweir'&&c.stage===SKY_STAGE.complete)c.stage=WEST_STAGE.arrived;
+ if(zone==='cistern'&&c.stage===HARBOUR_STAGE.complete)c.stage=CISTERN_STAGE.arrived;
  if(zone==='harbour'&&c.stage===ASSIZE_STAGE.complete)c.stage=HARBOUR_STAGE.arrived;
  if(zone==='assize'&&c.stage===WEST_STAGE.complete)c.stage=ASSIZE_STAGE.arrived;
  c.zone=zone;if(!c.visited.includes(zone))c.visited.push(zone);g.position={...REGION_WORLDS[zone].spawn};g.direction=REGION_WORLDS[zone].direction;g.message='';return true;}
@@ -241,6 +257,12 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
  if(action==='follow-bell'&&c.zone==='village'&&c.stage===ESTUARY_STAGE.rumor){c.stage=ESTUARY_STAGE.trail;return true;}
  if(action==='meet-neris'&&c.zone==='estuary'&&c.stage===ESTUARY_STAGE.trail){c.stage=ESTUARY_STAGE.sluice;return true;}
  const p=c.expedition??={};
+ if(action==='elara'&&c.stage===CISTERN_STAGE.rescued&&c.zone==='village'&&interactionOrigin&&nearbyResident(g,interactionOrigin)?.id==='elara'){
+   c.stage=CISTERN_STAGE.complete;
+   g.gold+=280;
+   grantXp(g,390);
+   return true;
+ }
  if(action==='elara'&&c.stage===HARBOUR_STAGE.home&&c.zone==='village'&&interactionOrigin&&nearbyResident(g,interactionOrigin)?.id==='elara'){
    c.stage=HARBOUR_STAGE.complete;
    g.gold+=260;
@@ -270,7 +292,34 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
    grantXp(g,320);
    return true;
  }
+ if(fixture?.id==='cistern-pipes'&&action.startsWith('pipe-')&&p.pumpLog&&c.stage===CISTERN_STAGE.arrived){
+   const {call,replies}=pipeSignal(p.firstBeacon);
+   if(!replies.some(n=>action==='pipe-'+n&&n+call===7))return false;
+   c.stage=CISTERN_STAGE.answered;
+   grantXp(g,160);
+   return true;
+ }
  if(action===fixture?.id){
+   if(action==='cistern-bridge'||action==='cistern-recall'){
+     if(g.playTime-(p.bridgeTurnAt??-1)<BRIDGE_SECONDS)return false;
+     p.bridgeAcross=!p.bridgeAcross;
+     p.bridgeTurnAt=g.playTime;
+     return true;
+   }
+   if(action==='cistern-book'&&!p.pumpLog){
+     p.pumpLog=true;
+     grantXp(g,120);
+     return true;
+   }
+   if(action==='cistern-felt'&&!p.choirDamped){
+     p.choirDamped=true;
+     grantXp(g,175);
+     return true;
+   }
+   if(action==='cistern-iva'&&c.stage===CISTERN_STAGE.quiet){
+     c.stage=CISTERN_STAGE.rescued;
+     return true;
+   }
    if((action==='harbour-west'||action==='harbour-east')&&c.stage===HARBOUR_STAGE.arrived){
      const side=action==='harbour-west'?'west':'east';
      if(p.firstBeacon===side)return false;

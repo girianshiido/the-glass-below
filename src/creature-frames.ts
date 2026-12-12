@@ -146,6 +146,12 @@ export const HARBOUR_CREATURE_FRAMES={
   wyrm:[[36,620,283,880],[356,620,603,880],[676,620,924,880],[982,620,1258,880],[1314,620,1565,880]],
 } as const satisfies Partial<Record<CreatureKind,readonly SpriteRect[]>>;
 
+export const CISTERN_CREATURE_FRAMES={
+  bat:[[18,71,302,280],[338,68,622,280],[658,83,942,280],[978,56,1262,280],[1298,75,1582,280]],
+  snail:[[22,339,298,580],[345,330,615,580],[658,350,942,580],[978,340,1262,580],[1300,353,1579,580]],
+  choir:[[75,622,244,880],[394,622,565,880],[703,622,896,880],[1019,622,1221,880],[1343,622,1537,880]],
+} as const satisfies Partial<Record<CreatureKind,readonly SpriteRect[]>>;
+
 export const CREATURE_ATLASES=[
   {file:'./art/bestiary.png',size:ATLAS_SIZE,frames:CREATURE_FRAMES},
   {file:'./art/bestiary-ii.webp',size:EXPANDED_ATLAS_SIZE,frames:EXPANDED_CREATURE_FRAMES},
@@ -154,4 +160,5 @@ export const CREATURE_ATLASES=[
   {file:'./art/bestiary-v.webp',size:WEST_ATLAS_SIZE,frames:WEST_CREATURE_FRAMES},
   {file:'./art/bestiary-vi.webp',size:ASSIZE_ATLAS_SIZE,frames:ASSIZE_CREATURE_FRAMES},
   {file:'./art/bestiary-vii.webp',size:[1600,900],frames:HARBOUR_CREATURE_FRAMES},
+  {file:'./art/bestiary-viii.webp',size:[1600,900],frames:CISTERN_CREATURE_FRAMES},
 ] as const;

@@ -1,3 +1,4 @@
+import {PIVOT,CISTERN_FIXTURES,FOUNTAIN_HATCH,inBasin} from './cistern-world.ts';
 import {BEACON_OFFSET,HARBOUR,HARBOUR_FIXTURES,HOME_GATE} from './harbour-world.ts';
 import {ASSIZE_ENTRY,ASSIZE_FIXTURES,assizeTerrace} from './assize-world.ts';
 import {WEST_ENTRY,WEST_FIXTURES,WEST_FLOOD_GATE} from './west-weir.ts';
@@ -40,6 +41,10 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const l=(x-.5)*CELL,r=(x+.5)*CELL,t=(y-.5)*CELL,b=(y+.5)*CELL;
   const walkable=!regionWall(zone,x,y);
+  if(zone==='cistern'&&inBasin({x,y})){
+    quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
+    continue;
+  }
   const riverBank=zone==='river'&&!insideRiverArchive({x,y});
   const pilingsBank=zone==='pilings'&&!insidePilingsStation({x,y});
   const wickglassBank=zone==='wickglass'&&!insideWickglassFoundry({x,y});
@@ -92,6 +97,10 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   for(const x of [0,maxX])for(const z of [0,maxZ])cylinder(fieldstone,x,z,0,.54,2.35,10);
   for(const side of [-1,1]){const z=gz+side*(CELL/2+.2);box(fieldstone,maxX,0,z,1,3.35,.7);box(fieldstone,maxX,3.35,z,1.12,.18,.86);}box(wood,maxX,3.25,gz,.45,.3,3.8);
   fountain(cutstone,water);
+  const grate=FOUNTAIN_HATCH.x*CELL,lip=FOUNTAIN_HATCH.y*CELL-.64;
+  box(wood,grate,.011,lip,1.52,.04,1.18);
+  for(const s of [-1,1])box(metal,grate+s*.6,.051,lip,.085,.028,1.18);
+  box(metal,grate,.051,lip+.37,.36,.065,.09);
   const carriageX=HOME_GATE.x*CELL;
   for(const side of [-1,1]){
     box(wood,carriageX+side*.56,0,maxZ-.35,1.1,2.38,.22);
@@ -165,6 +174,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='westweir')westArchitecture(groups);
  if(zone==='assize')assizeArchitecture(groups);
  if(zone==='harbour')harbourArchitecture(groups);
+ if(zone==='cistern')cisternArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -1243,4 +1253,85 @@ function harbourArchitecture(groups:Record<Material,number[]>){
     box(wood,centre+s*1.15,-1,15.5*CELL,.22,4.12,.28);
     box(ember,centre+s*1.15,3.12,15.5*CELL,.18,.27,.18);
   }
+}
+
+function cisternArchitecture(groups:Record<Material,number[]>){
+  const {stone,fieldstone,cutstone,metal,wood,water,ember,coolglass,shadow}=groups;
+  const cx=PIVOT.x*CELL,cz=PIVOT.y*CELL,r=3.5*CELL;
+  quad(water,[cx-r,-1.03,cz-r],[cx+r,-1.03,cz-r],[cx+r,-1.03,cz+r],[cx-r,-1.03,cz+r],[0,1,0],[0,0,5,5]);
+  box(stone,cx,-2.62,cz,r*2,.24,r*2);
+  cylinder(fieldstone,cx,cz,-2.5,1.1,2.48,24);
+  cylinder(cutstone,cx,cz,-.09,1.3,.1,24);
+  ring(metal,cx,cz,.012,1.22,1.13,.018);
+  // Four arched openings face each end of the moving deck.
+  for(const [dx,dy] of DIRECTIONS){
+    const x=cx+dx*r,z=cz+dy*r;
+    const beam=(offset:number,y:number,width:number,h:number,depth:number,group=stone)=>{
+      box(group,x+dy*offset,y,z+dx*offset,dx?depth:width,h,dy?depth:width);
+    };
+    for(const s of [-1,1]){
+      beam(s*2*CELL,-2.5,CELL*3,8.3,.24);
+      beam(s*1.41,0,.27,3.4,.53,cutstone);
+      for(const offset of [2.4,6.65]){
+        const px=x+dy*s*offset-dx*.81,pz=z+dx*s*offset-dy*.81;
+        cylinder(fieldstone,px,pz,-2.4,.43,7.68,12);
+        for(const y of [-.8,4.82,5.17])cylinder(cutstone,px,pz,y,.62,.27,12);
+      }
+      for(let j=0;j<4;j++)beam(s*(1.17-.15*j),2.57+j*.18,.34+.3*j,.21,.56,cutstone);
+    }
+    beam(0,3.28,CELL,2.52,.24);
+    beam(0,3.28,2.86,.19,.5,cutstone);
+    beam(0,-2.45,CELL,2.44,.15,fieldstone);
+    beam(0,5.42,2*r,.32,1.88,cutstone);
+    for(let i=-5;i<=5;i++){
+      const h=2.3+1.23*Math.cos(i*.94);
+      const px=x+dy*i*.34-dx*1.72,pz=z+dx*i*.34-dy*1.72;
+      cylinder(metal,px,pz,5.8-h*.53,.13,h*.53,10);
+      cylinder(coolglass,px,pz,5.8-h*.53-.08,.12,.078,10);
+    }
+  }
+  // The brass stop below the south arch recalls a stranded deck after a retreat.
+  box(metal,cx+.87,0,16*CELL,.27,1.02,.27);
+  box(ember,cx+.87,1.02,16*CELL,.2,.13,.2);
+  const book=CISTERN_FIXTURES['cistern-book'];
+  box(wood,book.x*CELL,.01,book.y*CELL-.78,1.46,.86,.54);
+  box(ember,book.x*CELL,.88,book.y*CELL-.78,.52,.06,.37);
+  const felt=CISTERN_FIXTURES['cistern-felt'];
+  box(wood,felt.x*CELL,0,felt.y*CELL+.84,1.64,.8,.42);
+  box(shadow,felt.x*CELL,.82,felt.y*CELL+.84,1.34,.31,.3);
+  for(const [x,y,count] of [[2,7,3],[3,18,5],[10.6,1,4],[13.4,1,4]]){
+    for(let i=0;i<count;i++){
+      const px=x*CELL+(i-(count-1)/2)*.48,pz=y*CELL+(y===18?.9:-.85);
+      const h=2.32+i*.59;
+      cylinder(i%2?cutstone:metal,px,pz,0,.2,h,12);
+      ring(metal,px,pz,h,.25,.16,.12);
+      box(ember,px,1.18,pz+(y===18?-.2:.2),.22,.11,.06);
+    }
+  }
+  for(const s of [-1,1])box(cutstone,cx+s*.91,0,.62*CELL,.25,2.62,.45);
+  box(cutstone,cx,2.37,.62*CELL,2.17,.29,.45);
+  box(shadow,cx,.01,.51*CELL,1.61,2.39,.025);
+  // The stair landing faces the way back to the fountain.
+  for(let i=0;i<5;i++)box(fieldstone,cx,0,23*CELL+.33+i*.2,1.77,.12*(i+1),.2);
+  box(wood,cx,.6,23.47*CELL,1.66,2.45,.12);
+}
+
+export function bridgeDeck(angle:number){
+  const deck:number[]=[];
+  for(const sign of [-1,1]){
+    box(deck,0,-.24,sign*2*CELL,2.18,.24,3*CELL);
+    for(const edge of [-1,1]){
+      for(let j=0;j<6;j++)box(deck,edge*.99,-.11,sign*(1.58+j*1.41),.11,.86,.11);
+      box(deck,edge*.99,.69,sign*2*CELL,.115,.09,3*CELL-.29);
+    }
+  }
+  const sin=Math.sin(angle),cos=Math.cos(angle);
+  for(let i=0;i<deck.length;i+=8){
+    const x=deck[i],z=deck[i+2],nx=deck[i+3],nz=deck[i+5];
+    deck[i]=PIVOT.x*CELL+x*cos+z*sin;
+    deck[i+2]=PIVOT.y*CELL+z*cos-x*sin;
+    deck[i+3]=nx*cos+nz*sin;
+    deck[i+5]=nz*cos-nx*sin;
+  }
+  return deck;
 }

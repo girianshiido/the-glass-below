@@ -1,3 +1,4 @@
+import {CISTERN_STAGE,CISTERN_FIXTURES,CISTERN_STAIR,FOUNTAIN_HATCH,BRIDGE_SECONDS,PIVOT,pipeSignal} from '../src/cistern-world.ts';
 import {HARBOUR_STAGE,HARBOUR_FIXTURES,HARBOUR_ENTRY,COURT_QUAY,HOME_GATE,LANDING,HARBOUR_BOOM} from '../src/harbour-world.ts';
 import {ASSIZE_ENTRY,ASSIZE_FIXTURES,ASSIZE_GATES,ASSIZE_STAGE} from '../src/assize-world.ts';
 import {WEST_ASSIZE_DOOR,WEST_ENTRY,WEST_FIXTURES,WEST_FLOOD_GATE,WEST_STAGE} from '../src/west-weir.ts';
@@ -15,7 +16,7 @@ import {ARCHIVE_ENTRY,ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_SEALS,ARCHIVE_STAGE,
 import {CRYPT_TORCHES} from '../src/scene-lights.ts';
 import {forestTrees,CELL,regionGeometry,appendInScene} from '../src/region-geometry.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {createGame,move,interact,turn,useSkill,continueAfterBattle,partySkills,beginBattle,tick} from '../src/engine.ts';
+import {createGame,move,interact,turn,retreat,useSkill,continueAfterBattle,partySkills,beginBattle,tick} from '../src/engine.ts';
 import {setupCampaign,campaignAction,ROAD_ENCOUNTERS,companion,travel,refreshStats} from '../src/campaign.ts';
 import {REGION_WORLDS,regionOf,regionWall,nearbyResident,regionSight,regionOffset,sharedOutdoors,entranceAhead,nearbyEntrance,entrancePoint,residentApproach,INTERACTION_REACH,RESIDENT_STOP_DISTANCE,trailCoverage,nearbyFixture,regionObstacle,regionScenePoint,regionRotation,rebaseRegionView,sharedScene} from '../src/region-world.ts';
 import {DIRECTIONS,CHEST,GATE} from '../src/world.ts';
@@ -843,4 +844,99 @@ test('A save cannot bypass the harbour boom, invent a first crew or skip the Wre
  assert(deserialize(JSON.stringify(s)));
  s.campaign.stage=HARBOUR_STAGE.clear;
  assert.equal(deserialize(JSON.stringify(s)),null);
+});
+
+function supperSave(firstBeacon='west'){
+ const g=courtSave();
+ g.cleared.add('harbour-wyrm');
+ Object.assign(g.campaign,{zone:'village',stage:HARBOUR_STAGE.complete});
+ g.campaign.expedition.firstBeacon=firstBeacon;
+ g.position={...FOUNTAIN_HATCH};
+ g.direction=3;
+ return deserialize(serialize(g));
+}
+test('Both pump calls lead to the air lock, a return past the pivot and a single homecoming',()=>{
+ for(const first of ['east','west']){
+   let g=supperSave(first);
+   assert(move(g,0));
+   assert.deepEqual(g.position,CISTERN_STAIR);
+   assert.equal(g.campaign.stage,CISTERN_STAGE.arrived);
+   assert(move(g,2));
+   assert.deepEqual(g.position,FOUNTAIN_HATCH);
+   g.direction=3;
+   assert(move(g,0));
+   go(g,PIVOT);
+   assert(regionObstacle(g,{x:11,y:12}));
+   assert(regionObstacle(g,{x:12,y:7}));
+   assert(!beginBattle(g,regionOf(g).encounters.at(-1)));
+   assert(campaignAction(g,'cistern-bridge'));
+   assert(!campaignAction(g,'cistern-bridge'));
+   assert(!move(g,1));
+   g=deserialize(serialize(g));
+   g.playTime+=BRIDGE_SECONDS+.01;
+   assert(regionObstacle(g,{x:12,y:11}));
+   assert(!regionObstacle(g,{x:11,y:12}));
+   go(g,point(CISTERN_FIXTURES['cistern-book']));
+   assert(campaignAction(g,'cistern-book'));
+   assert(!campaignAction(g,'cistern-book'));
+   if(first==='west'){
+     go(g,point(CISTERN_FIXTURES['cistern-felt']));
+     assert(campaignAction(g,'cistern-felt'));
+     assert(!campaignAction(g,'cistern-felt'));
+   }
+   go(g,point(CISTERN_FIXTURES['cistern-pipes']));
+   const {call,replies}=pipeSignal(first);
+   for(const n of replies.filter(n=>call+n!==7))assert(!campaignAction(g,'pipe-'+n));
+   assert(campaignAction(g,'pipe-'+(7-call)));
+   assert(!campaignAction(g,'pipe-'+(7-call)));
+   g=deserialize(serialize(g));
+   assert.equal(g.campaign.stage,CISTERN_STAGE.answered);
+   assert.equal(!!g.campaign.expedition.choirDamped,first==='west');
+   go(g,PIVOT);
+   assert(campaignAction(g,'cistern-bridge'));
+   g.playTime+=BRIDGE_SECONDS+.01;
+   go(g,point(CISTERN_FIXTURES['cistern-iva']));
+   assert(g.cleared.has('cistern-choir'));
+   assert(campaignAction(g,'cistern-iva'));
+   assert(!campaignAction(g,'cistern-iva'));
+   go(g,CISTERN_STAIR);
+   g.direction=1;
+   assert(move(g,0));
+   g=deserialize(serialize(g));
+   assert.equal(g.campaign.stage,CISTERN_STAGE.rescued);
+   go(g,{x:9,y:7});
+   g.direction=3;
+   assert(campaignAction(g,'elara',residentApproach(g)));
+   assert(!campaignAction(g,'elara',residentApproach(g)));
+   assert.equal(deserialize(serialize(g)).campaign.stage,CISTERN_STAGE.complete);
+ }
+});
+test('Retreat cannot strand the party and invalid water or gate saves are rejected',()=>{
+ const g=supperSave();
+ assert(move(g,0));
+ go(g,PIVOT);
+ assert(campaignAction(g,'cistern-bridge'));
+ g.playTime+=1;
+ assert(beginBattle(g,regionOf(g).encounters[1]));
+ retreat(g);
+ assert.deepEqual(g.position,CISTERN_STAIR);
+ go(g,{x:12,y:16});
+ assert(campaignAction(g,'cistern-recall'));
+ g.playTime+=1;
+ go(g,PIVOT);
+ for(const position of [{x:13,y:12},{x:12,y:6}]){
+   assert.equal(deserialize(JSON.stringify({...JSON.parse(serialize(g)),position})),null);
+ }
+ const save=JSON.parse(serialize(g));
+ save.campaign.stage=CISTERN_STAGE.answered;
+ assert.equal(deserialize(JSON.stringify(save)),null);
+});
+test('Banked XP from the former level cap raises stats without healing when a save is loaded',()=>{
+ const g=supperSave();
+ g.campaign.xp=1500;
+ const loaded=deserialize(serialize(g));
+ assert.equal(loaded.campaign.level,22);
+ assert.equal(loaded.campaign.xp,35);
+ assert.deepEqual(loaded.heroes.map(h=>[h.hp,h.mp]),g.heroes.map(h=>[h.hp,h.mp]));
+ assert.equal(deserialize(serialize(loaded)).campaign.level,22);
 });

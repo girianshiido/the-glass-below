@@ -13,7 +13,7 @@ Kael reaches Greyhaven with a letter he does not remember receiving. The village
 - Greyhaven includes Elder Elara, Mara's inn and Tovin's provisions. Dialogue and a journal track the chapter through its final report.
 - Greyhaven, Old Pine Road, the glassworks and the crypts form a connected journey. All four regions use first-person 3D exploration, with distant scenery, broad village squares, forest clearings and large furnace and crypt halls. The compact village has a circular fountain with animated water, benches, planters, textured masonry, glazed windows, brick chimneys and small hanging pictograms. Low mist drifts through the outdoor scene. The trail has soft, uneven earth/grass banks, and tree canopies stay clear of the walkable path. Exterior lighting is fixed in the world; it does not follow the camera. The eastern village gate opens visibly; village and road share one outdoor scene, so walking through the gate has no fade or camera jump. Doors and stairs connect the remaining regions on foot. The regional map is an orientation aid, without fast travel.
 - Elara and Lys appear as illustrated full-body characters in the 3D world. Mara and Tovin remain inside their inn and shop: reach their doorstep and walk forward again to open original illustrated interiors with service menus. Leaving returns to the same doorstep. Kael and Lys have portraits in the party interface.
-- Shared party XP and levels up to 20. Stats and skill power increase with level; Lys joins at the party's current level. Current HP and MP carry over between fights. Each level gained restores 5% of maximum HP and MP, rounded down, to living party members.
+- Shared party XP and levels up to 24. Stats and skill power increase with level; Lys joins at the party's current level. Current HP and MP carry over between fights. Each level gained restores 5% of maximum HP and MP, rounded down, to living party members.
 - Buy a tempered weapon, protective leather or a frostglass charm. Their attack, HP, defence and spell bonuses are applied in combat. Healing tonics restore 80 HP. Rest at the Greyhaven inn or Neris’s boathouse in Saltreach for 5 shards to recover both HP and MP. The crypt spring offers one full recovery.
 - Automatic attacks, manual Fracture, Frost Shard and Mending Seal; tactical pause queues one order per hero, with ×1 / ×2 speed. Spell costs and current power are visible in their descriptions.
 - Compact responsive skill buttons show icons, names and MP costs; detailed descriptions and shortcuts remain in tooltips and the party sheet.
@@ -92,6 +92,14 @@ The northeast door in the West Weir’s register chamber leads to the court stai
 After lifting the order, walk through the south door of the hearing chamber into Gullhook Harbour. Two boats are looking for a way home. Follow either breakwater to a beacon, then cross the outer span to reach the other. The first boat in helps against the Wreckwyrm. The west tug blunts Keelbreaker, while the east glassworkers prevent Black Tide from draining MP. Search the wreck northeast of the watch hut for a memory of Neris’s first crossing.
 
 The Coral Mauler and Widow’s Veil roam the piers. Lighting both beacons opens the central boom. Defeat the Wreckwyrm and sail from the tip of the south pier. Talk to Elder Elara in Greyhaven, where the south gate now leads back to the harbour.
+
+## Chapter XIV · The Twenty-Eighth Chair
+
+Once Elara has counted the survivors, approach Greyhaven’s fountain from the south and open the hatch. The Singing Cistern connects four galleries by a rotating bridge. Turn it from the central pivot. If you retreat to the south stair while the bridge is out of reach, use the recall lever on the landing.
+
+Read the pump log in the east gallery and answer the pipes in the west. The first boat you rescued in Gullhook determines the signal. You can play with the sound off. Rafter Fiends and Jade Helices guard the galleries. Block Crystal Spit to keep a Helix from growing a fresh shell. A detour southwest can soften the Stone Choir’s Full Organ attack. Beyond the choir, open the air lock and return to Elara.
+
+Saves from the previous level cap apply banked XP up to level 24 on load. This preserves current HP and MP.
 
 ## Returning patrols
 

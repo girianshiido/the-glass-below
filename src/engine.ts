@@ -7,7 +7,7 @@ import type {Point,CreatureKind,EncounterDef} from './world.ts';
 export type Phase='explore'|'combat'|'victory'|'defeat'|'complete';
 export type Skill='fracture'|'frost'|'heal'|'breakwater'|'hook';
 export interface Hero {name:string;hp:number;maxHp:number;mp:number;maxMp:number;clock:number;attack:number}
-export interface Enemy {id:number;kind:CreatureKind;name:string;hp:number;maxHp:number;clock:number;windup:number;hurtAt:number;strikeAt:number;deathAt:number;stunned:number;frozen:boolean;target:number;tactic?:EncounterDef['tactic'];shell:boolean;riposte:boolean;attackCount:number;strength:number;bellDampened?:boolean;firstBeacon?:'west'|'east'}
+export interface Enemy {id:number;kind:CreatureKind;name:string;hp:number;maxHp:number;clock:number;windup:number;hurtAt:number;strikeAt:number;deathAt:number;stunned:number;frozen:boolean;target:number;tactic?:EncounterDef['tactic'];shell:boolean;riposte:boolean;attackCount:number;strength:number;bellDampened?:boolean;choirDamped?:boolean;firstBeacon?:'west'|'east'}
 export interface Battle {encounter:string;enemies:Enemy[];target:number;time:number;paused:boolean;speed:number;queue:Skill[];cooldowns:Record<Skill,number>;shield:number;exposed:boolean;globalCooldown:number}
 export interface Feedback {id:number;kind:'hit'|'hurt'|'heal'|'ice'|'break'|'guard';text:string;enemy?:number;hero?:number;time:number}
 export interface Game {campaign?:Campaign;phase:Phase;position:Point;direction:number;heroes:Hero[];battle:Battle|null;cleared:Set<string>;roaming:Set<string>;respawnAt:Record<string,number>;seen:Set<string>;key:boolean;gateOpen:boolean;chestOpen:boolean;shrineUsed:boolean;gold:number;message:string;feedback:Feedback[];eventId:number;playTime:number}
@@ -19,6 +19,9 @@ export const CREATURES:Record<CreatureKind,{name:string;hp:number;attack:number;
   newt:{name:'Sump Newt',hp:122,attack:19,period:2.55,windup:1.8,skill:'Split Bite',tip:'Interrupt Split Bite. Brace when the newt sweeps the party with its tail.'},
   moth:{name:'Marrow Moth',hp:132,attack:19,period:2.8,windup:1.9,skill:'Bone Dust',tip:'Interrupt Bone Dust before it closes off your skills. Breakwater wards off the effect.'},
   quill:{name:'Inkwell Scribe',hp:149,attack:23,period:2.95,windup:1.95,skill:'Ink Siphon',tip:'Interrupt Ink Siphon to keep your mana. Its second attack hits the whole party.'},
+  bat:{name:'Rafter Fiend',hp:151,attack:30,period:1.75,windup:1.4,skill:'Screech',tip:'Interrupt Screech to keep your skills. A wing strike hits both heroes.'},
+  snail:{name:'Jade Helix',hp:174,attack:29,period:2.55,windup:1.8,skill:'Crystal Spit',tip:'Break the spiral shell with Fracture. Block Crystal Spit to prevent regrowth.'},
+  choir:{name:'The Stone Choir',hp:872,attack:43,period:3.74,windup:2.42,skill:'Full Organ',tip:'Brace for Full Organ. Interrupt Discord before the pipes silence both heroes.'},
   reef:{name:'Coral Mauler',hp:146,attack:30,period:1.9,windup:1.36,skill:'Raking Bite',tip:'Interrupt Raking Bite. Its spine volley hits both heroes.'},
   veil:{name:'Widow’s Veil',hp:159,attack:26,period:2.48,windup:1.82,skill:'Nettle Bloom',tip:'Breakwater halves the sting’s mana drain. Interrupt Nettle Bloom.'},
   wyrm:{name:'The Wreckwyrm',hp:810,attack:41,period:3.72,windup:2.46,skill:'Keelbreaker',tip:'Brace for Keelbreaker. Interrupt Salvage before the wyrm rebuilds its scales.'},
@@ -75,10 +78,11 @@ export function beginBattle(g:Game,encounter:EncounterDef){
   if(g.phase!=='explore'||!encounterActive(g,encounter.id))return false;
   const d=CREATURES[encounter.kind],hp=Math.round(d.hp*(encounter.strength??1));
   g.battle={encounter:encounter.id,enemies:[{id:0,kind:encounter.kind,name:encounter.name??d.name,hp,maxHp:hp,clock:0,windup:0,hurtAt:-100,strikeAt:-100,deathAt:-100,stunned:0,frozen:false,target:0,tactic:encounter.tactic,shell:encounter.tactic==='shell',riposte:false,attackCount:0,strength:encounter.strength??1}],target:0,time:0,paused:false,speed:1,queue:[],cooldowns:{fracture:0,frost:0,heal:0,breakwater:0,hook:0},shield:0,exposed:false,globalCooldown:0};
+  if(encounter.kind==='choir')g.battle.enemies[0].choirDamped=!!g.campaign?.expedition?.choirDamped;
   if(encounter.kind==='wyrm')g.battle.enemies[0].firstBeacon=g.campaign?.expedition?.firstBeacon;
   if(encounter.kind==='marshal')g.battle.enemies[0].bellDampened=!!g.campaign?.expedition?.assizeCord;
   g.heroes.forEach(h=>h.clock=0);g.feedback=[];g.phase='combat';
-  g.message=encounter.tactic==='shell'?'Fracture breaks the creature’s shell. Ordinary blows glance off.'
+  g.message=encounter.kind==='snail'?d.tip:encounter.tactic==='shell'?'Fracture breaks the creature’s shell. Ordinary blows glance off.'
     :encounter.tactic==='riposte'?'The creature punishes interruptions during Riposte stance. Let its normal attack pattern guide you.'
     :encounter.tactic==='undertow'?'Interrupt the anchor blow. Use Breakwater to brace for Undertow.'
     :encounter.tactic==='recital'?'Interrupt Name Theft to keep your mana. Use Breakwater to survive Shattering Peal.'
@@ -151,6 +155,17 @@ export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=S
 export function enemyStrike(enemy:Enemy){
   const pattern=enemy.attackCount%2;
   switch(enemy.kind){
+    case 'bat':return pattern===1
+      ?{name:'Screech',party:false,multiplier:.88,interruptible:true,locksSkills:true}
+      :{name:'Wing Strike',party:true,multiplier:.94,interruptible:false};
+    case 'snail':return pattern===1
+      ?{name:'Crystal Spit',party:false,multiplier:1.08,interruptible:true,regrowsShell:true}
+      :{name:'Jade Splinters',party:true,multiplier:1.02,interruptible:false};
+    case 'choir':switch(enemy.attackCount%3){
+      case 1:return {name:enemy.choirDamped?'Muted Chord':'Full Organ',party:true,multiplier:enemy.choirDamped?.82:1.31,interruptible:false};
+      case 2:return {name:'Discord',party:true,multiplier:1.06,interruptible:true,locksSkills:true};
+      default:return {name:'Last Breath',party:false,multiplier:1.27,interruptible:true,manaDrain:22};
+    }
     case 'reef':return pattern===1
       ?{name:'Raking Bite',party:false,multiplier:1.32,interruptible:true}
       :{name:'Spine Volley',party:true,multiplier:.88,interruptible:false};
@@ -317,7 +332,7 @@ function resolve(g:Game){
     const shards=isBoss(b.enemies[0].kind)?100:returning?10:20;
     g.gold+=shards;
     const advancement=campaignVictory(g,b.encounter,returning);
-    const result=b.encounter==='harbour-wyrm'?'The Wreckwyrm sinks beneath the pier.':b.encounter==='assize-marshal'?'The Bell Marshal falls.':b.encounter==='west-regent'?'The Flood Regent falls.':b.encounter==='sky-astronomer'?'The Veiled Astronomer falls.':b.encounter==='mint-assayer'?'The Hollow Assayer falls.':b.encounter==='capital-magistrate'?'The Gilt Magistrate falls.':b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
+    const result=b.encounter==='cistern-choir'?'The Stone Choir falls silent.':b.encounter==='harbour-wyrm'?'The Wreckwyrm sinks beneath the pier.':b.encounter==='assize-marshal'?'The Bell Marshal falls.':b.encounter==='west-regent'?'The Flood Regent falls.':b.encounter==='sky-astronomer'?'The Veiled Astronomer falls.':b.encounter==='mint-assayer'?'The Hollow Assayer falls.':b.encounter==='capital-magistrate'?'The Gilt Magistrate falls.':b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
     g.message=`${result} · +${shards} shards`+(advancement?' · '+advancement:'');
   }else if(g.heroes.every((h,i)=>!activeHero(g,i)||h.hp<=0)){g.phase='defeat';b.paused=false;b.queue=[];g.message='Your expedition ends here. Return to the last saved checkpoint.';}
   else b.target=visibleEnemy(b).id;
@@ -357,6 +372,10 @@ export function tick(g:Game,dt:number){
               if(drained>0)g.message=`${h.name} loses ${Math.ceil(drained)} MP to ${strike.name}.`;
             }
           }
+          if(strike.regrowsShell&&b.shield<=0&&!e.shell){
+            e.shell=true;
+            g.message='The shell grows back. Use Fracture.';
+          }
           if(strike.restoresHealth&&b.shield<=0){
             const restored=Math.min(e.maxHp-e.hp,Math.round(e.maxHp*strike.restoresHealth));
             e.hp+=restored;
@@ -371,7 +390,7 @@ export function tick(g:Game,dt:number){
         }
       }else{
         e.clock+=step;
-        const hurried=(e.kind==='magistrate'||e.kind==='assayer'||e.kind==='astronomer'||e.kind==='regent'||e.kind==='marshal'||e.kind==='wyrm')&&e.hp<=e.maxHp/2;
+        const hurried=(e.kind==='magistrate'||e.kind==='assayer'||e.kind==='astronomer'||e.kind==='regent'||e.kind==='marshal'||e.kind==='wyrm'||e.kind==='choir')&&e.hp<=e.maxHp/2;
         if(e.clock>=d.period*(hurried?.74:1)){
           e.windup=d.windup*(hurried?.87:1);
           e.clock=0;

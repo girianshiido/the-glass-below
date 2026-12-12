@@ -1,3 +1,4 @@
+import {CISTERN_STAGE,pipeSignal} from './cistern-world.ts';
 import {HARBOUR_STAGE,beaconLit} from './harbour-world.ts';
 import {ASSIZE_STAGE} from './assize-world.ts';
 import {WEST_STAGE} from './west-weir.ts';
@@ -5,7 +6,7 @@ import {SKY_STAGE} from './observatory-world.ts';
 import {MINT_STAGE} from './mint-world.ts';
 import {CAPITAL_STAGE} from './capital-world.ts';
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
-import {campaignAction,campaignObjective,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
+import {campaignAction,campaignObjective,MAX_LEVEL,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
 import {ARCHIVE_STAGE} from './root-archive.ts';
 import {MERIDIAN_STAGE,MERIDIAN_ORDER} from './meridian-world.ts';
 import {WICKGLASS_STAGE} from './wickglass-world.ts';
@@ -15,7 +16,7 @@ import type {Sound} from './audio-state.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory',westweir:'The West Weir',assize:'The Last Assize',harbour:'Gullhook Harbour'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory',westweir:'The West Weir',assize:'The Last Assize',harbour:'Gullhook Harbour',cistern:'The Singing Cistern'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
@@ -169,6 +170,70 @@ export class ChapterUI{
      '<p class="dialog-intro">The mirror remembers Kael Vey, keeper of the fourth bell. To release the first prisoners, he fed the bell his own name. The bargain left him with the power to hear stolen names, and with no memory of how he had acquired it.</p>'
      +this.dialogue('L','“You’ve heard your name now. You can give up the power that came with it, or carry it and remember every name it has taken.”')
      +'<button class="primary" data-chapter="meridian-return-memory">Give up the power</button><button class="secondary" data-chapter="meridian-keep">Keep carrying the names</button>');
+   return;
+ }
+ if(action==='cistern-bridge'||action==='cistern-recall'){
+   if(campaignAction(g,action)){
+     this.play('gate');
+     g.message=c.expedition?.bridgeAcross?'East and west galleries connected.':'North and south galleries connected.';
+     this.changed();
+   }
+   return;
+ }
+ if(action==='cistern-book'){
+   const found=campaignAction(g,action);
+   if(found){this.play('reward');this.changed();}
+   this.show('The pump log',
+     '<blockquote class="story-quote">The old organ can repeat a man’s last words. Never open a lock for a voice alone. Strike the pipe and let the worker finish the count. Seven knocks between the two of you. — Iva, night shift</blockquote>'
+     +this.dialogue('N','“Her name is on both boat lists. Each crew thought she was aboard the other boat.”')
+     +(found?'<p class="reward-line">Brass tapping key · +120 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the pump room</button>');
+   return;
+ }
+ if(action==='cistern-pipes'){
+   const {call,replies}=pipeSignal(c.expedition?.firstBeacon);
+   if(c.stage>=CISTERN_STAGE.answered){
+     this.show('The speaking pipes','<p class="dialog-intro">The north sluice stands open. The pipes are quiet.</p>');
+   }else if(!c.expedition?.pumpLog){
+     this.show('The speaking pipes',this.dialogue('N','“Three voices, all saying the same thing. We need the tapping key. Try the pump room at the end of the east gallery.”'));
+   }else{
+     this.play('meridian-bronze');
+     this.show('The speaking pipes',
+       '<p class="dialog-intro">Kael taps '+call+' times. Three voices call out in unison. “Please. I’m still down here.” Then the replies come back through the metal.</p>'
+       +'<p class="fine">Pump log · Seven knocks between the two of you.</p>'
+       +replies.map((n,i)=>'<button class="secondary" data-chapter="pipe-'+n+'">'+['Copper','Iron','Lead'][i]+' · '+n+' knocks</button>').join(''));
+   }
+   return;
+ }
+ if(action.startsWith('pipe-')){
+   if(campaignAction(g,action)){
+     this.play('gate');this.changed();
+     this.show('The twenty-eighth voice',
+       '<p class="dialog-intro">“I’ve been tapping for two days. Whoever you are, please tell my husband it’s his turn to make supper.”</p>'
+       +this.dialogue('K','“The north gate is up. Keep talking, Iva. We’ll follow your voice.”')
+       +'<p class="reward-line">North gallery opened · +160 XP</p><button class="primary" data-chapter="walk">Return to the bridge</button>');
+   }else{
+     this.play('meridian-stone');
+     this.show('An echo','<p class="dialog-intro">The pipe repeats the same plea, down to the catch in her breath.</p><button class="primary" data-chapter="cistern-pipes">Listen again</button>');
+   }
+   return;
+ }
+ if(action==='cistern-felt'){
+   const found=campaignAction(g,action);
+   if(found){this.play('gate');this.changed();}
+   this.show('The felt damper',
+     '<p class="dialog-intro">A thick strip of felt settles across the bass pipes. For the first time, Kael can hear the water under his feet.</p>'
+     +(found?'<p class="reward-line">Full Organ weakened · +175 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the workshop</button>');
+   return;
+ }
+ if(action==='cistern-iva'&&campaignAction(g,action)){
+   this.play('gate');this.changed();
+   this.show('The air lock',
+     '<p class="dialog-intro">A woman in a soaked work coat squeezes through the hatch. She has a dented spoon in one hand. The handle has snapped clean off.</p>'
+     +this.dialogue('N','“Was that what we heard through the fountain?”')
+     +'<p class="dialog-intro">“I tried my ring first. It went straight through the grate.” She pockets the spoon. “I’d like to go home now.”</p>'
+     +'<button class="primary" data-chapter="walk">Lead Iva to the south stair</button>');
    return;
  }
  if(action==='harbour-rest'){
@@ -461,6 +526,24 @@ export class ChapterUI{
    return;
  }
  if(action==='elara'){
+ if(c.stage>=CISTERN_STAGE.rescued){
+   const done=campaignAction(g,action,origin);
+   if(done){this.play('reward');this.changed();}
+   this.show('Chapter XIV · The Twenty-Eighth Chair',
+     this.dialogue('E','“We had two names for her. Her maiden name on the tug’s list, her married name on the skiff’s. I crossed one out and thought I’d done a good day’s work.”')
+     +'<p class="dialog-intro">Iva pulls up a chair. Her husband pushes a bowl across the table and waits until she has finished the first spoonful before he asks where she has been.</p>'
+     +this.dialogue('K',c.expedition?.westEnding==='record'?'“We’ll add her words to mine at the hearing. In her own hand.”':'“She can decide which name goes on her page. Or keep them both.”')
+     +(done?'<p class="reward-line">Chapter XIV complete · +280 shards · +390 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the table</button>');
+   return;
+ }
+ if(c.stage>=HARBOUR_STAGE.complete){
+   this.show('Chapter XIV · The Twenty-Eighth Chair',
+     this.dialogue('E','“I counted twenty-seven voices at supper. Then a twenty-eighth joined in, through the fountain. She knew the verse we used to sing on the night shift.”')
+     +this.dialogue('N','“The old pump crews kept a log in the east gallery. Turn the bridge at its centre to reach it.”')
+     +'<button class="primary" data-chapter="walk">Find the hatch south of the fountain</button>');
+   return;
+ }
  if(c.stage>=HARBOUR_STAGE.home){
    const completed=campaignAction(g,action,origin);
    if(completed){this.play('reward');this.changed();}
@@ -469,7 +552,7 @@ export class ChapterUI{
      +this.dialogue('N',c.expedition?.harbourWreck?'“That boy on the tug asked me if I’d ever been to sea. I showed him the drawing. He wants to keep it in the wheelhouse.”':'“The boy on the tug asked me if I’d ever been to sea. I let him teach me how to tie a bowline.”')
      +this.dialogue('K',c.expedition?.westEnding==='record'?'“Let the court have my account. I’d like to hear theirs over supper.”':'“I’ll put the pages on the table. They can take theirs home after supper.”')
      +(completed?'<p class="reward-line">Chapter XIII complete · +260 shards · +360 XP</p>':'')
-     +'<button class="primary" data-chapter="walk">Stay in Greyhaven</button>');
+     +'<button class="primary" data-chapter="elara">Listen to the fountain</button>');
    return;
  }
  if(c.stage>=ARCHIVE_STAGE.complete){
@@ -658,7 +741,7 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory','westweir','assize','harbour'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory','westweir','assize','harbour','cistern'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
      ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
@@ -743,6 +826,14 @@ export class ChapterUI{
      ['The South Pier','Defeat the Wreckwyrm and sail to Greyhaven',c.stage>=HARBOUR_STAGE.home],
      ['Homecoming','Speak to Elder Elara by the fountain',c.stage>=HARBOUR_STAGE.complete],
    );
+   if(c.stage>=HARBOUR_STAGE.complete)quests.unshift(
+     ['The Twenty-Eighth Chair','Open the hatch just south of the fountain in Greyhaven',c.stage>=CISTERN_STAGE.arrived],
+     ['The Tapping Key','Turn the bridge at its centre and find the pump log in the east',!!p?.pumpLog],
+     ['A Living Voice',p?.pumpLog?'West pipes · Seven knocks between the two of you':'Find the speaking pipes in the west gallery',c.stage>=CISTERN_STAGE.answered],
+     ['The Bass Pipes','Optional · Take the south fork of the west gallery to damp the organ',!!p?.choirDamped],
+     ['The Stone Choir','Turn the bridge north–south and open the air lock beyond the Choir',c.stage>=CISTERN_STAGE.rescued],
+     ['A Place at Supper','Return to Elder Elara in Greyhaven',c.stage>=CISTERN_STAGE.complete],
+   );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }
  party(){
@@ -752,7 +843,7 @@ export class ChapterUI{
      const power=id==='breakwater'?'50% less damage':id==='heal'?`${skillPower(g,id)} HP`:`${skillPower(g,id)} damage`;
      return `<p><span>${SKILLS[id].name}</span><b>${power} · ${SKILLS[id].cost} MP</b></p>`;
    }).join('');
-   this.show('Party & equipment',`<div class="character-sheet">${heroes}</div><div class="xp-track"><i style="width:${c.level===20?100:Math.min(100,c.xp/xpNeeded(c.level)*100)}%"></i></div><p class="fine">${c.level===20?'Maximum level':`${c.xp} / ${xpNeeded(c.level)} XP to level ${c.level+1}`}</p><div class="equipment-list">${skills}</div><div class="equipment-list"><p><span>Weapon</span><b>${c.weapon==='iron'?'Iron sword':'Tempered blade · +5 attack'}</b></p><p><span>Protection</span><b>${c.armor==='travel'?'Travel coat':'Warden leather · +20 HP · −3 incoming damage'}</b></p><p><span>Accessory</span><b>${c.charm?'Frostglass charm · +8 Frost Shard damage':'None'}</b></p></div><button class="primary" data-chapter="potion" ${c.potions===0?'disabled':''}>Use healing tonic · ${c.potions} remaining</button><p class="fine">Tonics restore 80 HP to the most wounded party member.</p><p class="reward-line">Key items: Sealed letter${c.stage>=2?' · Empty courier’s satchel':''}${c.stage===6?' · Memory prism':''}${c.stage>=ESTUARY_STAGE.mooring?' · Cargo tally':''}${c.expedition?.courierReported?' · Courier’s seal (+4 MP)':''}</p>`);
+   this.show('Party & equipment',`<div class="character-sheet">${heroes}</div><div class="xp-track"><i style="width:${c.level===MAX_LEVEL?100:Math.min(100,c.xp/xpNeeded(c.level)*100)}%"></i></div><p class="fine">${c.level===MAX_LEVEL?'Maximum level':`${c.xp} / ${xpNeeded(c.level)} XP to level ${c.level+1}`}</p><div class="equipment-list">${skills}</div><div class="equipment-list"><p><span>Weapon</span><b>${c.weapon==='iron'?'Iron sword':'Tempered blade · +5 attack'}</b></p><p><span>Protection</span><b>${c.armor==='travel'?'Travel coat':'Warden leather · +20 HP · −3 incoming damage'}</b></p><p><span>Accessory</span><b>${c.charm?'Frostglass charm · +8 Frost Shard damage':'None'}</b></p></div><button class="primary" data-chapter="potion" ${c.potions===0?'disabled':''}>Use healing tonic · ${c.potions} remaining</button><p class="fine">Tonics restore 80 HP to the most wounded party member.</p><p class="reward-line">Key items: Sealed letter${c.stage>=2?' · Empty courier’s satchel':''}${c.stage===6?' · Memory prism':''}${c.stage>=ESTUARY_STAGE.mooring?' · Cargo tally':''}${c.expedition?.courierReported?' · Courier’s seal (+4 MP)':''}</p>`);
  }
  private shop(message=''){const g=this.get(),c=g.campaign!;const goods=[['buy-potion','Healing tonic','Restores 80 HP',12,c.potions>=9],['buy-weapon','Tempered blade','+5 attack',45,c.weapon==='tempered'],['buy-armor','Warden leather','+20 HP · −3 damage received',40,c.armor==='warden'],['buy-charm','Frostglass charm','+8 Frost Shard damage',30,c.charm]]as const;this.interior('shop',"Tovin's provisions",'<p class="service-quote">“Iron for what has teeth. Glass for what has none. Both are useful on that road.”</p>'+`<p class="reward-line">${g.gold} shards · ${message}</p><div class="shop-list">${goods.map(([action,name,desc,price,owned])=>`<button data-chapter="${action}" ${owned||g.gold<price?'disabled':''}><span><b>${name}</b><small>${desc}</small></span><strong>${owned?'Owned':price+' ◇'}</strong></button>`).join('')}</div>`);}
 }

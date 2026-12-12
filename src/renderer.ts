@@ -1,3 +1,4 @@
+import {CISTERN_FIXTURES,CISTERN_STAGE,CISTERN_LIGHTS,PIVOT,BRIDGE_SECONDS,overWater} from './cistern-world.ts';
 import {BEACON_OFFSET,HARBOUR_FIXTURES,HARBOUR_STAGE,COURT_QUAY,beaconLit} from './harbour-world.ts';
 import {CREATURE_ATLASES} from './creature-frames.ts';
 import {ASSIZE_FIXTURES,ASSIZE_GATES,ASSIZE_STAGE,assizeGateLocked} from './assize-world.ts';
@@ -14,7 +15,7 @@ import {WICKGLASS_STAGE,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS} fr
 import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from './meridian-world.ts';
 import {ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_LAMPS,ARCHIVE_SEALS,ARCHIVE_STAGE} from './root-archive.ts';
 import {CRYPT_TORCHES,TORCH_HEIGHT} from './scene-lights.ts';
-import {regionGeometry,appendInScene,coastalGateLeaves,COLORS,box as regionBox,quad as regionQuad} from './region-geometry.ts';
+import {regionGeometry,appendInScene,bridgeDeck,coastalGateLeaves,COLORS,box as regionBox,quad as regionQuad} from './region-geometry.ts';
 import type {Material} from './region-geometry.ts';
 import {regionOf,REGION_WORLDS,regionOffset,trailCoverage,isCoastalOutdoor,COASTAL_OUTDOORS,coastalGateOpen,GLASSWORKS_INTERIOR,isGlassworksInterior,regionScenePoint,regionRotation} from './region-world.ts';
 import type {Zone} from './campaign.ts';
@@ -41,7 +42,22 @@ if(uMode<.5||uMode>4.5){vec3 n=normalize(vNormal+vec3(sin(vWorld.z*41.)*.045,0.,
  float lantern=distance(vWorld,uEye+vec3(0.,-.4,0.));light+=vec3(.55,.64,.61)*2.3*(1.-uOutside)*uHeadlamp/(1.+lantern*lantern*.55);if(uOutside>.5)light=min(light,vec3(1.2));
  float base=clamp(vWorld.y/.24,0.,1.);if(abs(n.y)<.5)light*=.62+.38*base;
 }else if(uMode<1.5){light=vec3(.82,.86,.83);}else{light=vec3(1.);}
-vec3 color=tex.rgb*light*uTint+sheen;if(uMode>2.5&&uMode<3.5){float ripple=sin(length(vWorld.xz-vec2(26.,20.8))*27.-uTime*4.)*.5+.5;float glint=pow(max(0.,sin(vWorld.x*31.+vWorld.z*24.-uTime*2.)),20.);
+vec3 color=tex.rgb*light*uTint+sheen;if(uMode>2.5&&uMode<2.9){
+ // Disturb the reflected torchlight with crossing wave fronts.
+ vec2 p=vWorld.xz;
+ float a=sin(dot(p,vec2(2.4,3.8))+uTime*1.17);
+ float b=sin(dot(p,vec2(-4.2,1.3))-uTime*.92);
+ vec2 slope=.12*vec2(a,b)+.065*sin(p.yx*12.+vec2(b,a)*2.+uTime);
+ vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+ vec3 ray=reflect(normalize(vWorld-uEye),normal);
+ color=vec3(.039,.145,.16)+vec3(.08,.15,.17)*(.5+.25*(a+b));
+ for(int i=0;i<10;i++){
+   if(float(i)>=uTorchCount)break;
+   vec3 delta=uTorches[i]-vWorld;
+   float spec=pow(max(0.,dot(ray,normalize(delta))),46.);
+   color+=vec3(.94,.56,.25)*spec/(1.+.014*dot(delta,delta));
+ }
+}else if(uMode>2.5&&uMode<3.5){float ripple=sin(length(vWorld.xz-vec2(26.,20.8))*27.-uTime*4.)*.5+.5;float glint=pow(max(0.,sin(vWorld.x*31.+vWorld.z*24.-uTime*2.)),20.);
 if(uMode>3.1){float wave=vWorld.z*2.6+vWorld.x*.72-uTime*1.14;ripple=.52+.28*sin(wave)+.13*sin(vWorld.z*5.8-vWorld.x*1.33+uTime*.76);glint=pow(max(0.,sin(wave+sin(vWorld.x*.83+uTime*.19))),16.)*.25;}
 color+=vec3(.1,.17,.19)*ripple+vec3(.45,.56,.6)*glint;}if(uMode>3.5&&uMode<4.5){float fresnel=pow(1.-abs(dot(normalize(vNormal),normalize(uEye-vWorld))),3.);color+=vec3(.22,.3,.35)*fresnel;}float fog=1.-exp(-d*d*uFogDensity);float drift=.8+.2*sin(vWorld.x*.16+uTime*.08)*sin(vWorld.z*.13-uTime*.05);fog+=uOutside*.15*(1.-exp(-d*.035))*exp(-max(0.,vWorld.y)*1.35)*drift;color=mix(color,uFogColor,min(.99,fog));gl_FragColor=vec4(color,tex.a*uAlpha);}`;
 function projection(aspect:number,shiftY=0){const f=1/Math.tan(VERTICAL_FOV/2),n=.06,far=220;return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,shiftY,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]);}
@@ -68,6 +84,7 @@ export class DungeonRenderer {
   private residents:WebGLTexture|null=null;
   private sky:WebGLTexture;private nightSky:WebGLTexture;private trailMask:WebGLTexture;
   private regions=new Map<Zone,{material:Material;mesh:Mesh}[]>();
+  private bridgeStops:[Mesh,Mesh];
   private coastalGates:{open:Mesh;closed:Mesh};
   private courtMeshes:{material:Material;mesh:Mesh}[]=[];
   private workshopMeshes:{material:Material;mesh:Mesh}[]=[];
@@ -159,6 +176,7 @@ export class DungeonRenderer {
     this.courtMeshes=meshes(courtGroups);
     const roadOrigin=regionOffset('road');
     const gateMesh=(open:boolean)=>this.mesh(coastalGateLeaves(roadOrigin.x*CELL,roadOrigin.y*CELL,open));
+    this.bridgeStops=[this.mesh(bridgeDeck(0)),this.mesh(bridgeDeck(Math.PI/2))];
     this.coastalGates={open:gateMesh(true),closed:gateMesh(false)};
     for(const material of ['wood','roof','plaster','grass','path','leaf','cobble']as Material[]){const c=document.createElement('canvas');c.width=c.height=256;const cx=c.getContext('2d')!;cx.fillStyle='#d2cbb9';cx.fillRect(0,0,256,256);let seed=713;for(let i=0;i<3500;i++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.fillStyle=i%2?'#20281b19':'#ffffff23';cx.fillRect(x,y,material==='wood'?1:3,material==='wood'?22:material==='grass'?8:2);}if(material==='roof'||material==='wood'){cx.strokeStyle='#182b2e55';cx.lineWidth=2;for(let y=0;y<256;y+=32){cx.beginPath();cx.moveTo(0,y);cx.lineTo(256,y);cx.stroke();if(material==='roof')for(let x=0;x<256;x+=48){cx.beginPath();cx.moveTo(x+(y%64?24:0),y);cx.lineTo(x+(y%64?24:0),y+32);cx.stroke();}}}if(material==='cobble'){cx.fillStyle='#3f514e';cx.fillRect(0,0,256,256);for(let row=0;row<10;row++)for(let col=-1;col<10;col++){const x=col*30+(row%2)*15,y=row*26;cx.fillStyle=['#9a9b88','#888f81','#a4a28b','#798a80'][(col+row*3+20)%4];cx.beginPath();cx.roundRect(x+1,y+1,27,23,4);cx.fill();cx.strokeStyle='#c5c4a63a';cx.stroke();}}if(material==='grass'){const pixels=cx.createImageData(256,256);for(let k=0;k<pixels.data.length;k+=4){seed=(seed*1664525+1013904223)>>>0;const shade=seed%23-11;pixels.data[k]=148+shade;pixels.data[k+1]=160+shade;pixels.data[k+2]=137+shade;pixels.data[k+3]=255;}cx.putImageData(pixels,0,0);cx.strokeStyle='#52684b35';cx.lineWidth=.6;for(let k=0;k<500;k++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+1,y-3);cx.stroke();}}this.materials.set(material,this.texture(c,true));}
     const mask=document.createElement('canvas');mask.width=mask.height=512;const mc=mask.getContext('2d')!,md=mc.createImageData(512,512);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const cover=Math.round(trailCoverage((x+.5)/512*25-.5,(y+.5)/512*21-.5)*255),i=(y*512+x)*4;md.data[i]=md.data[i+1]=md.data[i+2]=cover;md.data[i+3]=255;}mc.putImageData(md,0,0);this.trailMask=this.texture(mask);
@@ -310,6 +328,8 @@ export class DungeonRenderer {
       }),
     ].sort((a,b)=>Math.hypot(a[0]-eye[0],a[2]-eye[2])-Math.hypot(b[0]-eye[0],b[2]-eye[2])).slice(0,10);
     const lights:Vec[]=region.zone==='crypts'?CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL])
+      :region.zone==='cistern'?CISTERN_LIGHTS.map(([x,y]):Vec=>[x*CELL,TORCH_HEIGHT,y*CELL])
+        .sort((a,b)=>Math.hypot(a[0]-eye[0],a[2]-eye[2])-Math.hypot(b[0]-eye[0],b[2]-eye[2])).slice(0,10)
       :courtDistrict?districtLights()
       :workshop?this.workshopLights(g):region.zone==='lockworks'?[[2.4*CELL,1.5,9*CELL],[8.4*CELL,1.5,6*CELL],[12.4*CELL,1.5,5*CELL],[12.4*CELL,1.5,3*CELL],[16.4*CELL,1.5,8*CELL],[21.4*CELL,1.5,10*CELL],[23.4*CELL,1.5,14*CELL]]
       :river||pilings||wickglass||meridian?(meridian?MERIDIAN_LAMPS:wickglass?WICKGLASS_LAMPS:pilings?PILINGS_LAMPS:RIVER_LAMPS).map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
@@ -325,7 +345,7 @@ export class DungeonRenderer {
       const tex=this.materials.get(material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
       const water=material==='sea'||material==='water';
       if(material==='shadow'||water)gl.depthMask(false);
-      const mode=material==='path'?5:material==='sea'?3.25:water?3:['glass','coolglass','mirror'].includes(material)?4:['ember','shadow'].includes(material)?2:0;
+      const mode=material==='path'?5:material==='sea'?3.25:water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow'].includes(material)?2:0;
       this.draw(mesh,tex,COLORS[material],mode,material==='shadow'?.25:water?.82:1);
       gl.depthMask(true);
     }
@@ -342,7 +362,27 @@ export class DungeonRenderer {
       if(!g.chestOpen){regionBox(props,5*CELL,.02,3*CELL,.8,.5,.6);regionBox(props,5*CELL,.52,3*CELL,.85,.1,.65);}this.transient(props,this.white,[.53,.39,.21]);
       const spring:number[]=[];regionBox(spring,1*CELL,.02,7*CELL,.7,.22,.7);this.transient(spring,this.white,g.shrineUsed?[.2,.4,.4]:[.3,.9,.9],2);
     }
-    if(region.zone==='crypts'){
+    if(region.zone==='cistern'){
+      const p=g.campaign!.expedition;
+      const t=Math.max(0,Math.min(1,(g.playTime-(p?.bridgeTurnAt??-1))/BRIDGE_SECONDS));
+      const smooth=t*t*(3-2*t);
+      const angle=Math.PI/2*(p?.bridgeAcross?smooth:1-smooth);
+      const boards=this.materials.get('wood')!,tint:Vec=[1.16,.94,.71];
+      if(t===1)this.draw(this.bridgeStops[p?.bridgeAcross?1:0],boards,tint);
+      else this.transient(bridgeDeck(angle),boards,tint);
+      const gate:number[]=[],sparks:number[]=[];
+      if(g.campaign!.stage<CISTERN_STAGE.answered){
+        for(let i=-4;i<=4;i++)regionBox(gate,PIVOT.x*CELL+i*.27,0,7.5*CELL,.086,3.54,.12);
+        regionBox(gate,PIVOT.x*CELL,1.06,7.5*CELL,2.52,.12,.17);
+      }
+      if(g.campaign!.stage<CISTERN_STAGE.rescued)regionBox(gate,PIVOT.x*CELL,0,.61*CELL,1.51,2.4,.15);
+      if(gate.length)this.transient(gate,this.materials.get('wood')!,[.74,.65,.53]);
+      for(const sign of [-1,1]){
+        regionBox(sparks,PIVOT.x*CELL+sign*Math.sin(angle)*1.14,.033,PIVOT.y*CELL+sign*Math.cos(angle)*1.14,.19,.026,.19);
+      }
+      this.transient(sparks,this.white,[.35,.91,.93],2);
+    }
+    if(region.zone==='crypts'||region.zone==='cistern'){
       const holders:number[]=[];for(const[x,y,z]of lights){regionBox(holders,x,y-.45,z,.065,.42,.065);regionBox(holders,x,y-.13,z,.2,.1,.2);}this.transient(holders,this.white,[.16,.13,.09]);gl.depthMask(false);
       for(const[x,y,z]of lights){const pulse=1+.06*Math.sin(clock*8+x);this.transient(this.billboard(x,z,.85,1.1,yaw,[0,0,1,1],y-.35),this.glow,[1,.45,.16],2,.32);this.transient(this.billboard(x+.02*Math.sin(clock*11),z,.22*pulse,.59*pulse,yaw,[0,0,1,1],y-.04),this.flame,[1,1,1],2);}
       gl.depthMask(true);
@@ -691,8 +731,15 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     if(region?.zone==='estuary'&&isFloatingWalkway({x,y})&&lowWater(g)){
       ctx.fillStyle='#1d4957';ctx.fillRect(px+1,py+1,size-2,size-2);continue;
     }
-    const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)&&(q.id!=='home-harbour'||g.campaign!.stage>=HARBOUR_STAGE.home)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
+    if(region?.zone==='cistern'&&overWater({x,y},g.campaign?.expedition?.bridgeAcross)){
+      ctx.fillStyle='#205065';ctx.fillRect(px+1,py+1,size-2,size-2);continue;
+    }
+    const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)&&(q.id!=='fountain-hatch'||g.campaign!.stage>=HARBOUR_STAGE.complete)&&(q.id!=='home-harbour'||g.campaign!.stage>=HARBOUR_STAGE.home)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
+    if(region?.zone==='cistern'){
+      if(Object.entries(CISTERN_FIXTURES).some(([id,f])=>same(f,p)&&(id!=='cistern-recall'||g.campaign!.expedition?.bridgeAcross)))color='#e2c476';
+      if(y===7&&x===PIVOT.x&&g.campaign!.stage<CISTERN_STAGE.answered)color='#c8885a';
+    }
     if(region?.zone==='harbour'&&Object.values(HARBOUR_FIXTURES).some(f=>same(f,p)))color='#e2c476';
     if(region?.zone==='assize'){
       if(assizeGateLocked(g.campaign?.expedition?.westEnding,p))color='#c8885a';

@@ -1,3 +1,4 @@
+import {CISTERN_STAGE} from '../src/cistern-world.ts';
 import {HARBOUR_STAGE} from '../src/harbour-world.ts';
 import {ASSIZE_STAGE} from '../src/assize-world.ts';
 import {WEST_STAGE} from '../src/west-weir.ts';
@@ -133,7 +134,10 @@ for(const [id,zone,stage,level,firstBeacon] of [
  ['assize-marshal','assize',ASSIZE_STAGE.arrived,19],
  ['harbour-wyrm','harbour',HARBOUR_STAGE.lit,20,'west'],
  ['harbour-wyrm','harbour',HARBOUR_STAGE.lit,20,'east'],
-])test(`${id} ${firstBeacon??''} rewards counterplay at the chapter’s level`,()=>{
+ ['cistern-choir','cistern',CISTERN_STAGE.answered,20],
+ ['cistern-choir','cistern',CISTERN_STAGE.answered,21],
+ ['cistern-choir','cistern',CISTERN_STAGE.answered,24],
+])test(`${id} ${firstBeacon??''} rewards counterplay at level ${level}`,()=>{
  function fight(react){
   const g=setupCampaign(createGame());
   Object.assign(g.campaign,{zone,stage,expedition:{firstBeacon},recruited:true,level,weapon:'tempered',armor:'warden'});
@@ -196,5 +200,26 @@ test('The first crew protects against either the wave or the mana drain',()=>{
    assert.equal(enemyStrike(enemy).multiplier,firstBeacon==='west'?.75:1.28);
    enemy.attackCount=3;
    assert.equal(enemyStrike(enemy).manaDrain,firstBeacon==='east'?0:19);
+ }
+});
+
+test('Blocking Crystal Spit stops the Jade Helix from regrowing its shell',()=>{
+ for(const shield of [0,5]){
+   const g=battle('snail'),enemy=g.battle.enemies[0];
+   enemy.windup=.08;
+   enemy.attackCount=1;
+   g.battle.shield=shield;
+   advance(g,.12);
+   assert.equal(enemy.shell,!shield);
+ }
+});
+test('The felt damper cuts damage from Full Organ',()=>{
+ for(const choirDamped of [true,false]){
+   const g=setupCampaign(createGame());
+   Object.assign(g.campaign,{zone:'cistern',stage:CISTERN_STAGE.answered,expedition:{choirDamped}});
+   assert(beginBattle(g,encounterDefinition('cistern-choir')));
+   const enemy=g.battle.enemies[0];
+   enemy.attackCount=1;
+   assert.equal(enemyStrike(enemy).multiplier,choirDamped?.82:1.31);
  }
 });
