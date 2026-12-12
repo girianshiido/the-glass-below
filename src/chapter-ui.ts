@@ -1,3 +1,4 @@
+import {WEST_STAGE} from './west-weir.ts';
 import {SKY_STAGE} from './observatory-world.ts';
 import {MINT_STAGE} from './mint-world.ts';
 import {CAPITAL_STAGE} from './capital-world.ts';
@@ -12,7 +13,7 @@ import type {Sound} from './audio-state.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory',westweir:'The West Weir'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
@@ -168,6 +169,59 @@ export class ChapterUI{
      +'<button class="primary" data-chapter="meridian-return-memory">Give up the power</button><button class="secondary" data-chapter="meridian-keep">Keep carrying the names</button>');
    return;
  }
+ if(action==='west-merrin'){
+   this.show('Chapter XI · What the River Keeps',
+     '<blockquote class="story-quote">The conduit is still carrying whole lives toward the holding chamber. I traced it to a pump valve above the flooded gallery. The gate will open when the water falls. — Merrin</blockquote>'
+     +this.dialogue('N','“I can hear the pump from here. We’ll find it in the north alcove.”')
+     +'<button class="primary" data-chapter="walk">Follow the conduit</button>');
+   return;
+ }
+ if(action==='west-rest'){
+   this.show('The pump shelter',this.dialogue('N','“There’s dry timber and a place to sit. We have time.”')+this.restOption());
+   return;
+ }
+ if(action==='west-drain'){
+   if(campaignAction(g,action)){
+     this.play('gate');
+     g.message='The water recedes. The lower gallery is open.';
+     this.changed();
+   }
+   return;
+ }
+ if(action==='west-covenant'){
+   const found=campaignAction(g,action);
+   if(found){this.play('reward');this.changed();}
+   this.show('The original covenant',
+     '<blockquote class="story-quote">If the Weir fails, let the flood take the lower wards before one child is charged for its upkeep. I offer my remaining years in surety. — Kael of Greyhaven</blockquote>'
+     +this.dialogue('K',c.expedition?.skyContract
+       ?'“The copy at the observatory left the second sentence intact. They struck out the first.”'
+       :'“I signed to buy the ward time. They used my signature to make everyone a debtor.”')
+     +(found?'<p class="reward-line">+135 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Take the covenant</button>');
+   return;
+ }
+ if(action==='west-release'){
+   const ending=c.expedition?.westEnding;
+   this.show('The final register',ending
+     ?'<p class="dialog-intro">'+(ending==='record'
+       ?'The court received Kael’s signed account. The personal pages have gone back to the families.'
+       :'The personal pages are on their way home. Nothing remains in the chamber that can tax another life.')+'</p>'
+     :this.dialogue('N','“Shut the sluice for good. Then decide who should keep the pages.”')
+       +'<button class="primary" data-chapter="west-copy">Send Kael’s testimony to the court</button>'
+       +'<button class="secondary" data-chapter="west-close">Return the pages privately</button>');
+   return;
+ }
+ if((action==='west-copy'||action==='west-close')&&campaignAction(g,action)){
+   this.play('reward');this.changed();
+   this.show('Chapter XI · What the River Keeps',
+     '<p class="dialog-intro">The spokes turn once. The channel runs clear, carrying no voices this time.</p>'
+     +this.dialogue('K',action==='west-copy'
+       ?'“Put my account in the court record. The families keep their own pages. I’ll answer for mine.”'
+       :'“Bring each page to the person whose name it bears. They decide what anyone else gets to read.”')
+     +'<p class="reward-line">Chapter XI complete · +230 shards · +320 XP</p>'
+     +'<button class="primary" data-chapter="walk">Return to the passage</button>');
+   return;
+ }
  if(action==='sky-log'){
    this.show('Chapter X · The Borrowed Years',
      '<blockquote class="story-quote">The Crown is where the first years were counted. The Needle is where they were sent. If the dome must be opened, point the transit lens back towards the Harbour, where the people who lost those years live.</blockquote>'
@@ -206,7 +260,7 @@ export class ChapterUI{
      '<p class="dialog-intro">Kael turns the wheel towards the Harbour. One name after another clears from the dial, and lights come on along the coast. At the far end of the chart, one black mark stays fixed above the West Weir.</p>'
      +this.dialogue('N','“The people we came for have their years back. But something at the Weir is still drawing from the machine.”')
      +(closed?'<p class="reward-line">Chapter X complete · +200 shards · +285 XP</p>':'')
-     +'<button class="primary" data-chapter="walk">Leave the dome</button>');
+     +'<button class="primary" data-chapter="walk">Look for the northeast hatch</button>');
    return;
  }
  if(action==='mint-merrin'){
@@ -452,6 +506,7 @@ export class ChapterUI{
    if(campaignAction(g,action)){
      this.changed();
      if(c.zone==='estuary')this.neris(false,true);
+     else if(c.zone==='westweir')this.show('The pump shelter','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='observatory')this.show('The keeper’s shelter','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='mint')this.show('The watch room','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='capital')this.show('The safehouse','<p class="reward-line">HP and MP fully restored.</p>');
@@ -512,7 +567,7 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory','westweir'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
      ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
@@ -577,6 +632,12 @@ export class ChapterUI{
      ['The Transit Lens','Read the keeper’s log and set the bearing on the north terrace',!!p?.skyLens],
      ['The Sealed Contract','Optional · Explore the south terrace',!!p?.skyContract],
      ['The Borrowed Years','Defeat the Veiled Astronomer and release the borrowed years',c.stage>=SKY_STAGE.complete],
+   );
+   if(c.stage>=SKY_STAGE.complete)quests.push(
+     ['The West Weir','Take the northeast hatch from the observatory dome',c.stage>=WEST_STAGE.arrived],
+     ['The Lower Gallery','Find the pump valve north of the conduit',!!p?.westDrained],
+     ['The Original Covenant','Optional · Search the southern archive',!!p?.westCovenant],
+     ['What the River Keeps','Defeat the Flood Regent and decide who receives the record',c.stage>=WEST_STAGE.complete],
    );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }

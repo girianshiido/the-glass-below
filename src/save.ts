@@ -1,3 +1,4 @@
+import {WEST_STAGE,westFlooded} from './west-weir.ts';
 import {SKY_DOME,SKY_STAGE} from './observatory-world.ts';
 import {MINT_STAGE,mintGateLocked} from './mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_STAGE} from './capital-world.ts';
@@ -20,12 +21,18 @@ export function deserialize(raw:string):Game|null{
     const g=createGame();
     if(s.campaign!==undefined){
       const c=s.campaign,zones=Object.keys(REGION_WORLDS);
-      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>SKY_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
+      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>WEST_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
       if(!Array.isArray(c.roadCleared)||c.roadCleared.some((id:string)=>!ROAD_ENCOUNTERS.some(e=>e.id===id))||new Set(c.roadCleared).size!==c.roadCleared.length||!Array.isArray(c.visited)||c.visited.some((z:string)=>!zones.includes(z)))return null;
       if(!c.roadAwayAt||typeof c.roadAwayAt!=='object'||Array.isArray(c.roadAwayAt)||Object.entries(c.roadAwayAt).some(([id,t])=>!ROAD_ENCOUNTERS.some(e=>e.id===id)||typeof t!=='number'||!Number.isFinite(t)||t<0))return null;
       if(c.zone==='estuary'&&c.stage<ESTUARY_STAGE.trail||c.zone==='lockworks'&&c.stage<ESTUARY_STAGE.drained)return null;
       if(c.bellShortcut!==undefined&&typeof c.bellShortcut!=='boolean'||c.bellShortcut&&c.stage<ESTUARY_STAGE.mooring||c.stage>=ESTUARY_STAGE.alone&&!c.bellShortcut)return null;
       if(c.sluiceLoweredAt!==undefined&&(!Number.isFinite(c.sluiceLoweredAt)||c.sluiceLoweredAt<0||c.sluiceLoweredAt>s.playTime||c.stage<ESTUARY_STAGE.drained))return null;
+      if(c.zone==='westweir'&&(c.stage<WEST_STAGE.arrived||westFlooded(s.position)&&!c.expedition?.westDrained))return null;
+      const drainedAt=c.expedition?.westDrainAt;
+      if(drainedAt!==undefined&&(!c.expedition?.westDrained||!Number.isFinite(drainedAt)||drainedAt<0||drainedAt>s.playTime))return null;
+      if(c.stage>=WEST_STAGE.regentDefeated&&!c.expedition?.westDrained)return null;
+      if(c.stage<WEST_STAGE.arrived&&(c.expedition?.westDrained||c.expedition?.westCovenant))return null;
+      if(c.stage===WEST_STAGE.complete?!['record','private'].includes(c.expedition?.westEnding):c.expedition?.westEnding!==undefined)return null;
       if(c.zone==='observatory'&&(c.stage<SKY_STAGE.arrived||s.position.x>=SKY_DOME.x&&!c.expedition?.skyLens))return null;
       if(c.stage>=SKY_STAGE.astronomerDefeated&&!c.expedition?.skyLens)return null;
       if(c.stage<SKY_STAGE.arrived&&(c.expedition?.skyLens||c.expedition?.skyContract))return null;
@@ -90,6 +97,7 @@ export function deserialize(raw:string):Game|null{
     if(g.campaign&&g.campaign.stage>=CAPITAL_STAGE.magistrateDefeated&&!s.cleared.includes('capital-magistrate'))return null;
     if(g.campaign&&g.campaign.stage>=MINT_STAGE.assayerDefeated&&!s.cleared.includes('mint-assayer'))return null;
     if(g.campaign&&g.campaign.stage>=SKY_STAGE.astronomerDefeated&&!s.cleared.includes('sky-astronomer'))return null;
+    if(g.campaign&&g.campaign.stage>=WEST_STAGE.regentDefeated&&!s.cleared.includes('west-regent'))return null;
     if(!Array.isArray(s.seen)||s.seen.length>WIDTH*HEIGHT||s.seen.some((v:unknown)=>typeof v!=='string'||!/^\d+,\d+$/.test(v)||v.split(',').some((n,i)=>+n>=(i===0?WIDTH:HEIGHT))))return null;
     if(!Number.isFinite(s.gold)||s.gold<0||!Number.isFinite(s.playTime)||s.playTime<0)return null;
     if(typeof s.complete!=='boolean'||s.complete&&!s.cleared.includes('guardian'))return null;

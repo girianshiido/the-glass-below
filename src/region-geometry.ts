@@ -1,3 +1,4 @@
+import {WEST_ENTRY,WEST_FIXTURES,WEST_FLOOD_GATE} from './west-weir.ts';
 import {SKY_DOME,SKY_ENTRY,SKY_FIXTURES,observatoryTerrace} from './observatory-world.ts';
 import {MINT_ENTRY,MINT_FIXTURES} from './mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_FIXTURES,capitalCovered} from './capital-world.ts';
@@ -151,6 +152,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='capital')capitalArchitecture(groups);
  if(zone==='mint')mintArchitecture(groups);
  if(zone==='observatory')observatoryArchitecture(groups);
+ if(zone==='westweir')westArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -885,6 +887,44 @@ function observatoryArchitecture(groups:Record<Material,number[]>){
       edge(tubeEnd,4.52,.62,b),edge(tubeEnd,4.52,.62,a),[0,Math.cos(a),Math.sin(a)]);
     quad(mirror,[tubeStart,3.82,z],edge(tubeStart,3.82,.38,a),edge(tubeStart,3.82,.38,b),[tubeStart,3.82,z],[-1,0,0]);
   }
+}
+
+function westArchitecture(groups:Record<Material,number[]>){
+  const {stone,cutstone,fieldstone,metal,wood,ember}=groups;
+  const z=WEST_ENTRY.y*CELL;
+  for(const x of [-.5,WEST_FLOOD_GATE.x-.5,20.5]){
+    for(const side of [-1,1])box(cutstone,x*CELL,0,z+side*1.17,.48,3.54,.24);
+    box(cutstone,x*CELL,3.34,z,.65,.27,CELL);
+    box(stone,x*CELL,3.61,z,.35,1.59,CELL);
+  }
+  for(const x of [3.4,7.8,11.1,14.4,18.3,21.6,24.7,26.4]){
+    const lampZ=z-(x>22?2.45:.39)*CELL;
+    box(metal,x*CELL,1.78,lampZ,.23,.55,.26);
+    box(ember,x*CELL,2.01,lampZ,.21,.23,.21);
+  }
+  const pump=WEST_FIXTURES['west-drain'],px=pump.x*CELL,pz=pump.y*CELL-.94;
+  box(fieldstone,px,0,pz,1.55,1.12,.53);
+  box(metal,px,1.05,pz,.23,.34,.58);
+  for(let i=0;i<20;i++){
+    const a=i/20*2*Math.PI,b=(i+1)/20*2*Math.PI;
+    const edge=(t:number,r:number):Vec=>[px+Math.cos(t)*r,1.42+Math.sin(t)*r,pz+.31];
+    quad(metal,edge(a,.46),edge(b,.46),edge(b,.37),edge(a,.37),[0,0,1]);
+  }
+  box(metal,px,1,pz+.32,.065,.84,.065);
+  box(metal,px,1.39,pz+.32,.84,.065,.065);
+  for(const side of [-1,1]){
+    box(metal,16.75*CELL,3.79,z+side*.83,12.5*CELL,.25,.24);
+    box(cutstone,23.1*CELL,.03,z+side*2.9,.7,4.76,.7);
+    box(cutstone,26.5*CELL,.03,z+side*2.9,.7,4.76,.7);
+    box(wood,24.9*CELL,.025,z+side*4.85,7.8,.22,.71);
+  }
+  for(const key of ['west-merrin','west-covenant','west-release'] as const){
+    const fixture=WEST_FIXTURES[key];
+    archiveTable(groups,fixture.x*CELL,fixture.y*CELL+(key==='west-merrin'?-.72:.76));
+  }
+  const rest=WEST_FIXTURES['west-rest'];
+  box(wood,rest.x*CELL,.02,rest.y*CELL+.78,1.2,.51,.61);
+  box(ember,rest.x*CELL,.55,rest.y*CELL+.78,.16,.22,.14);
 }
 
 function estuaryArchitecture(groups:Record<Material,number[]>){

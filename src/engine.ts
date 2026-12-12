@@ -19,6 +19,9 @@ export const CREATURES:Record<CreatureKind,{name:string;hp:number;attack:number;
   newt:{name:'Sump Newt',hp:122,attack:19,period:2.55,windup:1.8,skill:'Split Bite',tip:'Interrupt Split Bite. Brace when the newt sweeps the party with its tail.'},
   moth:{name:'Marrow Moth',hp:132,attack:19,period:2.8,windup:1.9,skill:'Bone Dust',tip:'Interrupt Bone Dust before it closes off your skills. Breakwater wards off the effect.'},
   quill:{name:'Inkwell Scribe',hp:149,attack:23,period:2.95,windup:1.95,skill:'Ink Siphon',tip:'Interrupt Ink Siphon to keep your mana. Its second attack hits the whole party.'},
+  lamprey:{name:'Blind Chainmouth',hp:138,attack:26,period:2.05,windup:1.55,skill:'Latch',tip:'Interrupt Latch to protect your mana. Its thrash catches both heroes.'},
+  shellback:{name:'Porcelain Shellback',hp:156,attack:25,period:2.85,windup:1.9,skill:'Claw Lock',tip:'Fracture splits the shell. Brace for the sweeping Breaker Claw.'},
+  regent:{name:'The Flood Regent',hp:735,attack:39,period:3.85,windup:2.54,skill:'Surge',tip:'Brace for Surge. Interrupt Reclamation or block it with Breakwater to stop the Regent healing.'},
   crescent:{name:'Crescent Stalker',hp:116,attack:24,period:1.75,windup:1.25,skill:'Lunar Snap',tip:'The stalker is fast. Save Breakwater for Mooncleave.'},
   armillary:{name:'Armillary Eye',hp:156,attack:24,period:2.65,windup:1.9,skill:'Fixed Star',tip:'Break its focus before Fixed Star disables the party’s skills.'},
   astronomer:{name:'The Veiled Astronomer',hp:680,attack:38,period:3.85,windup:2.6,skill:'Falling Zenith',tip:'Brace for Falling Zenith. Interrupt Borrowed Time and wait out Parallax.'},
@@ -140,6 +143,17 @@ export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=S
 export function enemyStrike(enemy:Enemy){
   const pattern=enemy.attackCount%2;
   switch(enemy.kind){
+    case 'lamprey':return pattern===0
+      ?{name:'Shackle Thrash',party:true,multiplier:.88,interruptible:true}
+      :{name:'Latch',party:false,multiplier:.89,interruptible:true,manaDrain:13};
+    case 'shellback':return pattern===0
+      ?{name:'Breaker Claw',party:true,multiplier:1,interruptible:false}
+      :{name:'Claw Lock',party:false,multiplier:.93,interruptible:true,locksSkills:true};
+    case 'regent':switch(enemy.attackCount%3){
+      case 1:return {name:'Surge',party:true,multiplier:1.16,interruptible:false};
+      case 2:return {name:'Reclamation',party:false,multiplier:.92,interruptible:true,restoresHealth:.12};
+      default:return {name:'Broken Chain',party:true,multiplier:.93,interruptible:true,manaDrain:12};
+    }
     case 'crescent':return pattern===0
       ?{name:'Mooncleave',party:true,multiplier:1.01,interruptible:false}
       :{name:'Lunar Snap',party:false,multiplier:.88,interruptible:true};
@@ -271,7 +285,7 @@ function resolve(g:Game){
     const shards=isBoss(b.enemies[0].kind)?100:returning?10:20;
     g.gold+=shards;
     const advancement=campaignVictory(g,b.encounter,returning);
-    const result=b.encounter==='sky-astronomer'?'The Veiled Astronomer falls.':b.encounter==='mint-assayer'?'The Hollow Assayer falls.':b.encounter==='capital-magistrate'?'The Gilt Magistrate falls.':b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
+    const result=b.encounter==='west-regent'?'The Flood Regent falls.':b.encounter==='sky-astronomer'?'The Veiled Astronomer falls.':b.encounter==='mint-assayer'?'The Hollow Assayer falls.':b.encounter==='capital-magistrate'?'The Gilt Magistrate falls.':b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
     g.message=`${result} · +${shards} shards`+(advancement?' · '+advancement:'');
   }else if(g.heroes.every((h,i)=>!activeHero(g,i)||h.hp<=0)){g.phase='defeat';b.paused=false;b.queue=[];g.message='Your expedition ends here. Return to the last saved checkpoint.';}
   else b.target=visibleEnemy(b).id;
@@ -311,6 +325,11 @@ export function tick(g:Game,dt:number){
               if(drained>0)g.message=`${h.name} loses ${Math.ceil(drained)} MP to ${strike.name}.`;
             }
           }
+          if(strike.restoresHealth&&b.shield<=0){
+            const restored=Math.min(e.maxHp-e.hp,Math.round(e.maxHp*strike.restoresHealth));
+            e.hp+=restored;
+            if(restored>0)g.message=`${e.name} reclaimed ${restored} HP.`;
+          }
           if(strike.locksSkills&&b.shield<=0){
             for(const skill of Object.keys(b.cooldowns) as Skill[])b.cooldowns[skill]=Math.max(4,b.cooldowns[skill]);
             g.message=`${strike.name} locks the party’s skills for four seconds.`;
@@ -320,7 +339,7 @@ export function tick(g:Game,dt:number){
         }
       }else{
         e.clock+=step;
-        const hurried=(e.kind==='magistrate'||e.kind==='assayer'||e.kind==='astronomer')&&e.hp<=e.maxHp/2;
+        const hurried=(e.kind==='magistrate'||e.kind==='assayer'||e.kind==='astronomer'||e.kind==='regent')&&e.hp<=e.maxHp/2;
         if(e.clock>=d.period*(hurried?.74:1)){
           e.windup=d.windup*(hurried?.87:1);
           e.clock=0;

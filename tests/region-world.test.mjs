@@ -1,4 +1,5 @@
-import {SKY_DOME,SKY_ENTRY,SKY_FIXTURES,SKY_STAGE} from '../src/observatory-world.ts';
+import {WEST_ENTRY,WEST_FIXTURES,WEST_FLOOD_GATE,WEST_STAGE} from '../src/west-weir.ts';
+import {SKY_DOME,SKY_ENTRY,SKY_FIXTURES,SKY_STAGE,SKY_WEIR_DOOR} from '../src/observatory-world.ts';
 import {MINT_ENTRY,MINT_FIXTURES,MINT_GATES,MINT_SKY_DOOR,MINT_STAGE} from '../src/mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_ENTRY,CAPITAL_FIXTURES,CAPITAL_MINT_DOOR,CAPITAL_STAGE} from '../src/capital-world.ts';
 import {EXPEDITION_FIXTURES,ANNEALING_DOOR,ANNEALING_RETURN,ANNEALING_SERVICE,SERVICE_DOOR,BELL_BARRIER} from '../src/expedition-world.ts';
@@ -683,4 +684,44 @@ test('A completed Mint save reaches the observatory, opens the dome and releases
  const restored=deserialize(serialize(g));
  assert.equal(restored?.campaign.stage,SKY_STAGE.complete);
  assert(restored.campaign.expedition.skyContract);
+});
+
+test('An observatory save reaches the West Weir, drains the gallery and retains either ending',()=>{
+ const old=setupCampaign(createGame());
+ Object.assign(old.campaign,{zone:'observatory',stage:SKY_STAGE.complete,recruited:true,bellShortcut:true,level:18,
+   expedition:{northRatchet:true,southRatchet:true,wickglassLedger:true,meridianNotes:3,meridianEnding:'keep',
+     archiveSeal:true,capitalOrders:true,capitalWitness:true,capitalVerdict:'sealed',skyLens:true}});
+ refreshStats(old);
+ for(const id of ['river-keeper','pilings-warden','wickglass-cantor','meridian-double','archive-registrar','capital-magistrate','mint-assayer','sky-astronomer'])old.cleared.add(id);
+ old.position={...SKY_WEIR_DOOR};
+ const g=deserialize(serialize(old));
+ assert(g);
+ g.direction=0;
+ assert(move(g,0));
+ assert.deepEqual(g.position,WEST_ENTRY);
+ assert.equal(g.campaign.stage,WEST_STAGE.arrived);
+ assert(move(g,2));
+ assert.deepEqual(g.position,SKY_WEIR_DOOR);
+ assert.equal(g.direction,0);
+ assert(move(g,0));
+ assert(regionObstacle(g,WEST_FLOOD_GATE));
+ assert(!campaignAction(g,'west-drain'));
+ go(g,point(WEST_FIXTURES['west-drain']));
+ assert(g.cleared.has('west-pump-guard'));
+ assert(campaignAction(g,'west-drain'));
+ assert(!campaignAction(g,'west-drain'));
+ assert(!regionObstacle(g,WEST_FLOOD_GATE));
+ go(g,point(WEST_FIXTURES['west-covenant']));
+ assert(campaignAction(g,'west-covenant'));
+ go(g,point(WEST_FIXTURES['west-release']));
+ assert(g.cleared.has('west-regent'));
+ for(const [action,ending] of [['west-copy','record'],['west-close','private']]){
+   const branch=deserialize(serialize(g));
+   assert(campaignAction(branch,action));
+   assert(!campaignAction(branch,action));
+   const finished=deserialize(serialize(branch));
+   assert.equal(finished.campaign.stage,WEST_STAGE.complete);
+   assert.equal(finished.campaign.expedition.westEnding,ending);
+   assert(finished.campaign.expedition.westCovenant);
+ }
 });

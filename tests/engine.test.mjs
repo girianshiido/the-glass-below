@@ -1,3 +1,4 @@
+import {WEST_STAGE} from '../src/west-weir.ts';
 import {SKY_STAGE} from '../src/observatory-world.ts';
 import {CAPITAL_STAGE} from '../src/capital-world.ts';
 import {MINT_STAGE} from '../src/mint-world.ts';
@@ -126,6 +127,7 @@ for(const [id,zone,stage,level] of [
  ['capital-magistrate','capital',CAPITAL_STAGE.arrived,12],
  ['mint-assayer','mint',MINT_STAGE.arrived,15],
  ['sky-astronomer','observatory',SKY_STAGE.arrived,17],
+ ['west-regent','westweir',WEST_STAGE.arrived,18],
 ])test(`${id} rewards counterplay at the chapter’s level`,()=>{
  function fight(react){
   const g=setupCampaign(createGame());
@@ -147,4 +149,16 @@ for(const [id,zone,stage,level] of [
  const ready=fight(true);
  assert.equal(ready.phase,'victory');
  assert(ready.heroes.every(hero=>hero.hp>0&&hero.hp<hero.maxHp));
+});
+
+test('Breakwater prevents the Flood Regent from reclaiming HP',()=>{
+ for(const guard of [false,true]){
+   const g=battle('regent'),enemy=g.battle.enemies[0];
+   enemy.hp=500;
+   enemy.attackCount=2;
+   enemy.windup=.1;
+   g.battle.shield=guard?5:0;
+   advance(g,.2);
+   assert.equal(enemy.hp,guard?500:588);
+ }
 });

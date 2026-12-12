@@ -125,3 +125,10 @@ export const SKY_CREATURE_FRAMES={
   armillary:[[65,340,255,580],[387,332,570,580],[707,323,879,580],[1029,366,1229,580],[1341,356,1528,580]],
   astronomer:[[72,640,247,880],[392,631,567,881],[711,627,887,881],[1031,658,1215,880],[1352,655,1527,880]],
 } as const satisfies Partial<Record<CreatureKind,readonly SpriteRect[]>>;
+
+export const WEST_ATLAS_SIZE=[1600,900] as const;
+export const WEST_CREATURE_FRAMES={
+  lamprey:[[58,40,262,280],[377,31,579,280],[697,25,892,280],[1020,57,1232,280],[1336,54,1536,280]],
+  shellback:[[31,403,289,580],[351,398,611,580],[667,395,916,580],[991,416,1273,580],[1309,412,1559,580]],
+  regent:[[44,640,275,880],[364,632,597,880],[682,629,915,880],[1004,661,1264,881],[1323,655,1555,880]],
+} as const satisfies Partial<Record<CreatureKind,readonly SpriteRect[]>>;

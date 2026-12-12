@@ -1,4 +1,5 @@
-import {SKY_DOME,SKY_FIXTURES,SKY_STAGE} from './observatory-world.ts';
+import {WEST_FIXTURES,WEST_FLOOD_GATE,WEST_STAGE,westFlooded} from './west-weir.ts';
+import {SKY_DOME,SKY_FIXTURES,SKY_STAGE,SKY_WEIR_DOOR} from './observatory-world.ts';
 import {MINT_FIXTURES,MINT_GATES,MINT_SKY_DOOR,MINT_STAGE,mintGateLocked} from './mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_FIXTURES,CAPITAL_MINT_DOOR,CAPITAL_STAGE} from './capital-world.ts';
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,SERVICE_DOOR} from './expedition-world.ts';
@@ -22,7 +23,7 @@ import {creatureFrame,creatureLayout,battlePosition,VERTICAL_FOV,CAMERA_HEIGHT,D
 import type {CombatInsets} from './combat-view.ts';
 export interface Camera {x:number;y:number;yaw:number}
 const CELL=2.6,TOP=3.05;
-const COURT_DISTRICT=['rootarchive','capital','mint','observatory'] as const;
+const COURT_DISTRICT=['rootarchive','capital','mint','observatory','westweir'] as const;
 type Vec=[number,number,number];
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec2 aUv;uniform mat4 uProjection;uniform mat4 uView;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;void main(){vWorld=aPosition;vNormal=aNormal;vUv=aUv;gl_Position=uProjection*uView*vec4(aPosition,1.);}`;
 const FRAGMENT=`precision mediump float;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
@@ -64,6 +65,7 @@ export class DungeonRenderer {
   private expandedAtlas:WebGLTexture|null=null;
   private mintAtlas:WebGLTexture|null=null;
   private skyAtlas:WebGLTexture|null=null;
+  private westAtlas:WebGLTexture|null=null;
   private residents:WebGLTexture|null=null;
   private sky:WebGLTexture;private nightSky:WebGLTexture;private trailMask:WebGLTexture;
   private regions=new Map<Zone,{material:Material;mesh:Mesh}[]>();
@@ -178,7 +180,8 @@ export class DungeonRenderer {
     this.ready=Promise.all([this.loadAtlas('./art/bestiary.png').then(texture=>{this.atlas=texture;}),
       this.loadAtlas('./art/bestiary-ii.webp').then(texture=>{this.expandedAtlas=texture;}),
       this.loadAtlas('./art/bestiary-iii.webp').then(texture=>{this.mintAtlas=texture;}),
-      this.loadAtlas('./art/bestiary-iv.webp').then(texture=>{this.skyAtlas=texture;}),this.loadResidents(),this.loadSurfaces()]).then(()=>{}).catch(error=>{this.error=String(error);throw error;});
+      this.loadAtlas('./art/bestiary-iv.webp').then(texture=>{this.skyAtlas=texture;}),
+      this.loadAtlas('./art/bestiary-v.webp').then(texture=>{this.westAtlas=texture;}),this.loadResidents(),this.loadSurfaces()]).then(()=>{}).catch(error=>{this.error=String(error);throw error;});
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();this.error='The graphics context was lost. Reload to resume your saved expedition.';});
   }
   private async loadSurfaces(){const img=new Image();img.src='./art/surfaces.webp';await img.decode();for(const[material,col,row]of [['path',0,0],['wood',1,0],['plaster',0,1],['roof',1,1]]as [Material,number,number][]){const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d')!.drawImage(img,col*img.width/2,row*img.height/2,img.width/2,img.height/2,0,0,512,512);this.materials.set(material,this.texture(c,true));}}
@@ -292,6 +295,10 @@ export class DungeonRenderer {
         const lamp=regionScenePoint('observatory',{x,y});
         return [lamp.x*CELL,2.32,lamp.y*CELL] as Vec;
       })),
+      ...[3.4,7.8,11.1,14.4,18.3,21.6,24.7,26.4].map(x=>{
+        const lamp=regionScenePoint('westweir',{x,y:4-(x>22?2.45:.39)});
+        return [lamp.x*CELL,2.11,lamp.y*CELL] as Vec;
+      }),
     ].sort((a,b)=>Math.hypot(a[0]-eye[0],a[2]-eye[2])-Math.hypot(b[0]-eye[0],b[2]-eye[2])).slice(0,10);
     const lights:Vec[]=region.zone==='crypts'?CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL])
       :courtDistrict?districtLights()
@@ -358,7 +365,7 @@ export class DungeonRenderer {
     const distance=(s:{x:number;y:number})=>Math.hypot(s.x-position.x,s.y-position.y);
     sprites.sort((a,b)=>distance(b)-distance(a));
     for(const s of sprites){if(s.frame!==undefined){if(this.residents)this.transient(this.billboard(s.x*CELL,s.y*CELL,.82,1.9,yaw,[s.frame/4,0,(s.frame+1)/4,1]),this.residents,[1,1,1],1);continue;}if(!s.kind)continue;
-      const e=s.enemy;let pose=Math.floor(clock*1.7)%2;if(e){if(e.hp<=0||battle!.time-e.hurtAt<.24)pose=4;else if(battle!.time-e.strikeAt<.32)pose=3;else if(e.windup>0)pose=2;}const f=creatureFrame(s.kind,pose),atlas=[this.atlas,this.expandedAtlas,this.mintAtlas,this.skyAtlas][f.atlas];if(!atlas)continue;const attack=e&&battle!.time-e.strikeAt<.3?Math.sin((battle!.time-e.strikeAt)/.3*Math.PI)*.22:0;this.transient(this.billboard(s.x*CELL-Math.cos(yaw)*attack,s.y*CELL-Math.sin(yaw)*attack,f.width*s.scale,f.height*s.scale,yaw,f.uv),atlas,e&&e.frozen&&e.stunned>0?[.56,.94,1]:e&&battle!.time-e.hurtAt<.18?[1.4,.74,.65]:[1,1,1],1);
+      const e=s.enemy;let pose=Math.floor(clock*1.7)%2;if(e){if(e.hp<=0||battle!.time-e.hurtAt<.24)pose=4;else if(battle!.time-e.strikeAt<.32)pose=3;else if(e.windup>0)pose=2;}const f=creatureFrame(s.kind,pose),atlas=[this.atlas,this.expandedAtlas,this.mintAtlas,this.skyAtlas,this.westAtlas][f.atlas];if(!atlas)continue;const attack=e&&battle!.time-e.strikeAt<.3?Math.sin((battle!.time-e.strikeAt)/.3*Math.PI)*.22:0;this.transient(this.billboard(s.x*CELL-Math.cos(yaw)*attack,s.y*CELL-Math.sin(yaw)*attack,f.width*s.scale,f.height*s.scale,yaw,f.uv),atlas,e&&e.frozen&&e.stunned>0?[.56,.94,1]:e&&battle!.time-e.hurtAt<.18?[1.4,.74,.65]:[1,1,1],1);
     }
     gl.depthMask(true);
   }
@@ -484,6 +491,27 @@ export class DungeonRenderer {
         regionBox(glow,wheel.x*CELL+.69,.99,wheel.y*CELL,.34,.06,.34);
       }
     }
+    if(c.zone==='observatory'&&c.stage<SKY_STAGE.complete){
+      const door=regionScenePoint('observatory',{x:SKY_WEIR_DOOR.x+.46,y:SKY_WEIR_DOOR.y});
+      barred(door.x*CELL,door.y*CELL,true);
+    }
+    if(c.zone==='westweir'){
+      const gate=regionScenePoint('westweir',{x:WEST_FLOOD_GATE.x-.46,y:WEST_FLOOD_GATE.y});
+      const drainAge=p?.westDrained?g.playTime-(p.westDrainAt??-5):0;
+      if(drainAge<1.6){
+        const level=1.04*(1-drainAge/1.6),water:number[]=[];
+        const width=1.27,left=gate.x*CELL,right=left+4.7*CELL,z=gate.y*CELL;
+        regionQuad(water,[left,level,z-width],[right,level,z-width],[right,level,z+width],[left,level,z+width],[0,1,0]);
+        this.gl.depthMask(false);
+        this.transient(water,this.white,[.14,.36,.41],3.25,.78);
+        this.gl.depthMask(true);
+      }
+      if(!p?.westDrained)barred(gate.x*CELL,gate.y*CELL,true);
+      if(c.stage<WEST_STAGE.complete){
+        const register=regionScenePoint('westweir',WEST_FIXTURES['west-release']);
+        regionBox(glow,register.x*CELL,.89,register.y*CELL+.76,.42,.045,.24);
+      }
+    }
     if(c.zone==='rootarchive'){
       for(const seal of Object.values(ARCHIVE_SEALS)){
         const x=seal.x*CELL,z=seal.y*CELL;
@@ -584,6 +612,10 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     }
     const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
+    if(region?.zone==='westweir'){
+      if(westFlooded(p)&&!g.campaign?.expedition?.westDrained)color='#639dad';
+      if(Object.values(WEST_FIXTURES).some(f=>same(f,p)))color='#e2c476';
+    }
     if(region?.zone==='observatory'){
       if(Object.values(SKY_FIXTURES).some(f=>same(f,p)))color='#e2c476';
       if(same(p,SKY_DOME)&&!g.campaign?.expedition?.skyLens)color='#c8885a';

@@ -4,6 +4,7 @@ import type {RegionWorld} from './region-world.ts';
 import type {Point} from './world.ts';
 
 export const SKY_STAGE={arrived:39,astronomerDefeated:40,complete:41} as const;
+export const SKY_WEIR_DOOR={x:26,y:4};
 export const SKY_ENTRY={x:0,y:6};
 export const SKY_DOME={x:16,y:6};
 export const SKY_FIXTURES={
@@ -24,6 +25,7 @@ export const OBSERVATORY:RegionWorld={
     [11,7,1,5],[10,11,5,3],[14,6,7,1],[19,4,8,5],
   ]),
   passages:[
+    {id:'sky-west',...SKY_WEIR_DOOR,to:'westweir',spawn:{x:0,y:4},direction:0,exitDirection:0,label:'Follow the conduit to the West Weir'},
     {id:'sky-return',...SKY_ENTRY,to:'mint',spawn:{...MINT_SKY_DOOR},direction:2,exitDirection:2,label:'Return to the Crown Mint'},
   ],
   encounters:[

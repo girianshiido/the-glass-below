@@ -1,4 +1,5 @@
-import {OBSERVATORY,SKY_DOME,SKY_ENTRY,SKY_FIXTURES,SKY_STAGE} from './observatory-world.ts';
+import {WEST_WEIR,WEST_ENTRY,WEST_FIXTURES,WEST_STAGE,westFlooded} from './west-weir.ts';
+import {OBSERVATORY,SKY_DOME,SKY_ENTRY,SKY_FIXTURES,SKY_STAGE,SKY_WEIR_DOOR} from './observatory-world.ts';
 import {MINT,MINT_ENTRY,MINT_FIXTURES,MINT_SKY_DOOR,MINT_STAGE,mintGateLocked} from './mint-world.ts';
 import {CAPITAL,CAPITAL_COURT,CAPITAL_ENTRY,CAPITAL_FIXTURES,CAPITAL_MINT_DOOR,CAPITAL_STAGE} from './capital-world.ts';
 import {ANNEALING,WAREHOUSE,ANNEALING_DOOR,ANNEALING_RETURN,ANNEALING_SERVICE,SERVICE_DOOR,BELL_BARRIER,EXPEDITION_FIXTURES} from './expedition-world.ts';
@@ -46,7 +47,7 @@ export const REGION_WORLDS:Record<Zone,RegionWorld>={
  road:{zone:'road',map:finish(road),spawn:{x:1,y:10},direction:0,buildings:[],residents:[],entrances:[],passages:[{id:'village-return',x:0,y:10,to:'village',spawn:{x:20,y:8},direction:2,label:'Greyhaven'},{id:'glassworks-door',x:24,y:6,to:'glassworks',spawn:{x:11,y:16},direction:3,label:'Enter the glassworks'},{id:'coastal-crossing',...ROAD_TO_ESTUARY,to:'estuary',spawn:ESTUARY_LINK,direction:0,label:'Follow the causeway to Saltreach'}],encounters:[{id:'road-shards',x:6,y:10,kind:'scavenger'},{id:'road-hollow',x:13,y:8,kind:'scavenger'},{id:'road-lantern',x:20,y:6,kind:'wraith'},{id:'pine-root',x:9,y:10,kind:'hound'},{id:'pine-bend',x:17,y:6,kind:'scavenger'}],ceiling:0,outdoor:true},
  glassworks:{zone:'glassworks',map:finish(works),spawn:{x:11,y:16},direction:3,buildings:[],residents:[{id:'lys',name:'Lys',frame:3,x:18,y:3}],entrances:[],passages:[{id:'works-return',x:11,y:18,to:'road',spawn:{x:23,y:6},direction:2,label:'Old Pine Road'},{id:'annealing-door',...ANNEALING_DOOR,exitDirection:2,to:'annealing',spawn:ANNEALING_RETURN,direction:3,label:'Enter the annealing wing'},{id:'annealing-shortcut',...SERVICE_DOOR,exitDirection:2,to:'annealing',spawn:ANNEALING_SERVICE,direction:3,label:'Enter the annealing wing by the service passage'},{id:'crypt-stairs',x:19,y:0,to:'crypts',spawn:{x:1,y:1},direction:0,label:'Descend into the crypts'}],encounters:[{id:'furnace',kind:'wraith',x:11,y:7},{id:'kiln-crawler',kind:'scavenger',x:7,y:10},{id:'loading-bay',kind:'wraith',x:20,y:10}],ceiling:6.5,outdoor:false},
  crypts:{zone:'crypts',map:finish(crypt),spawn:{x:1,y:1},direction:0,buildings:[],residents:[],entrances:[],passages:[{id:'crypt-return',x:1,y:1,to:'glassworks',spawn:{x:19,y:1},direction:1,label:'Climb to the glassworks'},{id:'warden-stairs',x:17,y:13,to:'glassworks',spawn:{x:19,y:1},direction:1,label:'Climb to the glassworks'}],encounters:OLD_ENCOUNTERS.map(e=>({...e})),ceiling:4.3,outdoor:false},
- estuary:ESTUARY, lockworks:LOCKWORKS, annealing:ANNEALING, warehouse:WAREHOUSE, river:RIVER, pilings:PILINGS, wickglass:WICKGLASS, meridian:MERIDIAN,rootarchive:ROOT_ARCHIVE,capital:CAPITAL,mint:MINT,observatory:OBSERVATORY,
+ estuary:ESTUARY, lockworks:LOCKWORKS, annealing:ANNEALING, warehouse:WAREHOUSE, river:RIVER, pilings:PILINGS, wickglass:WICKGLASS, meridian:MERIDIAN,rootarchive:ROOT_ARCHIVE,capital:CAPITAL,mint:MINT,observatory:OBSERVATORY,westweir:WEST_WEIR,
 };
 export function regionOf(g:Game){return REGION_WORLDS[g.campaign?.zone??'crypts'];}
 export function regionWall(zone:Zone,x:number,y:number){return REGION_WORLDS[zone].map[y]?.[x]!=='.';}
@@ -61,6 +62,7 @@ export function regionObstacle(g:Game,point:Point):string|undefined {
     return point.y===7?'The procession gate needs a seal from the night register.':'Water fills the service tunnel. Find the sluice release.';
   if(zone==='meridian'&&insideMeridian(point)&&g.campaign!.stage<MERIDIAN_STAGE.aligned)
     return 'The three resonators must sound in the order on the keeper’s inscription.';
+  if(zone==='westweir'&&westFlooded(point)&&!g.campaign!.expedition?.westDrained)return 'The lower gallery is flooded. Find the pump valve north of the conduit.';
   if(zone==='observatory'&&point.x===SKY_DOME.x&&point.y===SKY_DOME.y&&!g.campaign!.expedition?.skyLens)
     return 'The dome is locked. Align the transit lens on the north terrace.';
   if(zone==='mint'&&mintGateLocked(g.campaign!.expedition?.capitalVerdict,point))return 'The other passage is open. Read Merrin’s note by the inlet.';
@@ -100,6 +102,7 @@ export function passageLocked(g:Game,p:Passage){
   if(p.id==='coastal-crossing')return !coastalGateOpen(g);
   if(p.id==='lock-stairs')return !lowWater(g);
   if(p.id==='bell-stairs')return c.stage<ESTUARY_STAGE.mooring;
+  if(p.id==='sky-west')return c.stage<SKY_STAGE.complete;
   if(p.id==='mint-observatory')return c.stage<MINT_STAGE.complete;
   if(p.id==='capital-mint')return c.stage<CAPITAL_STAGE.complete;
   if(p.id==='archive-capital')return c.stage<ARCHIVE_STAGE.complete;
@@ -132,6 +135,7 @@ export function passageHint(g:Game,p:Passage){
     'lock-stairs':'Water covers the lower stairs.',
     'bell-stairs':'The Keeper is still guarding the tower stairs.',
     'bell-shortcut':cShortcutMessage(g),
+    'sky-west':'Release the borrowed years to open the conduit hatch.',
     'mint-observatory':'Release the crucible clamp before opening the observatory door.',
     'capital-mint':'File the evidence in the public docket before entering the Mint.',
     'archive-capital':'Restore the living roll to release the passage latch.',
@@ -156,6 +160,13 @@ export function nearbyFixture(g:Game,origin:Point=g.position){
     if(fixture.zone===c.zone&&fixture.x===x&&fixture.y===y){
       // Records can still be read after the first discovery.
       if((id==='westBurner'||id==='eastBurner'||id==='lantern')&&p?.[id])return;
+      return {id,label:fixture.label};
+    }
+  }
+  if(c.zone==='westweir'){
+    for(const [id,fixture] of Object.entries(WEST_FIXTURES)){
+      if(fixture.x!==x||fixture.y!==y)continue;
+      if(id==='west-release'&&c.stage<WEST_STAGE.regentDefeated)return;
       return {id,label:fixture.label};
     }
   }
@@ -258,6 +269,10 @@ export function regionOffset(zone:Zone):Point{
   if(zone==='estuary')return ESTUARY_OFFSET;
   if(zone==='annealing')return ANNEALING_OFFSET;
   if(zone==='capital')return {x:ARCHIVE_EXIT.x+1-CAPITAL_ENTRY.x,y:ARCHIVE_EXIT.y-CAPITAL_ENTRY.y};
+  if(zone==='westweir'){
+    const sky=regionOffset('observatory');
+    return {x:sky.x+SKY_WEIR_DOOR.x+1-WEST_ENTRY.x,y:sky.y+SKY_WEIR_DOOR.y-WEST_ENTRY.y};
+  }
   if(zone==='observatory'){
     const mint=regionOffset('mint');
     return {x:mint.x+MINT_SKY_DOOR.x+1-SKY_ENTRY.x,y:mint.y+MINT_SKY_DOOR.y-SKY_ENTRY.y};
@@ -289,7 +304,7 @@ export function rebaseRegionView(from:Zone,to:Zone,view:Point&{yaw:number}){
 export function sharedOutdoors(a:Zone,b:Zone){return isCoastalOutdoor(a)&&isCoastalOutdoor(b);}
 export function sharedScene(a:Zone,b:Zone){
   return sharedOutdoors(a,b)||isGlassworksInterior(a)&&isGlassworksInterior(b)
-    ||(a==='rootarchive'&&b==='capital'||a==='capital'&&b==='rootarchive'||a==='mint'&&b==='capital'||a==='capital'&&b==='mint'||a==='mint'&&b==='observatory'||a==='observatory'&&b==='mint');
+    ||(a==='rootarchive'&&b==='capital'||a==='capital'&&b==='rootarchive'||a==='mint'&&b==='capital'||a==='capital'&&b==='mint'||a==='mint'&&b==='observatory'||a==='observatory'&&b==='mint'||a==='westweir'&&b==='observatory'||a==='observatory'&&b==='westweir');
 }
 /** The visible door sits just inside the front edge of its doorstep cell. */
 export function entrancePoint(p:Entrance):Point{const[dx,dy]=DIRECTIONS[p.direction];return{x:p.x+dx*.45,y:p.y+dy*.45};}

@@ -79,6 +79,10 @@ The Lockjaw Scarab and Scrip Revenant also appear in earlier chapters. Existing 
 
 The northeast door in the Mint’s smelting hall leads to the Royal Observatory. Read the keeper’s log, set the transit lens on the north terrace and explore the southern terrace for an optional contract. The Veiled Astronomer alternates Falling Zenith, Borrowed Time and Parallax. Use Breakwater to brace for Zenith, interrupt Borrowed Time and let Parallax resolve without an interruption. The wheel below the telescope releases the years taken from Greyhaven’s witnesses.
 
+## Chapter XI · What the River Keeps
+
+After releasing the borrowed years, take the northeast hatch in the observatory dome. Drain the lower gallery from the pump alcove and follow the conduit to the West Weir. The southern archive contains Kael’s original covenant. When the Flood Regent prepares Reclamation, interrupt the attack or use Breakwater to prevent it recovering HP. After the battle, return the families’ pages and decide whether Kael’s testimony should go to court.
+
 ## Returning patrols
 
 Old Pine Road has five initial encounters. Three still count towards Elara's commission. The glassworks has two new threats along its side aisles. Ordinary sites can repopulate after **20 seconds of active play outside the sector and out of sight**. Up to two returning patrols can be active in each campaign area independently. Story encounters stay cleared and returning patrols never undo quest progress. They grant reduced rewards of 10 shards and 12 XP.
