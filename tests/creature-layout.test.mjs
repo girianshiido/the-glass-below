@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {CREATURE_FRAMES,ATLAS_SIZE,EXPANDED_ATLAS_SIZE,EXPANDED_CREATURE_FRAMES,MINT_ATLAS_SIZE,MINT_CREATURE_FRAMES,SKY_ATLAS_SIZE,SKY_CREATURE_FRAMES,WEST_ATLAS_SIZE,WEST_CREATURE_FRAMES} from '../src/creature-frames.ts';
+import {CREATURE_FRAMES,ATLAS_SIZE,CREATURE_ATLASES} from '../src/creature-frames.ts';
 import {creatureFrame,creatureLayout,battlePosition,VERTICAL_FOV,CAMERA_HEIGHT} from '../src/combat-view.ts';
 import {effectFor} from '../src/effects.ts';
 import {drawThinImpact} from '../src/impact-art.ts';
@@ -17,7 +17,7 @@ test('Each of the fifteen source rectangles is isolated from every neighbouring 
 });
 test('Every pose stays above the enemy dock and below the toolbar, at full opponent size',()=>{
  const insets={top:68,bottom:92};
- for(const kind of [...Object.keys(CREATURE_FRAMES),...Object.keys(EXPANDED_CREATURE_FRAMES),...Object.keys(MINT_CREATURE_FRAMES),...Object.keys(SKY_CREATURE_FRAMES),...Object.keys(WEST_CREATURE_FRAMES)])for(const[width,height]of [[320,220],[375,292],[375,409],[457,320],[1220,1322],[1280,607],[1920,875]])for(const depth of [1.73,1.95,2.35,2.6]){
+ for(const kind of CREATURE_ATLASES.flatMap(({frames})=>Object.keys(frames)))for(const[width,height]of [[320,220],[375,292],[375,409],[457,320],[1220,1322],[1280,607],[1920,875]])for(const depth of [1.73,1.95,2.35,2.6]){
   const layout=creatureLayout(kind,width,height,depth,insets),focal=height/(2*Math.tan(VERTICAL_FOV/2));
   const ground=height*.5+CAMERA_HEIGHT/depth*focal+layout.shiftY*height*.5;
   assert(Math.abs(ground-layout.bottom)<1e-8);
@@ -46,7 +46,7 @@ test('Blade art uses thin strokes and small sparks without a filled impact cloud
 test('Detected enemies visibly approach melee distance without moving the player checkpoint',()=>{const player={x:4,y:10},site={x:6,y:10};assert.deepEqual(battlePosition(player,site,0),site);const middle=battlePosition(player,site,.275),near=battlePosition(player,site,.55);assert(middle.x<site.x&&middle.x>near.x);assert(Math.abs(Math.hypot(near.x-player.x,near.y-player.y)*2.6-1.95)<1e-8);assert.deepEqual(battlePosition(player,site,20),near);assert.deepEqual(player,{x:4,y:10});});
 
 test('Each new creature has five distinct sprite frames within its atlas',()=>{
- for(const [atlas,size] of [[EXPANDED_CREATURE_FRAMES,EXPANDED_ATLAS_SIZE],[MINT_CREATURE_FRAMES,MINT_ATLAS_SIZE],[SKY_CREATURE_FRAMES,SKY_ATLAS_SIZE],[WEST_CREATURE_FRAMES,WEST_ATLAS_SIZE]])for(const frames of Object.values(atlas)){
+ for(const {frames:atlas,size} of CREATURE_ATLASES.slice(1))for(const frames of Object.values(atlas)){
    assert.equal(new Set(frames.map(frame=>frame.join(','))).size,5);
    for(const [left,top,right,bottom] of frames)
      assert(left>=0&&top>=0&&right<=size[0]&&bottom<=size[1]&&right>left&&bottom>top);

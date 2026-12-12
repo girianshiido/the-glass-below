@@ -1,3 +1,4 @@
+import {ASSIZE_STAGE} from './assize-world.ts';
 import {WEST_STAGE} from './west-weir.ts';
 import {SKY_STAGE} from './observatory-world.ts';
 import {MINT_STAGE} from './mint-world.ts';
@@ -15,7 +16,7 @@ export {ESTUARY_STAGE};
 import {REGION_WORLDS,regionSight,regionWall,nearbyPassage,nearbyResident,passageLocked,sharedScene,regionRotation,nearbyFixture,encounterPresent} from './region-world.ts';
 import type {Game} from './engine.ts';
 import {isBoss} from './world.ts';
-export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass'|'meridian'|'rootarchive'|'capital'|'mint'|'observatory'|'westweir';
+export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass'|'meridian'|'rootarchive'|'capital'|'mint'|'observatory'|'westweir'|'assize';
 export interface Campaign {expedition?:ExpeditionProgress;bellShortcut?:boolean;sluiceLoweredAt?:number;worldVersion?:number;worldSeen?:Partial<Record<Zone,string[]>>;villageGateOpen?:boolean;gateOpenedAt?:number;zone:Zone;stage:number;recruited:boolean;level:number;xp:number;potions:number;weapon:'iron'|'tempered';armor:'travel'|'warden';charm:boolean;introRead:boolean;roadCleared:string[];roadAwayAt:Record<string,number>;visited:Zone[]}
 export const ROAD_ENCOUNTERS=REGION_WORLDS.road.encounters.filter(e=>e.id.startsWith('road-'));
 export const FURNACE=REGION_WORLDS.glassworks.encounters[0];
@@ -61,7 +62,7 @@ export function grantXp(g:Game,amount:number){
  return leveled;
 }
 export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.campaign;if(!c)return'';
- const xp=returning?12:id==='west-regent'?550:id==='sky-astronomer'?490:id==='mint-assayer'?445:id==='capital-magistrate'?390:id==='archive-registrar'?340:id==='meridian-double'?300:id==='wickglass-cantor'?260:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
+ const xp=returning?12:id==='assize-marshal'?615:id==='west-regent'?550:id==='sky-astronomer'?490:id==='mint-assayer'?445:id==='capital-magistrate'?390:id==='archive-registrar'?340:id==='meridian-double'?300:id==='wickglass-cantor'?260:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
  let note=grantXp(g,xp)?`+${xp} XP · Level ${c.level} reached · Minor recovery`:`+${xp} XP`;
  if(id.startsWith('road-')){if(!c.roadCleared.includes(id))c.roadCleared.push(id);if(c.roadCleared.length===3&&c.stage===1){c.stage=2;note+=' · An empty courier’s satchel lies beside the lantern. Continue to the glassworks, or report to Elder Elara.';}}
  if(id==='furnace'&&(c.stage===2||c.stage===3)){c.stage=4;note+=' · The furnace falls silent. Speak to Lys.';}
@@ -76,13 +77,20 @@ export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.ca
  if(id==='mint-assayer'&&c.stage===MINT_STAGE.arrived){c.stage=MINT_STAGE.assayerDefeated;note+=' · The crucible clamp is within reach.';}
  if(id==='sky-astronomer'&&c.stage===SKY_STAGE.arrived){c.stage=SKY_STAGE.astronomerDefeated;note+=' · The release wheel is below the telescope.';}
  if(id==='west-regent'&&c.stage===WEST_STAGE.arrived){c.stage=WEST_STAGE.regentDefeated;note+=' · The final register lies across the chamber.';}
+ if(id==='assize-marshal'&&c.stage===ASSIZE_STAGE.arrived){c.stage=ASSIZE_STAGE.marshalDefeated;note+=' · The order can now be lifted at the east bench.';}
  return note;
 }
 export function campaignObjective(g:Game){
   const c=g.campaign;
   if(!c)return '';
   const p=c.expedition;
-  if(c.stage===WEST_STAGE.complete)return 'Chapter XI complete · The West Weir is silent';
+  if(c.stage===ASSIZE_STAGE.complete)return 'Chapter XII complete · The emergency order has been lifted';
+  if(c.stage>=ASSIZE_STAGE.arrived){
+    if(c.zone!=='assize')return 'Return to the Last Assize through the court stair beyond the West Weir register';
+    if(c.stage===ASSIZE_STAGE.marshalDefeated)return 'Lift the emergency order at the east bench';
+    return p?.westEnding==='record'?'Take the north gallery to the hearing chamber':'Take the south service passage to the hearing chamber';
+  }
+  if(c.stage===WEST_STAGE.complete)return 'Take the court stair through the northeast door in the West Weir’s register chamber';
   if(c.stage>=WEST_STAGE.arrived){
     if(c.zone!=='westweir')return 'Return to the West Weir through the observatory conduit';
     if(c.stage===WEST_STAGE.regentDefeated)return 'Open the final register at the east end of the flood chamber';
@@ -168,6 +176,7 @@ export function campaignObjective(g:Game){
   ][c.stage]??'';
 }
 export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='explore')return false;if(zone==='road'&&c.stage<1||zone==='glassworks'&&c.stage<2||zone==='crypts'&&!cryptAccess(g))return false;
+ if(zone==='assize'&&c.stage<WEST_STAGE.complete)return false;
  if(zone==='westweir'&&c.stage<SKY_STAGE.complete)return false;
  if(zone==='observatory'&&c.stage<MINT_STAGE.complete)return false;
  if(zone==='mint'&&c.stage<CAPITAL_STAGE.complete)return false;
@@ -188,6 +197,7 @@ export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='ex
  if(zone==='mint'&&c.stage===CAPITAL_STAGE.complete)c.stage=MINT_STAGE.arrived;
  if(zone==='observatory'&&c.stage===MINT_STAGE.complete)c.stage=SKY_STAGE.arrived;
  if(zone==='westweir'&&c.stage===SKY_STAGE.complete)c.stage=WEST_STAGE.arrived;
+ if(zone==='assize'&&c.stage===WEST_STAGE.complete)c.stage=ASSIZE_STAGE.arrived;
  c.zone=zone;if(!c.visited.includes(zone))c.visited.push(zone);g.position={...REGION_WORLDS[zone].spawn};g.direction=REGION_WORLDS[zone].direction;g.message='';return true;}
 export function updateCampaignPatrols(g:Game){
   const c=g.campaign;
@@ -240,6 +250,17 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
    return true;
  }
  if(action===fixture?.id){
+   if(action==='assize-cord'&&!p.assizeCord){
+     p.assizeCord=true;
+     grantXp(g,145);
+     return true;
+   }
+   if(action==='assize-order'&&c.stage===ASSIZE_STAGE.marshalDefeated){
+     c.stage=ASSIZE_STAGE.complete;
+     g.gold+=250;
+     grantXp(g,350);
+     return true;
+   }
    if(action==='west-drain'&&!p.westDrained){
      p.westDrained=true;
      p.westDrainAt=g.playTime;
@@ -419,7 +440,7 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
    grantXp(g,150);
    return true;
  }
- if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp'||fixture?.id==='wickglass-rest'||fixture?.id==='meridian-rest'||fixture?.id==='capital-rest'||fixture?.id==='mint-rest'||fixture?.id==='sky-rest'||fixture?.id==='west-rest')&&g.gold>=REST_COST&&partyNeedsRest(g)){
+ if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp'||fixture?.id==='wickglass-rest'||fixture?.id==='meridian-rest'||fixture?.id==='capital-rest'||fixture?.id==='mint-rest'||fixture?.id==='sky-rest'||fixture?.id==='west-rest'||fixture?.id==='assize-rest')&&g.gold>=REST_COST&&partyNeedsRest(g)){
    g.gold-=REST_COST;
    g.heroes.forEach((h,i)=>{if(activeHero(g,i)){h.hp=h.maxHp;h.mp=h.maxMp;}});
    return true;

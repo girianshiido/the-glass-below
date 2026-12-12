@@ -83,6 +83,10 @@ The northeast door in the Mint’s smelting hall leads to the Royal Observatory.
 
 After releasing the borrowed years, take the northeast hatch in the observatory dome. Drain the lower gallery from the pump alcove and follow the conduit to the West Weir. The southern archive contains Kael’s original covenant. When the Flood Regent prepares Reclamation, interrupt the attack or use Breakwater to prevent it recovering HP. After the battle, return the families’ pages and decide whether Kael’s testimony should go to court.
 
+## Chapter XII · The Last Assize
+
+The northeast door in the West Weir’s register chamber leads to the court stair. Sending Kael’s testimony to court opens the north gallery. Returning the pages privately opens the south service passage. The optional auxiliary cord in the south belfry weakens the Bell Marshal’s toll and makes it interruptible. Defeat the Marshal and lift the emergency order at the east bench.
+
 ## Returning patrols
 
 Old Pine Road has five initial encounters. Three still count towards Elara's commission. The glassworks has two new threats along its side aisles. Ordinary sites can repopulate after **20 seconds of active play outside the sector and out of sight**. Up to two returning patrols can be active in each campaign area independently. Story encounters stay cleared and returning patrols never undo quest progress. They grant reduced rewards of 10 shards and 12 XP.

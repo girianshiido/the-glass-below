@@ -1,4 +1,5 @@
-import {WEST_ENTRY,WEST_FIXTURES,WEST_FLOOD_GATE,WEST_STAGE} from '../src/west-weir.ts';
+import {ASSIZE_ENTRY,ASSIZE_FIXTURES,ASSIZE_GATES,ASSIZE_STAGE} from '../src/assize-world.ts';
+import {WEST_ASSIZE_DOOR,WEST_ENTRY,WEST_FIXTURES,WEST_FLOOD_GATE,WEST_STAGE} from '../src/west-weir.ts';
 import {SKY_DOME,SKY_ENTRY,SKY_FIXTURES,SKY_STAGE,SKY_WEIR_DOOR} from '../src/observatory-world.ts';
 import {MINT_ENTRY,MINT_FIXTURES,MINT_GATES,MINT_SKY_DOOR,MINT_STAGE} from '../src/mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_ENTRY,CAPITAL_FIXTURES,CAPITAL_MINT_DOOR,CAPITAL_STAGE} from '../src/capital-world.ts';
@@ -723,5 +724,45 @@ test('An observatory save reaches the West Weir, drains the gallery and retains 
    assert.equal(finished.campaign.stage,WEST_STAGE.complete);
    assert.equal(finished.campaign.expedition.westEnding,ending);
    assert(finished.campaign.expedition.westCovenant);
+ }
+});
+
+test('Either West Weir ending selects the route to the Assize and the bell cord is optional',()=>{
+ for(const ending of ['record','private']){
+   const old=setupCampaign(createGame());
+   Object.assign(old.campaign,{zone:'westweir',stage:WEST_STAGE.complete,recruited:true,bellShortcut:true,level:19,
+     expedition:{northRatchet:true,southRatchet:true,wickglassLedger:true,meridianNotes:3,meridianEnding:'keep',
+       archiveSeal:true,capitalOrders:true,capitalWitness:true,capitalVerdict:'sealed',skyLens:true,
+       westDrained:true,westEnding:ending}});
+   refreshStats(old);
+   for(const id of ['river-keeper','pilings-warden','wickglass-cantor','meridian-double','archive-registrar','capital-magistrate','mint-assayer','sky-astronomer','west-regent'])old.cleared.add(id);
+   old.position={...WEST_ASSIZE_DOOR};
+   const g=deserialize(serialize(old));
+   assert(g);
+   g.direction=0;
+   assert(move(g,0));
+   assert.deepEqual(g.position,ASSIZE_ENTRY);
+   assert.equal(g.campaign.stage,ASSIZE_STAGE.arrived);
+   assert(move(g,2));
+   assert.deepEqual(g.position,WEST_ASSIZE_DOOR);
+   assert.equal(g.direction,0);
+   assert(move(g,0));
+   assert(regionObstacle(g,ASSIZE_GATES[ending==='record'?'private':'record']));
+   assert(!regionObstacle(g,ASSIZE_GATES[ending]));
+   assert(!campaignAction(g,'assize-order'));
+   if(ending==='private'){
+     go(g,point(ASSIZE_FIXTURES['assize-cord']));
+     assert(campaignAction(g,'assize-cord'));
+     assert(!campaignAction(g,'assize-cord'));
+   }
+   go(g,point(ASSIZE_FIXTURES['assize-order']));
+   assert(g.cleared.has(ending==='record'?'assize-balcony':'assize-service'));
+   assert(g.cleared.has('assize-marshal'));
+   assert(campaignAction(g,'assize-order'));
+   assert(!campaignAction(g,'assize-order'));
+   const finished=deserialize(serialize(g));
+   assert.equal(finished.campaign.stage,ASSIZE_STAGE.complete);
+   assert.equal(finished.campaign.expedition.westEnding,ending);
+   assert.equal(!!finished.campaign.expedition.assizeCord,ending==='private');
  }
 });

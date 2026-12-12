@@ -1,3 +1,4 @@
+import {ASSIZE_STAGE} from '../src/assize-world.ts';
 import {WEST_STAGE} from '../src/west-weir.ts';
 import {SKY_STAGE} from '../src/observatory-world.ts';
 import {CAPITAL_STAGE} from '../src/capital-world.ts';
@@ -128,6 +129,7 @@ for(const [id,zone,stage,level] of [
  ['mint-assayer','mint',MINT_STAGE.arrived,15],
  ['sky-astronomer','observatory',SKY_STAGE.arrived,17],
  ['west-regent','westweir',WEST_STAGE.arrived,18],
+ ['assize-marshal','assize',ASSIZE_STAGE.arrived,19],
 ])test(`${id} rewards counterplay at the chapter’s level`,()=>{
  function fight(react){
   const g=setupCampaign(createGame());
@@ -160,5 +162,23 @@ test('Breakwater prevents the Flood Regent from reclaiming HP',()=>{
    g.battle.shield=guard?5:0;
    advance(g,.2);
    assert.equal(enemy.hp,guard?500:588);
+ }
+});
+
+test('Disconnecting the auxiliary cord makes the Marshal’s toll interruptible',()=>{
+ for(const disconnected of [false,true]){
+   const g=setupCampaign(createGame());
+   Object.assign(g.campaign,{zone:'assize',stage:ASSIZE_STAGE.arrived,recruited:true,level:19,
+     expedition:{assizeCord:disconnected}});
+   refreshStats(g);
+   assert(beginBattle(g,encounterDefinition('assize-marshal')));
+   const enemy=g.battle.enemies[0];
+   advance(g,4);
+   assert(enemy.windup>0);
+   const strike=enemyStrike(enemy);
+   assert.equal(strike.name,disconnected?'Muffled Toll':'Emergency Toll');
+   assert.equal(strike.interruptible,disconnected);
+   assert(useSkill(g,'fracture'));
+   assert.equal(enemy.windup===0,disconnected);
  }
 });

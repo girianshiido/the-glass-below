@@ -1,3 +1,4 @@
+import {ASSIZE_STAGE} from './assize-world.ts';
 import {WEST_STAGE} from './west-weir.ts';
 import {SKY_STAGE} from './observatory-world.ts';
 import {MINT_STAGE} from './mint-world.ts';
@@ -13,7 +14,7 @@ import type {Sound} from './audio-state.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory',westweir:'The West Weir'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory',westweir:'The West Weir',assize:'The Last Assize'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
@@ -169,6 +170,41 @@ export class ChapterUI{
      +'<button class="primary" data-chapter="meridian-return-memory">Give up the power</button><button class="secondary" data-chapter="meridian-keep">Keep carrying the names</button>');
    return;
  }
+ if(action==='assize-lys'){
+   this.show('Chapter XII · The Last Assize',
+     this.dialogue('L',c.expedition?.westEnding==='record'
+       ?'“The clerks read your testimony. They raised the grille on the north gallery so we can reach the hearing chamber.”'
+       :'“I have the families’ pages. Merrin opened the south service passage to keep them away from the public gallery.”')
+     +this.dialogue('N','“The Marshal has put the chamber under an emergency order. It means he can shut the court and seize every copy. If we disconnect the auxiliary cord in the south belfry, his bell will have less power.”')
+     +'<button class="primary" data-chapter="walk">Leave the stair</button>');
+   return;
+ }
+ if(action==='assize-rest'){
+   this.show('The stair refuge',this.dialogue('N','“The clerks leave this room unlatched. We can rest here.”')+this.restOption());
+   return;
+ }
+ if(action==='assize-cord'){
+   const cut=campaignAction(g,action);
+   if(cut){this.play('gate');this.changed();}
+   this.show('The auxiliary cord',
+     '<p class="dialog-intro">The auxiliary cord falls slack. The bell in the chamber gives a single dull note.</p>'
+     +(cut?'<p class="reward-line">+145 XP · The Marshal’s Toll can now be interrupted</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the belfry</button>');
+   return;
+ }
+ if(action==='assize-order'){
+   const lifted=campaignAction(g,action);
+   if(lifted){this.play('reward');this.changed();}
+   this.show('Chapter XII · The Last Assize',
+     '<p class="dialog-intro">Kael tears the emergency order from its brass frame. The locks let go. From the gallery he hears the clerks call the first witness by name.</p>'
+     +this.dialogue('L',c.expedition?.westEnding==='record'
+       ?'“They kept your signed account with the case. The families can speak for themselves when they’re ready.”'
+       :'“The families have their pages. The clerks opened the hearing on the strength of the Marshal’s own order.”')
+     +(c.expedition?.westCovenant?this.dialogue('K','“The original covenant is with the clerk. Let them read it aloud, all of it this time.”'):'')
+     +(lifted?'<p class="reward-line">Chapter XII complete · +250 shards · +350 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the hearing chamber</button>');
+   return;
+ }
  if(action==='west-merrin'){
    this.show('Chapter XI · What the River Keeps',
      '<blockquote class="story-quote">The conduit is still carrying whole lives toward the holding chamber. I traced it to a pump valve above the flooded gallery. The gate will open when the water falls. — Merrin</blockquote>'
@@ -219,7 +255,7 @@ export class ChapterUI{
        ?'“Put my account in the court record. The families keep their own pages. I’ll answer for mine.”'
        :'“Bring each page to the person whose name it bears. They decide what anyone else gets to read.”')
      +'<p class="reward-line">Chapter XI complete · +230 shards · +320 XP</p>'
-     +'<button class="primary" data-chapter="walk">Return to the passage</button>');
+     +'<button class="primary" data-chapter="walk">Look for the court stair</button>');
    return;
  }
  if(action==='sky-log'){
@@ -506,6 +542,7 @@ export class ChapterUI{
    if(campaignAction(g,action)){
      this.changed();
      if(c.zone==='estuary')this.neris(false,true);
+     else if(c.zone==='assize')this.show('The stair refuge','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='westweir')this.show('The pump shelter','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='observatory')this.show('The keeper’s shelter','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='mint')this.show('The watch room','<p class="reward-line">HP and MP fully restored.</p>');
@@ -567,7 +604,7 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory','westweir'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory','westweir','assize'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
      ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
@@ -638,6 +675,11 @@ export class ChapterUI{
      ['The Lower Gallery','Find the pump valve north of the conduit',!!p?.westDrained],
      ['The Original Covenant','Optional · Search the southern archive',!!p?.westCovenant],
      ['What the River Keeps','Defeat the Flood Regent and decide who receives the record',c.stage>=WEST_STAGE.complete],
+   );
+   if(c.stage>=WEST_STAGE.complete)quests.push(
+     ['The Court Stair','Take the northeast door in the West Weir register chamber',c.stage>=ASSIZE_STAGE.arrived],
+     ['The Auxiliary Cord','Optional · Search the south belfry to weaken the Marshal’s Toll',!!p?.assizeCord],
+     ['The Last Assize','Defeat the Bell Marshal and lift the emergency order',c.stage>=ASSIZE_STAGE.complete],
    );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }

@@ -1,3 +1,4 @@
+import {ASSIZE_ENTRY,ASSIZE_FIXTURES,assizeTerrace} from './assize-world.ts';
 import {WEST_ENTRY,WEST_FIXTURES,WEST_FLOOD_GATE} from './west-weir.ts';
 import {SKY_DOME,SKY_ENTRY,SKY_FIXTURES,observatoryTerrace} from './observatory-world.ts';
 import {MINT_ENTRY,MINT_FIXTURES} from './mint-world.ts';
@@ -43,8 +44,8 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   const wickglassBank=zone==='wickglass'&&!insideWickglassFoundry({x,y});
   const meridianTerrace=zone==='meridian'&&!insideMeridian({x,y});
   const capitalStreet=zone==='capital'&&!capitalCovered({x,y});
-  const terrace=zone==='observatory'&&observatoryTerrace({x,y});
-  const indoors=!w.outdoor||zone==='observatory'&&!terrace||zone==='capital'&&!capitalStreet||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
+  const terrace=zone==='observatory'&&observatoryTerrace({x,y})||zone==='assize'&&assizeTerrace({x,y});
+  const indoors=!w.outdoor||(zone==='observatory'||zone==='assize')&&!terrace||zone==='capital'&&!capitalStreet||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
   const glassworksHall=zone==='glassworks'&&x>0&&x<width-1&&y>0&&y<height-1;
   // A blocked furnace or pillar tile still has a ceiling above it.
   if(indoors&&(walkable||glassworksHall))quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
@@ -153,6 +154,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='mint')mintArchitecture(groups);
  if(zone==='observatory')observatoryArchitecture(groups);
  if(zone==='westweir')westArchitecture(groups);
+ if(zone==='assize')assizeArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -925,6 +927,52 @@ function westArchitecture(groups:Record<Material,number[]>){
   const rest=WEST_FIXTURES['west-rest'];
   box(wood,rest.x*CELL,.02,rest.y*CELL+.78,1.2,.51,.61);
   box(ember,rest.x*CELL,.55,rest.y*CELL+.78,.16,.22,.14);
+}
+
+function assizeArchitecture(groups:Record<Material,number[]>){
+  const {stone,cutstone,fieldstone,metal,wood,roof,ember,mirror}=groups;
+  const z=ASSIZE_ENTRY.y*CELL;
+  for(const x of [-.5,19.5]){
+    for(const side of [-1,1])box(cutstone,x*CELL,0,z+side*1.17,.48,3.54,.24);
+    box(cutstone,x*CELL,3.34,z,.65,.27,CELL);
+    box(stone,x*CELL,3.61,z,.35,1.59,CELL);
+  }
+  for(const [x,y,h] of [[5,-5,2.4],[8,-6,3.8],[11,-4,2.1],[14,-7,4.2],[17,-5,1.9]]){
+    box(fieldstone,x*CELL,-4,y*CELL,2.15,h+4,2.2);
+    cone(roof,x*CELL,y*CELL,h,1.57,2.2,4);
+  }
+  for(const x of [20.4,22.7,25.9]){
+    for(const side of [-1,1]){
+      const zz=z+side*2.99;
+      box(cutstone,x*CELL,0,zz,.73,.28,.7);
+      cylinder(cutstone,x*CELL,zz,.28,.24,4.25,12);
+      box(cutstone,x*CELL,4.53,zz,.71,.24,.68);
+      box(wood,x*CELL,3.77,z+side*7.58,.084,.085,1.18);
+      box(roof,x*CELL,2.16,z+side*7.6,1.02,1.62,.043);
+      box(metal,x*CELL,2.94,z+side*7.53,.39,.066,.044);
+    }
+    box(cutstone,x*CELL,4.79,z,.48,.24,7.15);
+  }
+  for(const [x,y] of [[3.5,3.61],[8.2,9.42],[13.2,6.42],[15.4,9.39],[18.2,3.62],[23.25,1.51],[25.5,6.46]]){
+    box(metal,x*CELL,1.8,y*CELL,.25,.53,.26);
+    box(ember,x*CELL,2.02,y*CELL,.24,.24,.24);
+  }
+  const cord=ASSIZE_FIXTURES['assize-cord'];
+  const bellX=cord.x*CELL,bellZ=cord.y*CELL+.9;
+  for(const side of [-1,1])box(wood,bellX+side*.61,0,bellZ,.15,3.31,.26);
+  box(wood,bellX,3.14,bellZ,1.48,.2,.29);
+  for(const [r,y,h] of [[.62,2.06,.12],[.52,2.18,.34],[.39,2.52,.23],[.25,2.75,.16]]){
+    cylinder(metal,bellX,bellZ,y,r,h,18);
+  }
+  cylinder(metal,bellX,bellZ,1.83,.12,.43,10);
+  const bench=ASSIZE_FIXTURES['assize-order'];
+  const px=bench.x*CELL+.72;
+  box(wood,px,0,z,1.05,1.18,3.23);
+  box(cutstone,px,1.15,z,1.13,.14,3.41);
+  box(mirror,px-.18,1.29,z,.36,.045,.53);
+  const rest=ASSIZE_FIXTURES['assize-rest'];
+  box(wood,rest.x*CELL,.015,rest.y*CELL+.78,1.13,.49,.61);
+  box(ember,rest.x*CELL,.53,rest.y*CELL+.78,.16,.22,.14);
 }
 
 function estuaryArchitecture(groups:Record<Material,number[]>){

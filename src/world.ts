@@ -20,8 +20,8 @@ export const HEIGHT = MAP.length;
 export const DIRECTIONS = [[1,0],[0,1],[-1,0],[0,-1]] as const;
 export const CARDINALS = ['E','S','W','N'];
 export interface Point { x:number; y:number }
-export type CreatureKind = 'scavenger'|'wraith'|'sentinel'|'hound'|'newt'|'moth'|'quill'|'magistrate'|'scarab'|'scrip'|'assayer'|'crescent'|'armillary'|'astronomer'|'lamprey'|'shellback'|'regent';
-export const isBoss=(kind:CreatureKind)=>kind==='sentinel'||kind==='magistrate'||kind==='assayer'||kind==='astronomer'||kind==='regent';
+export type CreatureKind = 'scavenger'|'wraith'|'sentinel'|'hound'|'newt'|'moth'|'quill'|'magistrate'|'scarab'|'scrip'|'assayer'|'crescent'|'armillary'|'astronomer'|'lamprey'|'shellback'|'regent'|'kite'|'effigy'|'marshal';
+export const isBoss=(kind:CreatureKind)=>kind==='sentinel'||kind==='magistrate'||kind==='assayer'||kind==='astronomer'||kind==='regent'||kind==='marshal';
 export interface EncounterDef extends Point { id:string; kind:CreatureKind; name?:string; strength?:number; tactic?:'shell'|'riposte'|'undertow'|'recital'|'mirror'|'redaction' }
 export const ENCOUNTERS:EncounterDef[] = [
   {id:'first',x:5,y:1,kind:'scavenger'},

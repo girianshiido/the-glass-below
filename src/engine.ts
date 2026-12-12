@@ -7,7 +7,7 @@ import type {Point,CreatureKind,EncounterDef} from './world.ts';
 export type Phase='explore'|'combat'|'victory'|'defeat'|'complete';
 export type Skill='fracture'|'frost'|'heal'|'breakwater'|'hook';
 export interface Hero {name:string;hp:number;maxHp:number;mp:number;maxMp:number;clock:number;attack:number}
-export interface Enemy {id:number;kind:CreatureKind;name:string;hp:number;maxHp:number;clock:number;windup:number;hurtAt:number;strikeAt:number;deathAt:number;stunned:number;frozen:boolean;target:number;tactic?:EncounterDef['tactic'];shell:boolean;riposte:boolean;attackCount:number;strength:number}
+export interface Enemy {id:number;kind:CreatureKind;name:string;hp:number;maxHp:number;clock:number;windup:number;hurtAt:number;strikeAt:number;deathAt:number;stunned:number;frozen:boolean;target:number;tactic?:EncounterDef['tactic'];shell:boolean;riposte:boolean;attackCount:number;strength:number;bellDampened?:boolean}
 export interface Battle {encounter:string;enemies:Enemy[];target:number;time:number;paused:boolean;speed:number;queue:Skill[];cooldowns:Record<Skill,number>;shield:number;exposed:boolean;globalCooldown:number}
 export interface Feedback {id:number;kind:'hit'|'hurt'|'heal'|'ice'|'break'|'guard';text:string;enemy?:number;hero?:number;time:number}
 export interface Game {campaign?:Campaign;phase:Phase;position:Point;direction:number;heroes:Hero[];battle:Battle|null;cleared:Set<string>;roaming:Set<string>;respawnAt:Record<string,number>;seen:Set<string>;key:boolean;gateOpen:boolean;chestOpen:boolean;shrineUsed:boolean;gold:number;message:string;feedback:Feedback[];eventId:number;playTime:number}
@@ -19,6 +19,9 @@ export const CREATURES:Record<CreatureKind,{name:string;hp:number;attack:number;
   newt:{name:'Sump Newt',hp:122,attack:19,period:2.55,windup:1.8,skill:'Split Bite',tip:'Interrupt Split Bite. Brace when the newt sweeps the party with its tail.'},
   moth:{name:'Marrow Moth',hp:132,attack:19,period:2.8,windup:1.9,skill:'Bone Dust',tip:'Interrupt Bone Dust before it closes off your skills. Breakwater wards off the effect.'},
   quill:{name:'Inkwell Scribe',hp:149,attack:23,period:2.95,windup:1.95,skill:'Ink Siphon',tip:'Interrupt Ink Siphon to keep your mana. Its second attack hits the whole party.'},
+  kite:{name:'Leadwing Kite',hp:137,attack:26,period:2.1,windup:1.55,skill:'Glass Dive',tip:'Interrupt Glass Dive. Breakwater can soften a shower of shards.'},
+  effigy:{name:'Wax Effigy',hp:151,attack:27,period:2.7,windup:1.85,skill:'Seal Press',tip:'Fracture cracks the wax coat. Breakwater protects your skills from Seal Press.'},
+  marshal:{name:'The Bell Marshal',hp:765,attack:40,period:3.85,windup:2.55,skill:'Emergency Toll',tip:'Brace for the Toll. Interrupt Call to Order and let Appeal Denied pass.'},
   lamprey:{name:'Blind Chainmouth',hp:138,attack:26,period:2.05,windup:1.55,skill:'Latch',tip:'Interrupt Latch to protect your mana. Its thrash catches both heroes.'},
   shellback:{name:'Porcelain Shellback',hp:156,attack:25,period:2.85,windup:1.9,skill:'Claw Lock',tip:'Fracture splits the shell. Brace for the sweeping Breaker Claw.'},
   regent:{name:'The Flood Regent',hp:735,attack:39,period:3.85,windup:2.54,skill:'Surge',tip:'Brace for Surge. Interrupt Reclamation or block it with Breakwater to stop the Regent healing.'},
@@ -69,6 +72,7 @@ export function beginBattle(g:Game,encounter:EncounterDef){
   if(g.phase!=='explore'||!encounterActive(g,encounter.id))return false;
   const d=CREATURES[encounter.kind],hp=Math.round(d.hp*(encounter.strength??1));
   g.battle={encounter:encounter.id,enemies:[{id:0,kind:encounter.kind,name:encounter.name??d.name,hp,maxHp:hp,clock:0,windup:0,hurtAt:-100,strikeAt:-100,deathAt:-100,stunned:0,frozen:false,target:0,tactic:encounter.tactic,shell:encounter.tactic==='shell',riposte:false,attackCount:0,strength:encounter.strength??1}],target:0,time:0,paused:false,speed:1,queue:[],cooldowns:{fracture:0,frost:0,heal:0,breakwater:0,hook:0},shield:0,exposed:false,globalCooldown:0};
+  if(encounter.kind==='marshal')g.battle.enemies[0].bellDampened=!!g.campaign?.expedition?.assizeCord;
   g.heroes.forEach(h=>h.clock=0);g.feedback=[];g.phase='combat';
   g.message=encounter.tactic==='shell'?'Fracture breaks the creature’s shell. Ordinary blows glance off.'
     :encounter.tactic==='riposte'?'The creature punishes interruptions during Riposte stance. Let its normal attack pattern guide you.'
@@ -143,6 +147,19 @@ export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=S
 export function enemyStrike(enemy:Enemy){
   const pattern=enemy.attackCount%2;
   switch(enemy.kind){
+    case 'kite':return pattern===0
+      ?{name:'Glass Rain',party:true,multiplier:.88,interruptible:false}
+      :{name:'Glass Dive',party:false,multiplier:1.26,interruptible:true};
+    case 'effigy':return pattern===0
+      ?{name:'Wax Hammer',party:false,multiplier:1.21,interruptible:true}
+      :{name:'Seal Press',party:false,multiplier:.82,interruptible:true,locksSkills:true};
+    case 'marshal':switch(enemy.attackCount%3){
+      case 1:return enemy.bellDampened
+        ?{name:'Muffled Toll',party:true,multiplier:.79,interruptible:true}
+        :{name:'Emergency Toll',party:true,multiplier:1.24,interruptible:false};
+      case 2:return {name:'Call to Order',party:true,multiplier:.82,interruptible:true,locksSkills:true};
+      default:return {name:'Appeal Denied',party:false,multiplier:1.02,interruptible:true};
+    }
     case 'lamprey':return pattern===0
       ?{name:'Shackle Thrash',party:true,multiplier:.88,interruptible:true}
       :{name:'Latch',party:false,multiplier:.89,interruptible:true,manaDrain:13};
@@ -285,7 +302,7 @@ function resolve(g:Game){
     const shards=isBoss(b.enemies[0].kind)?100:returning?10:20;
     g.gold+=shards;
     const advancement=campaignVictory(g,b.encounter,returning);
-    const result=b.encounter==='west-regent'?'The Flood Regent falls.':b.encounter==='sky-astronomer'?'The Veiled Astronomer falls.':b.encounter==='mint-assayer'?'The Hollow Assayer falls.':b.encounter==='capital-magistrate'?'The Gilt Magistrate falls.':b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
+    const result=b.encounter==='assize-marshal'?'The Bell Marshal falls.':b.encounter==='west-regent'?'The Flood Regent falls.':b.encounter==='sky-astronomer'?'The Veiled Astronomer falls.':b.encounter==='mint-assayer'?'The Hollow Assayer falls.':b.encounter==='capital-magistrate'?'The Gilt Magistrate falls.':b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
     g.message=`${result} · +${shards} shards`+(advancement?' · '+advancement:'');
   }else if(g.heroes.every((h,i)=>!activeHero(g,i)||h.hp<=0)){g.phase='defeat';b.paused=false;b.queue=[];g.message='Your expedition ends here. Return to the last saved checkpoint.';}
   else b.target=visibleEnemy(b).id;
@@ -339,7 +356,7 @@ export function tick(g:Game,dt:number){
         }
       }else{
         e.clock+=step;
-        const hurried=(e.kind==='magistrate'||e.kind==='assayer'||e.kind==='astronomer'||e.kind==='regent')&&e.hp<=e.maxHp/2;
+        const hurried=(e.kind==='magistrate'||e.kind==='assayer'||e.kind==='astronomer'||e.kind==='regent'||e.kind==='marshal')&&e.hp<=e.maxHp/2;
         if(e.clock>=d.period*(hurried?.74:1)){
           e.windup=d.windup*(hurried?.87:1);
           e.clock=0;
@@ -350,7 +367,7 @@ export function tick(g:Game,dt:number){
             g.message='The echo forms a glass shell. Break it with Fracture.';
           }
           e.attackCount++;
-          if(e.kind==='astronomer'&&e.attackCount%3===0)e.riposte=true;
+          if((e.kind==='astronomer'||e.kind==='marshal')&&e.attackCount%3===0)e.riposte=true;
           if(e.kind==='assayer'&&e.attackCount%3===2){
             e.shell=true;
             g.message='Molten metal hardens over the Assayer. Break the shell with Fracture.';
