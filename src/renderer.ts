@@ -1,3 +1,4 @@
+import {creatureMotion} from './creature-motion.ts';
 import {COAST_SHADER,weatherMap,planking} from './coast-art.ts';
 import {SEA_LEVEL,hull,cutter} from './maritime.ts';
 import {CISTERN_FIXTURES,CISTERN_STAGE,CISTERN_LIGHTS,PIVOT,BRIDGE_SECONDS,overWater} from './cistern-world.ts';
@@ -39,7 +40,7 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
-uniform sampler2D uTexture;uniform sampler2D uTrailMask;uniform sampler2D uGrass;uniform vec3 uEye;uniform vec3 uTint;uniform float uMode;uniform float uAlpha;uniform vec3 uTorches[10];uniform float uTorchCount;uniform vec3 uLampTint;uniform vec3 uAmbient;uniform float uHeadlamp;uniform float uTime;uniform float uOutside;uniform vec3 uFogColor;uniform float uFogDensity;
+uniform vec3 uReaction;uniform sampler2D uTexture;uniform sampler2D uTrailMask;uniform sampler2D uGrass;uniform vec3 uEye;uniform vec3 uTint;uniform float uMode;uniform float uAlpha;uniform vec3 uTorches[10];uniform float uTorchCount;uniform vec3 uLampTint;uniform vec3 uAmbient;uniform float uHeadlamp;uniform float uTime;uniform float uOutside;uniform vec3 uFogColor;uniform float uFogDensity;
 ${COAST_SHADER}
 void main(){
 if(uMirroring>.5&&vWorld.y<uSeaLevel&&abs(uMode-1.75)>.01)discard;
@@ -54,6 +55,18 @@ if(uMode<.5||uMode>4.5){vec3 n=normalize(vNormal+vec3(sin(vWorld.z*41.)*.045,0.,
  float base=clamp(vWorld.y/.24,0.,1.);if(abs(n.y)<.5)light*=.62+.38*base;
 }else if(uMode<1.5){light=vec3(.82,.86,.83);}else{light=vec3(1.);}
 vec3 color=tex.rgb*light*uTint+sheen;
+if(abs(uMode-1.2)<.01){
+  // The cutout remains intact until the last blow. Crystal fragments
+  // then vanish along a narrow luminous edge within the original sprite.
+  color+=vec3(.39,.27,.15)*uReaction.x;
+  color+=vec3(.17,.048,.009)*uReaction.y;
+  if(uReaction.z>0.){
+    float grain=texture2D(uWeather,vUv*8.).b;
+    float edge=grain*.68+.21+sin(dot(vUv,vec2(267.,431.)))*.07-uReaction.z;
+    if(edge<0.)discard;
+    color+=vec3(.62,.85,.98)*(1.-smoothstep(.0,.105,edge));
+  }
+}
 if(abs(uMode-1.75)<.01){
   gl_FragColor=vec4(mix(color,coastalSky(normalize(vWorld-uEye)),uCoast),1.);
   return;
@@ -141,6 +154,10 @@ export class DungeonRenderer {
   private torches:Vec[]=[[2,1.72,.76],[.76,1.72,5],[8,1.72,4.76],[10,1.72,.76],[16,1.72,4.76],[17.24,1.72,11]].map(([x,y,z])=>[x*CELL,y,z*CELL]);
   public ready:Promise<void>;
   public error='';
+  private fading?:Enemy;
+  private fadeStart=0;
+  private fade=0;
+  private reduced=false;
   private combatInsets:CombatInsets={...DEFAULT_INSETS};
   setCombatInsets(insets:CombatInsets){this.combatInsets=insets;}
   constructor(public canvas:HTMLCanvasElement){
@@ -149,7 +166,7 @@ export class DungeonRenderer {
     const shader=(type:number,source:string)=>{const s=gl.createShader(type)!;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)??'Shader');return s;};
     this.program=gl.createProgram()!;gl.attachShader(this.program,shader(gl.VERTEX_SHADER,VERTEX));gl.attachShader(this.program,shader(gl.FRAGMENT_SHADER,FRAGMENT));gl.linkProgram(this.program);if(!gl.getProgramParameter(this.program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(this.program)??'WebGL');gl.useProgram(this.program);
     this.positions=gl.getAttribLocation(this.program,'aPosition');this.normals=gl.getAttribLocation(this.program,'aNormal');this.uvs=gl.getAttribLocation(this.program,'aUv');
-    for(const name of ['uWeather','uReflection','uScreen','uSun','uCoast','uMirroring','uSeaLevel','uProjection','uView','uEye','uTint','uMode','uAlpha','uTorches[0]','uTime','uOutside','uFogColor','uFogDensity','uTrailMask','uGrass','uTorchCount','uLampTint','uAmbient','uHeadlamp'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
+    for(const name of ['uReaction','uWeather','uReflection','uScreen','uSun','uCoast','uMirroring','uSeaLevel','uProjection','uView','uEye','uTint','uMode','uAlpha','uTorches[0]','uTime','uOutside','uFogColor','uFogDensity','uTrailMask','uGrass','uTorchCount','uLampTint','uAmbient','uHeadlamp'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
     gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(.025,.065,.075,1);
     const sky=document.createElement('canvas');sky.width=512;sky.height=256;const sc=sky.getContext('2d')!,sg=sc.createLinearGradient(0,0,0,256);sg.addColorStop(0,'#183044');sg.addColorStop(.46,'#4d6878');sg.addColorStop(.8,'#a7ada0');sg.addColorStop(1,'#9eaa94');sc.fillStyle=sg;sc.fillRect(0,0,512,256);for(let k=0;k<34;k++){sc.fillStyle='#d7c6a50b';sc.beginPath();sc.ellipse((k*107)%512,80+(k*31)%65,42+(k*29)%80,1+k%4,0,0,Math.PI*2);sc.fill();}this.sky=this.texture(sky);
     const night=document.createElement('canvas');night.width=512;night.height=256;
@@ -272,18 +289,45 @@ export class DungeonRenderer {
   }
   private transient(vertices:number[],texture:WebGLTexture,tint:Vec,mode=0,alpha=1){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,this.dynamic.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);this.dynamic.count=vertices.length/8;this.draw(this.dynamic,texture,tint,mode,alpha);}
   private billboard(x:number,z:number,w:number,h:number,yaw:number,uv:number[],ground=0){const s=Math.sin(yaw)*w/2,c=Math.cos(yaw)*w/2,a:Vec=[x+s,ground,z-c],b:Vec=[x-s,ground,z+c],out:number[]=[];quad(out,a,b,[b[0],h+ground,b[2]],[a[0],h+ground,a[2]],[0,0,1],uv);return out;}
-  render(g:Game,camera:Camera,time:number){
+  private contact(x:number,z:number,r:number,alpha:number){
+    const patch:number[]=[],d=r*.53;
+    quad(patch,[x-r,.018,z-d],[x+r,.018,z-d],[x+r,.018,z+d],[x-r,.018,z+d],[0,1,0]);
+    this.gl.depthMask(false);
+    this.transient(patch,this.glow,[0,0,0],2,alpha);
+    this.gl.depthMask(true);
+  }
+
+  private drawCreature(kind:keyof typeof CREATURES,x:number,z:number,yaw:number,clock:number,scale:number,e?:Enemy){
+    const fade=e&&e.hp<=0?this.fade:0;
+    if(fade>=1)return;
+    const motion=creatureMotion(kind,clock,e,this.reduced,e?0:x*.73+z*.37);
+    const frame=creatureFrame(kind,motion.pose),atlas=this.creatureAtlases[frame.atlas];
+    if(!atlas)return;
+    const w=frame.width*scale,h=frame.height*scale;
+    const side=motion.side*w;
+    x-=Math.sin(yaw)*side;
+    z+=Math.cos(yaw)*side;
+    this.contact(x,z,Math.min(1.09,w*.62),(.72-motion.lift*5)*(1-fade));
+    const tint:Vec=motion.frozen?[.55,1.04,1.24]:[1,1,1];
+    this.gl.uniform3f(this.uniforms.uReaction,motion.flash,motion.warning,this.reduced?0:fade);
+    this.transient(this.billboard(x,z,w*motion.scale,h*motion.scale,yaw,frame.uv,h*motion.lift),atlas,tint,1.2,1-fade*fade);
+  }
+
+  render(g:Game,camera:Camera,time:number,reduced=false){
+    this.reduced=reduced;
+    const defeated=g.phase==='victory'&&g.battle?visibleEnemy(g.battle):undefined;
+    if(defeated!==this.fading){this.fading=defeated;this.fadeStart=time;}
+    this.fade=defeated?Math.min(1,(time-this.fadeStart)/.43):0;
     if(g.campaign){this.renderRegion(g,camera,time);return;}
     const gl=this.gl,dpr=Math.min(devicePixelRatio||1,1.6),w=Math.round(this.canvas.clientWidth*dpr),h=Math.round(this.canvas.clientHeight*dpr);
     if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}if(w===0||h===0)return;
     gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
-    const battle=g.battle,clock=g.phase==='combat'?battle!.time:time;
+    const battle=g.battle,clock=battle?battle.time:time;
     let recent;for(let i=g.feedback.length-1;i>=0;i--){const f=g.feedback[i];if(f.kind==='hurt'&&battle&&battle.time-f.time<.32){recent=f;break;}}
-    const shake=recent&&!battle?.paused?Math.sin((battle!.time-recent.time)*80)*.025:0;
+    const shake=recent&&!reduced&&!battle?.paused?Math.sin((battle!.time-recent.time)*80)*.025:0;
     const eye:Vec=[camera.x*CELL,CAMERA_HEIGHT+shake,camera.y*CELL];
     const battleEncounter=battle?encounterDefinition(battle.encounter):undefined;
-    const advance=battle?Math.max(0,...battle.enemies.map(e=>{const age=battle.time-e.strikeAt;return age>=0&&age<.3?Math.sin(age/.3*Math.PI)*.22:0;})):0;
-    const depth=battleEncounter?Math.max(.7,(battleEncounter.x*CELL-eye[0])*Math.cos(camera.yaw)+(battleEncounter.y*CELL-eye[2])*Math.sin(camera.yaw)-advance):0;
+    const depth=battleEncounter?Math.max(.7,(battleEncounter.x*CELL-eye[0])*Math.cos(camera.yaw)+(battleEncounter.y*CELL-eye[2])*Math.sin(camera.yaw)):0;
     const framing=battleEncounter&&battle?creatureLayout(battleEncounter.kind,this.canvas.clientWidth,this.canvas.clientHeight,depth,this.combatInsets):undefined;
     gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,camera.yaw+shake*.3));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],this.torches.flat());gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uTorchCount,this.torches.length);gl.uniform3f(this.uniforms.uLampTint,1,.56,.23);gl.uniform3fv(this.uniforms.uAmbient,[.2,.29,.33]);gl.uniform1f(this.uniforms.uHeadlamp,1);gl.uniform1f(this.uniforms.uOutside,0);gl.uniform3fv(this.uniforms.uFogColor,[.018,.043,.055]);gl.uniform1f(this.uniforms.uFogDensity,.0037);
     gl.depthMask(true);this.draw(this.floor,this.floorTexture,[.8,.9,.88]);this.draw(this.ceiling,this.wallTexture,[.52,.62,.67]);this.draw(this.walls,this.wallTexture);this.draw(this.ornament,this.white,[.24,.39,.37]);
@@ -321,26 +365,16 @@ export class DungeonRenderer {
       const active=battle?.encounter===encounter.id&&(g.phase==='combat'||g.phase==='victory');if(!encounterActive(g,encounter.id)&&!active)continue;
       const layout=active&&framing?framing:creatureLayout(encounter.kind,this.canvas.clientWidth,this.canvas.clientHeight,Math.hypot(encounter.x-camera.x,encounter.y-camera.y)*CELL,{top:0,bottom:0});
       const enemy=active?visibleEnemy(battle!):undefined;if(enemy&&enemy.hp<=0&&battle!.time-enemy.deathAt>.65&&g.phase!=='victory')continue;
-      if(g.phase==='victory'&&active)continue;
+
       sprites.push({x:encounter.x,y:encounter.y,kind:encounter.kind,enemy,distance:Math.hypot(encounter.x-camera.x,encounter.y-camera.y),scale:layout.scale});
     }
     sprites.sort((a,b)=>b.distance-a.distance);
-    for(const sprite of sprites){
-      const e=sprite.enemy;let pose=Math.floor(clock*1.7)%2;
-      if(e){if(e.hp<=0||battle!.time-e.hurtAt<.24)pose=4;else if(battle!.time-e.strikeAt<.32)pose=3;else if(e.windup>0)pose=2;}
-      const frame=creatureFrame(sprite.kind,pose),atlas=this.creatureAtlases[frame.atlas];
-      if(!atlas)continue;
-      const attack=e&&battle!.time-e.strikeAt<.3?Math.sin((battle!.time-e.strikeAt)/.3*Math.PI)*.22:0;
-      const x=sprite.x*CELL-Math.cos(camera.yaw)*attack,z=sprite.y*CELL-Math.sin(camera.yaw)*attack;
-      const alpha=e&&e.hp<=0?Math.max(0,1-(battle!.time-e.deathAt)/.65):1;
-      const tint:Vec=e&&e.stunned>0&&e.frozen?[.56,.94,1]:e&&battle!.time-e.hurtAt<.18?[1.4,.74,.65]:[1,1,1];
-      this.transient(this.billboard(x,z,frame.width*sprite.scale,frame.height*sprite.scale,camera.yaw,frame.uv),atlas,tint,1,alpha);
-    }
+    for(const s of sprites)this.drawCreature(s.kind,s.x*CELL,s.y*CELL,camera.yaw,clock,s.scale,s.enemy);
     gl.depthMask(true);
   }
   private renderRegion(g:Game,camera:Camera,time:number){
     const gl=this.gl,w=Math.round(this.canvas.clientWidth*Math.min(devicePixelRatio||1,1.6)),h=Math.round(this.canvas.clientHeight*Math.min(devicePixelRatio||1,1.6));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}if(!w||!h)return;
-    const region=regionOf(g),battle=g.battle,clock=g.phase==='combat'?battle!.time:time;
+    const region=regionOf(g),battle=g.battle,clock=battle?battle.time:time;
     const position=regionScenePoint(region.zone,camera);
     const eye:Vec=[position.x*CELL,CAMERA_HEIGHT,position.y*CELL];
     const yaw=camera.yaw+regionRotation(region.zone)*Math.PI/2;
@@ -396,9 +430,8 @@ export class DungeonRenderer {
     const sluice=region.zone==='lockworks';
     gl.uniform3fv(this.uniforms.uLampTint,sluice?[.19,.88,1.05]:workshop?[1.52,.62,.19]:[1,.56,.23]);
     const encounter=battle?encounterDefinition(battle.encounter):undefined;
-    const advance=battle?Math.max(0,...battle.enemies.map(e=>{const age=battle.time-e.strikeAt;return age>=0&&age<.3?Math.sin(age/.3*Math.PI)*.22:0;})):0;
     const target=encounter&&battle?regionScenePoint(region.zone,battlePosition(g.position,encounter,battle.time)):undefined;
-    const depth=target?Math.max(.7,(target.x*CELL-eye[0])*Math.cos(yaw)+(target.y*CELL-eye[2])*Math.sin(yaw)-advance):0;
+    const depth=target?Math.max(.7,(target.x*CELL-eye[0])*Math.cos(yaw)+(target.y*CELL-eye[2])*Math.sin(yaw)):0;
     const framing=encounter&&battle?creatureLayout(encounter.kind,this.canvas.clientWidth,this.canvas.clientHeight,depth,this.combatInsets):undefined;
     gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,yaw));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],lights.length?lights.flat():[0,0,0]);gl.uniform1f(this.uniforms.uTorchCount,lights.length);gl.uniform3fv(this.uniforms.uAmbient,outdoor?[.28+.52*daylight,.35+.51*daylight,.39+.51*daylight]:region.zone==='crypts'?[.13,.18,.2]:sluice?[.17,.29,.34]:workshop?[.37,.32,.28]:[.3,.36,.38]);gl.uniform1f(this.uniforms.uHeadlamp,0);gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uOutside,daylight);gl.uniform3fv(this.uniforms.uFogColor,fog);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);
     if(outdoor){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.trailMask);gl.uniform1i(this.uniforms.uTrailMask,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.materials.get('grass')!);gl.uniform1i(this.uniforms.uGrass,2);gl.activeTexture(gl.TEXTURE0);}
@@ -532,7 +565,7 @@ export class DungeonRenderer {
       const visible=REGION_WORLDS[zone];
       for(const e of visible.encounters){
         const active=battle?.encounter===e.id;
-        if(!encounterActive(g,e.id)||g.phase==='victory'&&active)continue;
+        if(!active&&!encounterActive(g,e.id))continue;
         const place=active&&battle?battlePosition(g.position,e,battle.time):e;
         sprites.push({...e,...regionScenePoint(zone,place),enemy:active?visibleEnemy(battle!):undefined,scale:active?framing?.scale??1:1});
       }
@@ -543,8 +576,13 @@ export class DungeonRenderer {
     }
     const distance=(s:{x:number;y:number})=>Math.hypot(s.x-position.x,s.y-position.y);
     sprites.sort((a,b)=>distance(b)-distance(a));
-    for(const s of sprites){if(s.frame!==undefined){if(this.residents)this.transient(this.billboard(s.x*CELL,s.y*CELL,.82,1.9,yaw,[s.frame/4,0,(s.frame+1)/4,1]),this.residents,[1,1,1],1);continue;}if(!s.kind)continue;
-      const e=s.enemy;let pose=Math.floor(clock*1.7)%2;if(e){if(e.hp<=0||battle!.time-e.hurtAt<.24)pose=4;else if(battle!.time-e.strikeAt<.32)pose=3;else if(e.windup>0)pose=2;}const f=creatureFrame(s.kind,pose),atlas=this.creatureAtlases[f.atlas];if(!atlas)continue;const attack=e&&battle!.time-e.strikeAt<.3?Math.sin((battle!.time-e.strikeAt)/.3*Math.PI)*.22:0;this.transient(this.billboard(s.x*CELL-Math.cos(yaw)*attack,s.y*CELL-Math.sin(yaw)*attack,f.width*s.scale,f.height*s.scale,yaw,f.uv),atlas,e&&e.frozen&&e.stunned>0?[.56,.94,1]:e&&battle!.time-e.hurtAt<.18?[1.4,.74,.65]:[1,1,1],1);
+    for(const s of sprites){
+      if(s.frame!==undefined){
+        if(this.residents){
+          this.contact(s.x*CELL,s.y*CELL,.59,.65);
+          this.transient(this.billboard(s.x*CELL,s.y*CELL,.82,1.9,yaw,[s.frame/4,0,(s.frame+1)/4,1]),this.residents,[1,1,1],1);
+        }
+      }else if(s.kind)this.drawCreature(s.kind,s.x*CELL,s.y*CELL,yaw,clock,s.scale,s.enemy);
     }
     gl.depthMask(true);
   }

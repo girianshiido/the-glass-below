@@ -9,7 +9,7 @@ export type Skill='fracture'|'frost'|'heal'|'breakwater'|'hook';
 export interface Hero {name:string;hp:number;maxHp:number;mp:number;maxMp:number;clock:number;attack:number}
 export interface Enemy {id:number;kind:CreatureKind;name:string;hp:number;maxHp:number;clock:number;windup:number;hurtAt:number;strikeAt:number;deathAt:number;stunned:number;frozen:boolean;target:number;tactic?:EncounterDef['tactic'];shell:boolean;riposte:boolean;attackCount:number;strength:number;bellDampened?:boolean;choirDamped?:boolean;firstBeacon?:'west'|'east'}
 export interface Battle {encounter:string;enemies:Enemy[];target:number;time:number;paused:boolean;speed:number;queue:Skill[];cooldowns:Record<Skill,number>;shield:number;exposed:boolean;globalCooldown:number}
-export interface Feedback {id:number;kind:'hit'|'hurt'|'heal'|'ice'|'break'|'guard';text:string;enemy?:number;hero?:number;time:number}
+export interface Feedback {id:number;kind:'hit'|'hurt'|'heal'|'ice'|'break'|'guard';text:string;enemy?:number;hero?:number;source?:number;skill?:Skill;guarded?:boolean;time:number}
 export interface Game {campaign?:Campaign;phase:Phase;position:Point;direction:number;heroes:Hero[];battle:Battle|null;cleared:Set<string>;roaming:Set<string>;respawnAt:Record<string,number>;seen:Set<string>;key:boolean;gateOpen:boolean;chestOpen:boolean;shrineUsed:boolean;gold:number;message:string;feedback:Feedback[];eventId:number;playTime:number}
 export const CREATURES:Record<CreatureKind,{name:string;hp:number;attack:number;period:number;windup:number;skill:string;tip:string}>={
   scavenger:{name:'Glass Scavenger',hp:115,attack:16,period:2.4,windup:1.6,skill:'Crystal Bite',tip:'Fracture breaks its crystalline shell.'},
@@ -58,7 +58,7 @@ export function createGame():Game{
   ],battle:null,cleared:new Set(),roaming:new Set(),respawnAt:{},seen:new Set(),key:false,gateOpen:false,chestOpen:false,shrineUsed:false,gold:0,message:'',feedback:[],eventId:0,playTime:0};
   reveal(g.seen,g.position,false);return g;
 }
-function emit(g:Game,kind:Feedback['kind'],text:string,enemy?:number,hero?:number){g.feedback.push({id:++g.eventId,kind,text,enemy,hero,time:g.battle?.time??0});if(g.feedback.length>25)g.feedback.shift();}
+function emit(g:Game,kind:Feedback['kind'],text:string,enemy?:number,hero?:number,visual:Pick<Feedback,'source'|'skill'|'guarded'>={}){g.feedback.push({...visual,id:++g.eventId,kind,text,enemy,hero,time:g.battle?.time??0});if(g.feedback.length>25)g.feedback.shift();}
 export const PATROL_SITES=['first','pair','passage'] as const;
 export const RESPAWN_DELAY=PATROL_DELAY;
 export function encounterActive(g:Game,id:string){return encounterPresent(g,id);}
@@ -141,8 +141,8 @@ export function interact(g:Game){
 export function visibleEnemy(b:Battle){return b.enemies[0];}
 export function livingTarget(g:Game){const b=g.battle;if(!b)return undefined;const e=visibleEnemy(b);return e?.hp>0?e:undefined;}
 export function selectTarget(g:Game,id:number){const e=livingTarget(g);if(g.phase==='combat'&&e?.id===id)g.battle!.target=id;}
-function damage(g:Game,e:Enemy,value:number,kind:Feedback['kind']='hit'){
-  if(e.hp<=0)return;if(e.shell)value=Math.max(1,Math.round(value*.35));e.hp=Math.max(0,e.hp-value);e.hurtAt=g.battle!.time;emit(g,kind,`−${value}`,e.id);if(e.hp===0)e.deathAt=g.battle!.time;
+function damage(g:Game,e:Enemy,value:number,kind:Feedback['kind']='hit',source?:number,skill?:Skill){
+  if(e.hp<=0)return;if(e.shell)value=Math.max(1,Math.round(value*.35));e.hp=Math.max(0,e.hp-value);e.hurtAt=g.battle!.time;emit(g,kind,`−${value}`,e.id,undefined,{source,skill});if(e.hp===0)e.deathAt=g.battle!.time;
 }
 export function skillPower(g:Game,skill:Skill){const level=g.campaign?.level??1;switch(skill){
   case 'fracture':return 38+(level-1)*6;
@@ -265,22 +265,22 @@ function strikeHero(g:Game,e:Enemy,index:number,multiplier=1){
   const hit=(CREATURES[e.kind].attack*e.strength*multiplier-armor)*(b.shield>0?.5:1);
   const amount=Math.max(1,Math.round(hit));
   hero.hp=Math.max(0,hero.hp-amount);
-  emit(g,'hurt',`−${amount}`,undefined,index);
+  emit(g,'hurt',`−${amount}`,undefined,index,{guarded:b.shield>0});
 }
 function execute(g:Game,skill:Skill){
   if(!canUse(g,skill))return false;const b=g.battle!,d=SKILLS[skill],hero=g.heroes[d.hero],enemy=livingTarget(g)!;
   hero.mp-=d.cost;b.cooldowns[skill]=d.cooldown;b.globalCooldown=.65;
   if(skill==='breakwater'){
     b.shield=skillPower(g,'breakwater');
-    emit(g,'guard','Guarded');
+    emit(g,'guard','Guarded',undefined,undefined,{source:d.hero,skill});
     g.message='Neris braces the party for the next strike.';
   }else if(skill==='hook'){
     b.exposed=true;
-    damage(g,enemy,skillPower(g,'hook'));
+    damage(g,enemy,skillPower(g,'hook'),'hit',d.hero,skill);
     g.message='Neris opens the enemy’s guard.';
   }else if(skill==='heal'){
     const h=g.heroes.filter(h=>h.hp>0).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
-    const amount=Math.min(skillPower(g,'heal'),h.maxHp-h.hp);h.hp+=amount;emit(g,'heal',`+${amount}`,undefined,g.heroes.indexOf(h));
+    const amount=Math.min(skillPower(g,'heal'),h.maxHp-h.hp);h.hp+=amount;emit(g,'heal',`+${amount}`,undefined,g.heroes.indexOf(h),{source:d.hero,skill});
   }else{
     const braced=enemy.windup>0&&!enemyStrike(enemy).interruptible;
     const interrupted=enemy.windup>0&&!braced;
@@ -295,11 +295,11 @@ function execute(g:Game,skill:Skill){
     if(skill==='frost'){
       enemy.frozen=!counter&&!braced;
       if(enemy.frozen)enemy.stunned=2;
-      damage(g,enemy,skillPower(g,'frost'),'ice');
+      damage(g,enemy,skillPower(g,'frost'),'ice',d.hero,skill);
     }else{
       enemy.frozen=false;
       if(interrupted&&!counter)enemy.stunned=Math.max(enemy.stunned,.6);
-      damage(g,enemy,Math.round(skillPower(g,'fracture')*(b.exposed?1.5:1)),'break');
+      damage(g,enemy,Math.round(skillPower(g,'fracture')*(b.exposed?1.5:1)),'break',d.hero,skill);
       b.exposed=false;
     }
     if(counter&&enemy.hp>0){
@@ -351,7 +351,7 @@ export function tick(g:Game,dt:number){
     if(b.queue.length&&b.globalCooldown<=0){const skill=b.queue.shift()!;execute(g,skill);if(g.phase!=='combat')break;}
     for(const h of g.heroes){
       if(h.hp<=0||!activeHero(g,g.heroes.indexOf(h)))continue;h.clock+=step;
-      if(h.clock>=2.2){h.clock-=2.2;const e=livingTarget(g);if(e)damage(g,e,h.attack);resolve(g);if(g.phase!=='combat')break;}
+      if(h.clock>=2.2){h.clock-=2.2;const e=livingTarget(g);if(e)damage(g,e,h.attack,'hit',g.heroes.indexOf(h));resolve(g);if(g.phase!=='combat')break;}
     }
     if(g.phase!=='combat')break;
     for(const e of [visibleEnemy(b)]){

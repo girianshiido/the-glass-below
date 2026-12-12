@@ -101,7 +101,7 @@ let reducedMotion=motionPreference.matches,outcomeReadyAt=0;
 motionPreference.addEventListener('change',event=>{reducedMotion=event.matches;});
 document.addEventListener('pointerdown',()=>{void audio.unlock();},{capture:true,passive:true});
 const party=$('party'),skillPanel=$('skills');
-party.innerHTML=game.heroes.map((h,i)=>`<div class="hero hero-${i}" id="hero-${i}"><div class="portrait character-art ${i===0?'kael':'lys'}" aria-hidden="true"><i>${icon(i===0?'sword':'snow')}</i></div><div class="hero-info"><div class="hero-name"><strong>${h.name}</strong><b class="hero-level"></b><span class="xp-readout"></span><span>${i===0?'VANGUARD':'FROSTWEAVER'}</span></div><div class="hero-meter hp"><i></i></div><div class="hero-values"><span class="hp-value"></span><span class="mp-value"></span></div><div class="hero-meter mp"><i></i></div></div></div>`).join('');
+party.innerHTML=game.heroes.map((h,i)=>`<div class="hero hero-${i}" id="hero-${i}"><div class="portrait character-art ${i===0?'kael':'lys'}" aria-hidden="true"><i>${icon(i===0?'sword':'snow')}</i></div><div class="hero-info"><div class="hero-name"><strong>${h.name}</strong><b class="hero-level"></b><span class="xp-readout"></span><span>${i===0?'VANGUARD':'FROSTWEAVER'}</span></div><div class="hero-meter hp"><b></b><i></i></div><div class="hero-values"><span class="hp-value"></span><span class="mp-value"></span></div><div class="hero-meter mp"><i></i></div></div></div>`).join('');
 const skillIcons:Record<Skill,string>={fracture:'sword',frost:'snow',heal:'heal',breakwater:'shield',hook:'hook'};
 skillPanel.innerHTML=(Object.keys(SKILLS)as Skill[]).map(id=>{const s=SKILLS[id];return `<button class="skill skill-${id}" data-skill="${id}" title="${s.description}" aria-label="${s.name} : ${s.description}"><div class="skill-top">${icon(skillIcons[id])}</div><strong>${s.name}</strong><span>${s.cost} MP</span><div class="skill-cooldown"></div><b class="cooldown-label"></b><i class="queued">${icon('check')}</i></button>`;}).join('');
 const chapter=new ChapterUI($('chapter-screen'),()=>game,()=>{dirtyMap=true;persist();ui();},showDialog,sound=>audio.play(sound));
@@ -139,9 +139,18 @@ function ui(){
   secondHero.querySelector('.hero-name span:last-child')!.textContent=ferrymaster?'FERRYMASTER':'FROSTWEAVER';
   secondHero.querySelector('.portrait')!.classList.toggle('neris',ferrymaster);
   secondHero.querySelector('.portrait')!.classList.toggle('lys',!ferrymaster);
+  const threat=fighting&&b?visibleEnemy(b):undefined;
+  const incoming=threat&&threat.windup>0&&threat.stunned<=0?enemyStrike(threat):undefined;
+  const target=threat&&game.heroes[threat.target].hp>0&&activeHero(game,threat.target)?
+    threat.target:game.heroes.findIndex((h,i)=>activeHero(game,i)&&h.hp>0);
   const availableSkills=partySkills(game);
   for(let i=0;i<2;i++){
     const h=game.heroes[i],card=$(`hero-${i}`);card.hidden=!activeHero(game,i);card.querySelector('.hero-level')!.textContent=c?'Lv '+c.level:'';card.querySelector('.xp-readout')!.textContent=c?c.level===MAX_LEVEL?'MAX':c.xp+' / '+xpNeeded(c.level)+' XP':'';card.querySelector<HTMLElement>('.hp i')!.style.width=`${h.hp/h.maxHp*100}%`;card.querySelector<HTMLElement>('.mp i')!.style.width=`${h.mp/h.maxMp*100}%`;
+    card.querySelector<HTMLElement>('.hp b')!.style.width=h.hp/h.maxHp*100+'%';
+    card.classList.toggle('marked',!!incoming&&h.hp>0&&(incoming.party||target===i));
+    card.classList.toggle('warded',fighting&&!!b?.shield&&h.hp>0);
+    card.classList.toggle('urgent',!!incoming&&threat!.windup<.48);
+    card.classList.toggle('wounded',fighting&&h.hp>0&&h.hp/h.maxHp<.25);
     card.querySelector('.hp-value')!.textContent=`${Math.ceil(h.hp)}${shortVitals.matches?'':' / '+h.maxHp} HP`;card.querySelector('.mp-value')!.textContent=`${Math.floor(h.mp)}${shortVitals.matches?'':' / '+h.maxMp} MP`;card.classList.toggle('fallen',h.hp<=0);
   }
   for(const id of Object.keys(SKILLS)as Skill[]){
@@ -162,7 +171,7 @@ Shortcut: ${shortcut}`;
   $('pause-button').innerHTML=`${icon(b?.paused?'play':'pause')}<span>${b?.paused?'Resume':'Pause'}</span><kbd>Space</kbd>`;
   $('speed-button').textContent=`×${b?.speed??1}`;$('speed-button').setAttribute('aria-label',`Combat speed: ${b?.speed===2?'double':'normal'}`);
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-move],#interact-button'))button.disabled=game.phase!=='explore';
-  updateEnemies();
+  updateEnemies(target);
   if(fighting){const stage=$('dungeon').getBoundingClientRect(),tools=document.querySelector<HTMLElement>('.viewport-tools')!.getBoundingClientRect(),dock=$('enemy-cards').getBoundingClientRect();const insets={top:Math.max(20,tools.bottom-stage.top+12),bottom:Math.max(20,stage.bottom-dock.top+12)};renderer?.setCombatInsets(insets);effects.setCombatInsets(insets);}
   const roaming=[...game.roaming].join(',');if(roaming!==lastRoaming){lastRoaming=roaming;dirtyMap=true;if(game.phase==='explore')persist();}
   if(game.seen.size!==lastSeen){lastSeen=game.seen.size;dirtyMap=true;}
@@ -177,7 +186,7 @@ Shortcut: ${shortcut}`;
 }
 let lastRoaming='';
 let enemyMarkup='';
-function updateEnemies(){
+function updateEnemies(target:number){
   const b=game.battle,container=$('enemy-cards');
   if(game.phase!=='combat'||!b){if(enemyMarkup){container.innerHTML='';enemyMarkup='';}return;}
   const e=visibleEnemy(b),key=`${b.encounter}:${e.id}`,d=CREATURES[e.kind];
@@ -192,7 +201,7 @@ function updateEnemies(){
   card.querySelector('.enemy-name')!.textContent=e.name;
   card.querySelector('.target-label')!.textContent=`${Math.ceil(e.hp)} / ${e.maxHp}`;
   card.querySelector<HTMLElement>('.enemy-hp i')!.style.width=`${e.hp/e.maxHp*100}%`;
-  card.querySelector('p')!.textContent=e.hp<=0?'Defeated':e.stunned>0?(e.frozen?'Frozen':'Staggered'):e.riposte?(e.tactic==='mirror'||e.tactic==='redaction'||e.kind==='astronomer'||e.kind==='marshal'?`${strike.name} · Riposte`:'Riposte · Do not interrupt'):e.windup>0?`${strike.name} · ${!strike.interruptible?'Brace':strike.party?'Party':game.heroes[e.target].name}`:e.shell?'Armoured · Use Fracture':b.exposed?'Exposed':'';
+  card.querySelector('p')!.textContent=e.hp<=0?'Defeated':e.stunned>0?(e.frozen?'Frozen':'Staggered'):e.riposte?(e.tactic==='mirror'||e.tactic==='redaction'||e.kind==='astronomer'||e.kind==='marshal'?`${strike.name} · Riposte`:'Riposte · Do not interrupt'):e.windup>0?`${strike.name} · ${!strike.interruptible?'Brace':strike.party?'Party':game.heroes[target]?.name}`:e.shell?'Armoured · Use Fracture':b.exposed?'Exposed':'';
   card.querySelector<HTMLElement>('.intent-meter i')!.style.width=`${e.windup>0?(1-e.windup/d.windup)*100:e.clock/d.period*100}%`;
 
 }
@@ -226,7 +235,7 @@ function openMap(){
   showDialog(game.campaign?ZONE_NAMES[game.campaign.zone]:'The Glass Crypts',`<p class="dialog-intro">${objective(game)}</p><canvas id="full-map" aria-label="Map of discovered areas"></canvas><div class="map-legend"><span><i class="legend-player"></i>Party</span><span><i class="legend-enemy"></i>Enemy</span><span><i class="legend-key"></i>Contact or clue</span><span><i class="legend-source"></i>Passage</span>${game.campaign?.zone==='crypts'||!game.campaign?'<span><i class="legend-spring"></i>Spring</span>':''}</div><p class="fine">${game.gold} shards · ${game.cleared.size} encounters cleared${game.key?' · Copper key':''}</p>`);
   requestAnimationFrame(()=>drawMap($<HTMLCanvasElement>('full-map'),game,true));
 }
-function openHelp(){showDialog('Field guide',`<div class="guide"><h3>Explore</h3><p>Move one tile at a time and turn through 90°. Walk through village squares, forest clearings and furnace halls. Move forward to approach a resident, then use E when you are close enough. Open the eastern village gate before leaving. Doors and stairways are part of the scenery. Reach a shop or inn doorstep, then walk forward again to enter. Creatures are visible ahead. On the woodland trail, nearby creatures engage even when you approach from the side.</p><p><b>Keyboard:</b> W / Z or ↑ to move forward, S or ↓ to move backward, ← / → to turn, A / Q and D to step sideways. E to interact, M for the map. All actions also have touch controls.</p><h3>Fight</h3><p>Active party members attack automatically. Use their skills with the on-screen buttons or keys <b>1, 2 and 3</b>. Each encounter has one opponent at full size. Defeat it to clear the passage.</p><p><b>Space pauses combat.</b> Queue one skill per hero while paused. A new order replaces that hero’s previous order. MP is spent only when the action executes after resuming. Skills are separated by 0.65 seconds. Selecting a queued skill again cancels it.</p><h3>Read enemy intentions</h3><p>An amber enemy card signals an incoming attack. Use Fracture or Frost Shard once the enemy starts winding up. The Warden can strike the entire party.</p><h3>Patrols</h3><p>Cleared sectors can receive new patrols after 20 seconds away and out of sight. Up to two patrols can return per campaign area. Bosses stay defeated. Returning patrols grant 10 shards and a small amount of XP.</p><h3>Survive</h3><p>HP and MP carry over between battles. Each new level restores ${LEVEL_UP_RECOVERY_PERCENT}% of maximum HP and MP, rounded down, to party members who are still standing. Healing tonics restore HP. Rest at the inn in Greyhaven or at Neris’s boathouse in Saltreach to refill both for 5 shards. The crypt spring restores the party once. Retreat returns you to the entrance with your current health. After defeat, you can resume the last saved checkpoint.</p><p class="fine">Music and sound effects can be adjusted in the menu.</p></div>`);}
+function openHelp(){showDialog('Field guide',`<div class="guide"><h3>Explore</h3><p>Move one tile at a time and turn through 90°. Walk through village squares, forest clearings and furnace halls. Move forward to approach a resident, then use E when you are close enough. Open the eastern village gate before leaving. Doors and stairways are part of the scenery. Reach a shop or inn doorstep, then walk forward again to enter. Creatures are visible ahead. On the woodland trail, nearby creatures engage even when you approach from the side.</p><p><b>Keyboard:</b> W / Z or ↑ to move forward, S or ↓ to move backward, ← / → to turn, A / Q and D to step sideways. E to interact, M for the map. All actions also have touch controls.</p><h3>Fight</h3><p>Active party members attack automatically. Use their skills with the on-screen buttons or keys <b>1, 2 and 3</b>. Each encounter has one opponent at full size. Defeat it to clear the passage.</p><p><b>Space pauses combat.</b> Queue one skill per hero while paused. A new order replaces that hero’s previous order. MP is spent only when the action executes after resuming. Skills are separated by 0.65 seconds. Selecting a queued skill again cancels it.</p><h3>Read enemy intentions</h3><p>An amber enemy card signals an incoming attack. The targeted hero’s name turns amber. A blue underline means the party is guarded. Use Fracture or Frost Shard once the enemy starts winding up. The Warden can strike the entire party.</p><h3>Patrols</h3><p>Cleared sectors can receive new patrols after 20 seconds away and out of sight. Up to two patrols can return per campaign area. Bosses stay defeated. Returning patrols grant 10 shards and a small amount of XP.</p><h3>Survive</h3><p>HP and MP carry over between battles. Each new level restores ${LEVEL_UP_RECOVERY_PERCENT}% of maximum HP and MP, rounded down, to party members who are still standing. Healing tonics restore HP. Rest at the inn in Greyhaven or at Neris’s boathouse in Saltreach to refill both for 5 shards. The crypt spring restores the party once. Retreat returns you to the entrance with your current health. After defeat, you can resume the last saved checkpoint.</p><p class="fine">Music and sound effects can be adjusted in the menu.</p></div>`);}
 function openMenu(){showDialog('Expedition',`<div class="menu-stack"><p class="dialog-intro">${objective(game)}</p><p class="expedition-stats">${game.gold} shards · ${game.cleared.size} / ${game.campaign?CAMPAIGN_ENCOUNTERS.length:ENCOUNTERS.length} encounters cleared</p><button class="secondary" data-menu="check-update" id="check-update-button">Check for updates</button><p id="update-status" class="update-status" role="status" aria-live="polite"></p><button class="secondary" data-menu="update" id="update-button" hidden>Apply update</button><div class="sound-settings"><label class="sound-toggle">Mute all sound<input id="mute-setting" type="checkbox" ${audio.settings.muted?'checked':''}></label><label class="sound-slider">Music<input id="music-setting" type="range" min="0" max="100" value="${Math.round(audio.settings.music*100)}"></label><label class="sound-slider">Sound effects<input id="effects-setting" type="range" min="0" max="100" value="${Math.round(audio.settings.effects*100)}"></label></div><button class="secondary" data-menu="help">Field guide</button><button class="secondary" data-menu="title">Return to title</button>${game.phase==='combat'?'<button class="secondary" data-menu="ask-retreat">Retreat to the entrance</button>':''}<button class="secondary" data-menu="export">Export save</button><button class="secondary" data-menu="import">Import save</button><button class="secondary" data-menu="install" id="install-button" hidden>Install game</button><button class="danger-button" data-menu="new">New expedition</button><span class="fine">${GAME_TITLE} · ${(game.campaign?.stage??0)>=CISTERN_STAGE.arrived?'Chapter XIV':(game.campaign?.stage??0)>=HARBOUR_STAGE.arrived?'Chapter XIII':(game.campaign?.stage??0)>=ASSIZE_STAGE.arrived?'Chapter XII':(game.campaign?.stage??0)>=WEST_STAGE.arrived?'Chapter XI':(game.campaign?.stage??0)>=SKY_STAGE.arrived?'Chapter X':(game.campaign?.stage??0)>=MINT_STAGE.arrived?'Chapter IX':(game.campaign?.stage??0)>=CAPITAL_STAGE.arrived?'Chapter VIII':(game.campaign?.stage??0)>=ARCHIVE_STAGE.briefed?'Chapter VII':(game.campaign?.stage??0)>=MERIDIAN_STAGE.arrived?'Chapter VI':(game.campaign?.stage??0)>=WICKGLASS_STAGE.arrived?'Chapter V':(game.campaign?.stage??0)>=PILINGS_STAGE.arrived?'Chapter IV':(game.campaign?.stage??0)>=ESTUARY_STAGE.alone?'Chapter III':(game.campaign?.stage??0)>=ESTUARY_STAGE.trail?'Chapter II':'Chapter I'} · 2.15.0</span></div>`);if(installPrompt)$('install-button').hidden=false;if(waitingWorker)$('update-button').hidden=false;}
 
 app.addEventListener('click',event=>{
@@ -305,17 +314,26 @@ if('serviceWorker'in navigator&&import.meta.env.PROD){
 }
 function feedback(){
   for(const f of game.feedback){if(f.id<=lastFeedback)continue;lastFeedback=f.id;
-    if(f.kind==='hurt'){$('impact').classList.remove('flash');void $('impact').offsetWidth;$('impact').classList.add('flash');const hero=$(`hero-${f.hero}`);hero.classList.remove('hit');void hero.offsetWidth;hero.classList.add('hit');}
-    if(f.kind==='heal'&&f.hero!==undefined){const hero=$(`hero-${f.hero}`);hero.classList.remove('restored');void hero.offsetWidth;hero.classList.add('restored');}
-    audio.play(effects.spawn(f,game,camera));
+    const pulse=(element:HTMLElement,name:string)=>{
+      element.classList.remove(name);
+      void element.offsetWidth;
+      element.classList.add(name);
+    };
+    if(f.source!==undefined)pulse($(`hero-${f.source}`).querySelector<HTMLElement>('.portrait')!,'acting');
+    if(f.kind==='hurt'){
+      if(!f.guarded)pulse($('impact'),'flash');
+      pulse($(`hero-${f.hero}`),f.guarded?'blocked':'hit');
+    }
+    if(f.kind==='heal'&&f.hero!==undefined)pulse($(`hero-${f.hero}`),'restored');
+    audio.play(effects.spawn(f,game,camera,reducedMotion));
   }
 }
 function frame(now:number){
   const dt=Math.min(.1,Math.max(0,(now-lastTime)/1000));lastTime=now;
   if(started&&!dialog.open&&!document.hidden){tick(game,dt);if(!game.battle?.paused)renderTime+=dt;transition=Math.max(0,transition-dt);}
   const blend=1-Math.exp(-dt*17),destination=approach??game.position;camera.x+=(destination.x-camera.x)*blend;camera.y+=(destination.y-camera.y)*blend;
-  const foe=game.phase==='combat'&&game.battle?encounterDefinition(game.battle.encounter):undefined;const targetYaw=foe?Math.atan2(foe.y-game.position.y,foe.x-game.position.x):game.direction*Math.PI/2;let delta=targetYaw-camera.yaw;while(delta>Math.PI)delta-=Math.PI*2;while(delta<-Math.PI)delta+=Math.PI*2;camera.yaw+=delta*blend;
-  renderer.render(game,camera,renderTime);feedback();effects.tick(started&&!document.hidden&&!dialog.open&&!game.battle?.paused?dt*(game.phase==='combat'?(game.battle?.speed??1):1):0,reducedMotion);updateCaptions(now/1000);
+  const foe=(game.phase==='combat'||game.phase==='victory')&&game.battle?encounterDefinition(game.battle.encounter):undefined;const targetYaw=foe?Math.atan2(foe.y-game.position.y,foe.x-game.position.x):game.direction*Math.PI/2;let delta=targetYaw-camera.yaw;while(delta>Math.PI)delta-=Math.PI*2;while(delta<-Math.PI)delta+=Math.PI*2;camera.yaw+=delta*blend;
+  renderer.render(game,camera,renderTime,reducedMotion);feedback();effects.tick(started&&!document.hidden&&!dialog.open&&!game.battle?.paused?dt*(game.phase==='combat'?(game.battle?.speed??1):1):0,reducedMotion);updateCaptions(now/1000);
   if(now-lastUi>80){ui();lastUi=now;}
   if(renderer.error){showDialog('Graphics interrupted',`<p class="dialog-intro">${renderer.error}</p>`);return;}
   requestAnimationFrame(frame);

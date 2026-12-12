@@ -105,3 +105,32 @@ button.atlas-stop:after{content:'›';position:absolute;right:9px;top:calc(50% -
 .atlas summary{padding:13px 0;color:#e5c789;cursor:pointer}
 .atlas details div{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px}
 .atlas button:hover{border-color:#d6b780}
+
+/* Target, ward and delayed health loss share the existing portrait footprint. */
+.hero .hp{position:relative}
+.hero .hp b{position:absolute;inset:0 auto 0 0;background:#fbc484;transition:width .34s ease .19s}
+.hero .hp i{position:relative}
+.hero.wounded .hp i{background:linear-gradient(90deg,#ae423a,#f29162)}
+.hero.wounded .hp-value{color:#ffb6a1}
+#app[data-phase=combat] .hero.marked .hero-name strong{color:#ffc49c}
+#app[data-phase=combat] .hero.marked .portrait{border-color:#f6ab71;box-shadow:0 0 0 2px #b45231,0 0 12px #ec693459}
+#app[data-phase=combat] .hero.marked.urgent .portrait{border-color:#fff1b0;box-shadow:0 0 0 2px #f4734d,0 0 15px #f04227bd}
+#app[data-phase=combat] .hero.marked .portrait:after{
+  display:block;content:'';position:absolute;top:2px;left:50%;transform:translateX(-50%);
+  border:5px solid transparent;border-top:6px solid #ffac68;filter:drop-shadow(0 1px 1px #35130a)
+}
+#app[data-phase=combat] .hero.warded .portrait{box-shadow:0 0 0 2px #65b5cf,0 0 11px #8cd8e378}
+.hero.warded .hero-name strong{text-decoration:underline #86dae9 2px;text-underline-offset:2px}
+@keyframes hero-act{0%{filter:brightness(1.75);transform:translateY(-2px)}100%{filter:brightness(1);transform:none}}
+@keyframes hero-block{0%{background:#70d9ee66;box-shadow:0 0 12px #70c4df70}100%{background:transparent;box-shadow:none}}
+@media(prefers-reduced-motion:no-preference){
+ .portrait.acting{animation:hero-act .33s ease-out}
+ .hero.blocked{animation:hero-block .36s ease-out}
+}
+#app[data-paused=true] :is(.hero,.portrait,#impact){animation-play-state:paused}
+#floaters .floater{font:700 clamp(20px,3.8vh,34px)/1 Georgia,serif;letter-spacing:-.03em;white-space:nowrap;
+ text-shadow:0 2px 3px #041019,0 0 5px #05131e,0 0 12px #05131e}
+#floaters .floater.companion,#floaters .floater.guard,#floaters .floater.blocked{color:#abf2ff}
+#floaters .floater.break{color:#ffd184;font-size:clamp(23px,4.4vh,40px)}
+#floaters .floater.hurt:not(.blocked){color:#ffab97}
+#floaters .floater.heal{color:#b4ffbf}
