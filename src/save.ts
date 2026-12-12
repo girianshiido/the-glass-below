@@ -1,3 +1,4 @@
+import {HARBOUR_STAGE,beyondBoom} from './harbour-world.ts';
 import {ASSIZE_STAGE,assizeGateLocked} from './assize-world.ts';
 import {WEST_STAGE,westFlooded} from './west-weir.ts';
 import {SKY_DOME,SKY_STAGE} from './observatory-world.ts';
@@ -22,12 +23,16 @@ export function deserialize(raw:string):Game|null{
     const g=createGame();
     if(s.campaign!==undefined){
       const c=s.campaign,zones=Object.keys(REGION_WORLDS);
-      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>ASSIZE_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
+      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>HARBOUR_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
       if(!Array.isArray(c.roadCleared)||c.roadCleared.some((id:string)=>!ROAD_ENCOUNTERS.some(e=>e.id===id))||new Set(c.roadCleared).size!==c.roadCleared.length||!Array.isArray(c.visited)||c.visited.some((z:string)=>!zones.includes(z)))return null;
       if(!c.roadAwayAt||typeof c.roadAwayAt!=='object'||Array.isArray(c.roadAwayAt)||Object.entries(c.roadAwayAt).some(([id,t])=>!ROAD_ENCOUNTERS.some(e=>e.id===id)||typeof t!=='number'||!Number.isFinite(t)||t<0))return null;
       if(c.zone==='estuary'&&c.stage<ESTUARY_STAGE.trail||c.zone==='lockworks'&&c.stage<ESTUARY_STAGE.drained)return null;
       if(c.bellShortcut!==undefined&&typeof c.bellShortcut!=='boolean'||c.bellShortcut&&c.stage<ESTUARY_STAGE.mooring||c.stage>=ESTUARY_STAGE.alone&&!c.bellShortcut)return null;
       if(c.sluiceLoweredAt!==undefined&&(!Number.isFinite(c.sluiceLoweredAt)||c.sluiceLoweredAt<0||c.sluiceLoweredAt>s.playTime||c.stage<ESTUARY_STAGE.drained))return null;
+      const first=c.expedition?.firstBeacon;
+      if(first!==undefined&&(c.stage<HARBOUR_STAGE.arrived||!['east','west'].includes(first)))return null;
+      if(c.stage>=HARBOUR_STAGE.lit&&!first||c.stage<HARBOUR_STAGE.arrived&&c.expedition?.harbourWreck)return null;
+      if(c.zone==='harbour'&&(c.stage<HARBOUR_STAGE.arrived||beyondBoom(s.position)&&c.stage<HARBOUR_STAGE.lit))return null;
       if(c.zone==='assize'&&(c.stage<ASSIZE_STAGE.arrived||assizeGateLocked(c.expedition?.westEnding,s.position)))return null;
       if(c.stage<ASSIZE_STAGE.arrived&&c.expedition?.assizeCord)return null;
       if(c.zone==='westweir'&&(c.stage<WEST_STAGE.arrived||westFlooded(s.position)&&!c.expedition?.westDrained))return null;
@@ -101,6 +106,7 @@ export function deserialize(raw:string):Game|null{
     if(g.campaign&&g.campaign.stage>=MINT_STAGE.assayerDefeated&&!s.cleared.includes('mint-assayer'))return null;
     if(g.campaign&&g.campaign.stage>=SKY_STAGE.astronomerDefeated&&!s.cleared.includes('sky-astronomer'))return null;
     if(g.campaign&&g.campaign.stage>=WEST_STAGE.regentDefeated&&!s.cleared.includes('west-regent'))return null;
+    if(g.campaign&&(g.campaign.stage>=HARBOUR_STAGE.clear)!==s.cleared.includes('harbour-wyrm'))return null;
     if(g.campaign&&g.campaign.stage>=ASSIZE_STAGE.marshalDefeated&&!s.cleared.includes('assize-marshal'))return null;
     if(!Array.isArray(s.seen)||s.seen.length>WIDTH*HEIGHT||s.seen.some((v:unknown)=>typeof v!=='string'||!/^\d+,\d+$/.test(v)||v.split(',').some((n,i)=>+n>=(i===0?WIDTH:HEIGHT))))return null;
     if(!Number.isFinite(s.gold)||s.gold<0||!Number.isFinite(s.playTime)||s.playTime<0)return null;

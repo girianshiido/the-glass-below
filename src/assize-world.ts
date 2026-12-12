@@ -1,3 +1,4 @@
+import {COURT_QUAY,HARBOUR_ENTRY} from './harbour-world.ts';
 import {roomMap} from './expedition-world.ts';
 import {WEST_ASSIZE_DOOR} from './west-weir.ts';
 import type {RegionWorld} from './region-world.ts';
@@ -29,6 +30,7 @@ export const ASSIZE:RegionWorld={
     [13,2,1,8],[13,4,8,1],[15,4,1,9],[14,11,3,3],[20,1,8,7],
   ]),
   passages:[
+    {id:'court-quay',...COURT_QUAY,to:'harbour',spawn:HARBOUR_ENTRY,direction:1,exitDirection:1,label:'Walk down to the harbour'},
     {id:'assize-return',...ASSIZE_ENTRY,to:'westweir',spawn:{...WEST_ASSIZE_DOOR},direction:2,exitDirection:2,label:'Return to the West Weir'},
   ],
   encounters:[

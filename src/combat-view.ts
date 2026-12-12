@@ -7,7 +7,7 @@ export interface CombatInsets {top:number;bottom:number}
 export interface CreatureLayout {scale:number;shiftY:number;bottom:number;top:number;maxHeight:number;maxWidth:number}
 export const DEFAULT_INSETS:CombatInsets={top:72,bottom:100};
 const HEIGHTS:Record<CreatureKind,number>={scavenger:1.55,wraith:2.05,sentinel:2.45,
-  hound:1.38,newt:1.47,moth:2.04,quill:2.15,magistrate:2.64,scarab:1.55,scrip:2.15,assayer:2.7,crescent:1.55,armillary:2.08,astronomer:2.71,lamprey:1.75,shellback:1.67,regent:2.84,kite:1.9,effigy:1.98,marshal:2.85};
+  hound:1.38,newt:1.47,moth:2.04,quill:2.15,magistrate:2.64,scarab:1.55,scrip:2.15,assayer:2.7,crescent:1.55,armillary:2.08,astronomer:2.71,lamprey:1.75,shellback:1.67,regent:2.84,kite:1.9,effigy:1.98,marshal:2.85,reef:1.55,veil:2.15,wyrm:2.95};
 const FRAME_GROUPS=Object.fromEntries(CREATURE_ATLASES.flatMap(({frames,size},atlas)=>
   Object.entries(frames).map(([kind,rects])=>[kind,{atlas,size,rects}]))) as Record<CreatureKind,{
     atlas:number;size:readonly [number,number];rects:readonly SpriteRect[];

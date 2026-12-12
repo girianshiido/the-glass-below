@@ -1,3 +1,4 @@
+import {BEACON_OFFSET,HARBOUR,HARBOUR_FIXTURES,HOME_GATE} from './harbour-world.ts';
 import {ASSIZE_ENTRY,ASSIZE_FIXTURES,assizeTerrace} from './assize-world.ts';
 import {WEST_ENTRY,WEST_FIXTURES,WEST_FLOOD_GATE} from './west-weir.ts';
 import {SKY_DOME,SKY_ENTRY,SKY_FIXTURES,observatoryTerrace} from './observatory-world.ts';
@@ -45,12 +46,12 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   const meridianTerrace=zone==='meridian'&&!insideMeridian({x,y});
   const capitalStreet=zone==='capital'&&!capitalCovered({x,y});
   const terrace=zone==='observatory'&&observatoryTerrace({x,y})||zone==='assize'&&assizeTerrace({x,y});
-  const indoors=!w.outdoor||(zone==='observatory'||zone==='assize')&&!terrace||zone==='capital'&&!capitalStreet||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
+  const indoors=zone==='harbour'&&y<6||!w.outdoor||(zone==='observatory'||zone==='assize')&&!terrace||zone==='capital'&&!capitalStreet||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
   const glassworksHall=zone==='glassworks'&&x>0&&x<width-1&&y>0&&y<height-1;
   // A blocked furnace or pillar tile still has a ceiling above it.
   if(indoors&&(walkable||glassworksHall))quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
   if(!walkable&&!(zone==='village'&&VILLAGE_DETAILS.some(([px,py])=>px===x&&py===y)))continue;
-  const ground=terrace?cutstone:capitalStreet?cobble:meridianTerrace?cutstone:pilingsBank||wickglassBank?(x<4?wood:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
+  const ground=zone==='harbour'?(y<=9?cobble:wood):terrace?cutstone:capitalStreet?cobble:meridianTerrace?cutstone:pilingsBank||wickglassBank?(x<4?wood:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
   if(terrace){
     if(regionWall(zone,x-1,y))box(fieldstone,l,0,y*CELL,.25,.78,CELL);
     if(regionWall(zone,x+1,y))box(fieldstone,r,0,y*CELL,.25,.78,CELL);
@@ -91,6 +92,14 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   for(const x of [0,maxX])for(const z of [0,maxZ])cylinder(fieldstone,x,z,0,.54,2.35,10);
   for(const side of [-1,1]){const z=gz+side*(CELL/2+.2);box(fieldstone,maxX,0,z,1,3.35,.7);box(fieldstone,maxX,3.35,z,1.12,.18,.86);}box(wood,maxX,3.25,gz,.45,.3,3.8);
   fountain(cutstone,water);
+  const carriageX=HOME_GATE.x*CELL;
+  for(const side of [-1,1]){
+    box(wood,carriageX+side*.56,0,maxZ-.35,1.1,2.38,.22);
+    box(cutstone,carriageX+side*1.22,0,maxZ-.35,.25,2.68,.64);
+    for(const y of [.35,1.84])box(metal,carriageX+side*.56,y,maxZ-.5,1.08,.1,.09);
+  }
+  box(cutstone,carriageX,2.39,maxZ-.35,2.95,.32,.78);
+  box(ember,carriageX,2.54,maxZ-.78,.22,.34,.19);
   const ax=GREYHAVEN_ARCHIVE.x*CELL,az=(GREYHAVEN_ARCHIVE.y-.5)*CELL;
   for(const off of [-.79,.79])box(cutstone,ax+off,0,az+.18,.22,2.38,.36);
   box(cutstone,ax,2.27,az+.19,1.81,.28,.48);
@@ -155,6 +164,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='observatory')observatoryArchitecture(groups);
  if(zone==='westweir')westArchitecture(groups);
  if(zone==='assize')assizeArchitecture(groups);
+ if(zone==='harbour')harbourArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -1130,5 +1140,107 @@ function warehouseArchitecture(groups:Record<Material,number[]>){
     box(wood,x*CELL-.9,0,y*CELL+.88,.21,5.5,.21);
     box(fieldstone,x*CELL-.9,0,y*CELL+.88,.41,.42,.41);
     box(wood,x*CELL,4.87,y*CELL+.88,CELL,.18,.3);
+  }
+}
+
+function harbourArchitecture(groups:Record<Material,number[]>){
+  const {wood,metal,sea,fieldstone,cutstone,mountain,ember,roof,brick,glass}=groups;
+  const centre=12*CELL;
+  quad(sea,[-140,-.8,15],[195,-.8,15],[195,-.8,184],[-140,-.8,184],[0,1,0],[0,0,66,34]);
+  // Layer two irregular ridgelines beyond the shipping channel.
+  for(const band of [0,1]){
+    const ridge=(i:number,base:boolean):Vec=>{
+      const a=i*Math.PI/96,r=79+band*32+5*Math.sin(i*2.7);
+      const h=4+band*6+4*Math.sin(a*7+band)+2*Math.cos(i*.63)+1.2*Math.sin(i*4.8);
+      return [centre+r*Math.cos(a),base?-4:h,25+r*Math.sin(a)];
+    };
+    for(let i=0;i<96;i++){
+      quad(mountain,ridge(i,true),ridge(i+1,true),ridge(i+1,false),ridge(i,false),[-Math.cos(i*.033),.17,-Math.sin(i*.033)]);
+    }
+  }
+  // Arched entrance and the sea-facing retaining wall under the court.
+  for(const edge of [-.5,5.5]){
+    for(const s of [-1,1])box(cutstone,centre+s*1.19,0,edge*CELL,.25,3.2,.46);
+    box(cutstone,centre,3.08,edge*CELL,CELL,.28,.48);
+    box(fieldstone,centre,3.36,edge*CELL,CELL,1.84,.29);
+  }
+  for(const s of [-1,1]){
+    box(fieldstone,centre+s*(29+CELL/2),-1.6,5.33*CELL,58,7,.81);
+    for(let i=0;i<9;i++){
+      const x=centre+s*(2.15+i*5.9),z=5.56*CELL;
+      box(cutstone,x,-1.3,z,.7,7,.63);
+      box(cutstone,x,5.47,z,.95,.25,.96);
+      box(glass,x+s*2.85,2.65,z-.16,1.23,1.76,.08);
+      box(wood,x+s*2.85,2.62,z-.08,.09,1.82,.12);
+    }
+    for(const dx of [6,14]){
+      const x=centre+s*dx*CELL;
+      cylinder(brick,x,11,-.8,3.16,9,12);
+      ring(cutstone,x,11,7.88,3.42,3.07,.42);
+      cone(roof,x,11,8.3,3.65,4.7,12);
+    }
+  }
+  for(const y of [1,4]){
+    box(metal,centre+1.14,1.7,y*CELL,.22,.71,.22);
+    box(ember,centre+1.10,2.1,y*CELL,.21,.23,.25);
+  }
+  // Keep the seaward view open and outline each walkable edge with piles.
+  HARBOUR.map.forEach((row,y)=>[...row].forEach((tile,x)=>{
+    if(tile!=='.'||y<6)return;
+    const px=x*CELL,pz=y*CELL;
+    box(y<=9?fieldstone:wood,px,y<=9?-1.25:-.23,pz,CELL,y<=9?1.24:.22,CELL);
+    for(const [dx,dy] of DIRECTIONS){
+      if(!regionWall('harbour',x+dx,y+dy)||x===12&&y===22&&dy===1)continue;
+      const ex=px+dx*1.24,ez=pz+dy*1.24;
+      box(wood,ex,.47,ez,dx?.1:CELL,.1,dy?.1:CELL);
+      box(wood,ex,-1.4,ez,.2,2.15,.2);
+      box(metal,ex,.61,ez,.22,.081,.22);
+    }
+  }));
+  for(const side of ['west','east'] as const){
+    const beacon=HARBOUR_FIXTURES[`harbour-${side}`];
+    const x=beacon.x*CELL,z=(beacon.y+BEACON_OFFSET)*CELL;
+    for(let tier=0;tier<4;tier++){
+      cylinder(tier===2?brick:cutstone,x,z,-1.4+1.45*tier,1.86-tier*.08,1.46,14);
+    }
+    const front=z-1.82;
+    box(wood,x,.02,front,.97,2.13,.14);
+    box(metal,x,1.74,front-.1,1.04,.08,.08);
+    box(metal,x+.32,.94,front-.1,.12,.15,.12);
+    for(const s of [-1,1])box(fieldstone,x+s*.59,0,front,.23,2.26,.33);
+    box(cutstone,x,2.14,front,1.55,.29,.45);
+    box(glass,x,2.89,z-1.7,.64,.74,.09);
+    box(wood,x,2.89,z-1.78,.055,.74,.06);
+    for(const y of [.43,3.87,4.34])ring(cutstone,x,z,y,2.02,1.7,.19);
+    cylinder(metal,x,z,4.51,1.46,.21,12);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      cylinder(metal,x+1.22*Math.cos(a),z+1.22*Math.sin(a),4.6,.068,1.94,6);
+    }
+    cone(roof,x,z,6.51,1.88,1.74,8);
+    cylinder(metal,x,z,8.13,.052,.83,6);
+    // Brass striker in reach on the platform.
+    const bx=x+(side==='west'?-.36:.36),bz=beacon.y*CELL+1.02;
+    cylinder(metal,bx,bz,.01,.23,.89,8);
+    cylinder(cutstone,bx,bz,.9,.36,.15,8);
+    cylinder(ember,bx,bz,1.06,.13,.23,8);
+    ring(metal,bx,bz,1.27,.28,.2,.08);
+    for(const s of [-1,1])box(metal,bx+s*.2,1.03,bz,.04,.27,.04);
+  }
+  const hut=HARBOUR_FIXTURES['harbour-rest'],hx=hut.x*CELL,hz=hut.y*CELL;
+  for(const dx of [-1,1])for(const dz of [-1,1])box(wood,hx+dx,0,hz+dz,.14,2.48,.14);
+  cone(roof,hx,hz,2.46,2.13,1.06,4);
+  box(wood,hx-.86,0,hz,.35,.46,1.7);
+  box(ember,hx-.86,.46,hz,.19,.3,.19);
+  const wreck=HARBOUR_FIXTURES['harbour-wreck'];
+  for(let i=-5;i<=5;i++){
+    const x=wreck.x*CELL+i*.42;
+    box(wood,x,-1.2,wreck.y*CELL+2.35,.4,1.65+.38*Math.cos(i*4),1.3-i*i*.04);
+  }
+  box(wood,wreck.x*CELL,.02,wreck.y*CELL+.72,.77,.44,.47);
+  box(metal,wreck.x*CELL,.46,wreck.y*CELL+.72,.8,.08,.51);
+  for(const s of [-1,1]){
+    box(wood,centre+s*1.15,-1,15.5*CELL,.22,4.12,.28);
+    box(ember,centre+s*1.15,3.12,15.5*CELL,.18,.27,.18);
   }
 }

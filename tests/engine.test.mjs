@@ -1,3 +1,4 @@
+import {HARBOUR_STAGE} from '../src/harbour-world.ts';
 import {ASSIZE_STAGE} from '../src/assize-world.ts';
 import {WEST_STAGE} from '../src/west-weir.ts';
 import {SKY_STAGE} from '../src/observatory-world.ts';
@@ -124,16 +125,18 @@ test('A complete expedition works through real movements, encounters, key, gate 
  go(EXIT);assert(g.cleared.has('guardian'));assert.equal(g.phase,'complete');assert(deserialize(serialize(g)));
 });
 
-for(const [id,zone,stage,level] of [
+for(const [id,zone,stage,level,firstBeacon] of [
  ['capital-magistrate','capital',CAPITAL_STAGE.arrived,12],
  ['mint-assayer','mint',MINT_STAGE.arrived,15],
  ['sky-astronomer','observatory',SKY_STAGE.arrived,17],
  ['west-regent','westweir',WEST_STAGE.arrived,18],
  ['assize-marshal','assize',ASSIZE_STAGE.arrived,19],
-])test(`${id} rewards counterplay at the chapter’s level`,()=>{
+ ['harbour-wyrm','harbour',HARBOUR_STAGE.lit,20,'west'],
+ ['harbour-wyrm','harbour',HARBOUR_STAGE.lit,20,'east'],
+])test(`${id} ${firstBeacon??''} rewards counterplay at the chapter’s level`,()=>{
  function fight(react){
   const g=setupCampaign(createGame());
-  Object.assign(g.campaign,{zone,stage,recruited:true,level,weapon:'tempered',armor:'warden'});
+  Object.assign(g.campaign,{zone,stage,expedition:{firstBeacon},recruited:true,level,weapon:'tempered',armor:'warden'});
   refreshStats(g);
   for(const hero of g.heroes){hero.hp=hero.maxHp;hero.mp=hero.maxMp;}
   beginBattle(g,encounterDefinition(id));
@@ -180,5 +183,18 @@ test('Disconnecting the auxiliary cord makes the Marshal’s toll interruptible'
    assert.equal(strike.interruptible,disconnected);
    assert(useSkill(g,'fracture'));
    assert.equal(enemy.windup===0,disconnected);
+ }
+});
+
+test('The first crew protects against either the wave or the mana drain',()=>{
+ for(const firstBeacon of ['west','east']){
+   const g=setupCampaign(createGame());
+   Object.assign(g.campaign,{zone:'harbour',stage:HARBOUR_STAGE.lit,expedition:{firstBeacon}});
+   assert(beginBattle(g,encounterDefinition('harbour-wyrm')));
+   const enemy=g.battle.enemies[0];
+   enemy.attackCount=1;
+   assert.equal(enemyStrike(enemy).multiplier,firstBeacon==='west'?.75:1.28);
+   enemy.attackCount=3;
+   assert.equal(enemyStrike(enemy).manaDrain,firstBeacon==='east'?0:19);
  }
 });

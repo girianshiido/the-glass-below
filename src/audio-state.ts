@@ -15,7 +15,7 @@ export function musicScene(g:Game,started:boolean):MusicScene|null{
   if(!started)return g.campaign?'title':null;
   if(g.phase==='explore'&&g.campaign?.zone==='meridian'&&!insideMeridian(g.position))return 'estuary';
   if(g.phase==='explore'&&g.campaign?.zone==='wickglass'&&!insideWickglassFoundry(g.position))return 'village';
-  if(g.phase==='explore'&&(g.campaign?.zone==='estuary'||g.campaign?.zone==='river'&&!insideRiverArchive(g.position)||g.campaign?.zone==='pilings'&&!insidePilingsStation(g.position)))return 'estuary';
+  if(g.phase==='explore'&&(g.campaign?.zone==='harbour'||g.campaign?.zone==='estuary'||g.campaign?.zone==='river'&&!insideRiverArchive(g.position)||g.campaign?.zone==='pilings'&&!insidePilingsStation(g.position)))return 'estuary';
   if(g.phase==='explore')return g.campaign?.zone==='village'?'village':g.campaign?.zone==='road'?'road':'level';
   if(g.phase==='combat')return g.battle?.enemies.some(e=>isBoss(e.kind))?'boss':'combat';
   return null;

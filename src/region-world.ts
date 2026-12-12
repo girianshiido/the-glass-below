@@ -1,3 +1,4 @@
+import {HARBOUR,HARBOUR_ENTRY,HARBOUR_STAGE,HARBOUR_FIXTURES,COURT_QUAY,HOME_GATE,LANDING,beyondBoom} from './harbour-world.ts';
 import {ASSIZE,ASSIZE_ENTRY,ASSIZE_FIXTURES,ASSIZE_STAGE,assizeGateLocked} from './assize-world.ts';
 import {WEST_WEIR,WEST_ASSIZE_DOOR,WEST_ENTRY,WEST_FIXTURES,WEST_STAGE,westFlooded} from './west-weir.ts';
 import {OBSERVATORY,SKY_DOME,SKY_ENTRY,SKY_FIXTURES,SKY_STAGE,SKY_WEIR_DOOR} from './observatory-world.ts';
@@ -44,11 +45,11 @@ rect(crypt,11,10,7,3,'.');
 for(let x=11;x<=16;x++){crypt[9][x]='#';crypt[13][x]='#';}for(let y=10;y<=13;y++)crypt[y][10]='#'; // The northern copper gate is the only entrance to the great hall.
 const finish=(m:string[][])=>m.map(r=>r.join(''));
 export const REGION_WORLDS:Record<Zone,RegionWorld>={
- village:{zone:'village',map:finish(village),spawn:{x:10,y:11},direction:3,buildings,residents:[{id:'elara',name:'Elder Elara',frame:0,x:9,y:6}],entrances:[{id:'inn',x:4,y:8,direction:3},{id:'shop',x:16,y:11,direction:3}],passages:[{id:'greyhaven-archive',...GREYHAVEN_ARCHIVE,to:'rootarchive',spawn:{x:2,y:ARCHIVE_ENTRY.y},direction:0,exitDirection:3,label:'Descend to the Root Archive'},{id:'pine-gate',x:20,y:8,to:'road',spawn:{x:0,y:10},direction:0,label:'Old Pine Road'}],encounters:[],ceiling:0,outdoor:true},
+ village:{zone:'village',map:finish(village),spawn:{x:10,y:11},direction:3,buildings,residents:[{id:'elara',name:'Elder Elara',frame:0,x:9,y:6}],entrances:[{id:'inn',x:4,y:8,direction:3},{id:'shop',x:16,y:11,direction:3}],passages:[{id:'home-harbour',...HOME_GATE,to:'harbour',spawn:LANDING,direction:3,exitDirection:1,label:'Return to the harbour'},{id:'greyhaven-archive',...GREYHAVEN_ARCHIVE,to:'rootarchive',spawn:{x:2,y:ARCHIVE_ENTRY.y},direction:0,exitDirection:3,label:'Descend to the Root Archive'},{id:'pine-gate',x:20,y:8,to:'road',spawn:{x:0,y:10},direction:0,label:'Old Pine Road'}],encounters:[],ceiling:0,outdoor:true},
  road:{zone:'road',map:finish(road),spawn:{x:1,y:10},direction:0,buildings:[],residents:[],entrances:[],passages:[{id:'village-return',x:0,y:10,to:'village',spawn:{x:20,y:8},direction:2,label:'Greyhaven'},{id:'glassworks-door',x:24,y:6,to:'glassworks',spawn:{x:11,y:16},direction:3,label:'Enter the glassworks'},{id:'coastal-crossing',...ROAD_TO_ESTUARY,to:'estuary',spawn:ESTUARY_LINK,direction:0,label:'Follow the causeway to Saltreach'}],encounters:[{id:'road-shards',x:6,y:10,kind:'scavenger'},{id:'road-hollow',x:13,y:8,kind:'scavenger'},{id:'road-lantern',x:20,y:6,kind:'wraith'},{id:'pine-root',x:9,y:10,kind:'hound'},{id:'pine-bend',x:17,y:6,kind:'scavenger'}],ceiling:0,outdoor:true},
  glassworks:{zone:'glassworks',map:finish(works),spawn:{x:11,y:16},direction:3,buildings:[],residents:[{id:'lys',name:'Lys',frame:3,x:18,y:3}],entrances:[],passages:[{id:'works-return',x:11,y:18,to:'road',spawn:{x:23,y:6},direction:2,label:'Old Pine Road'},{id:'annealing-door',...ANNEALING_DOOR,exitDirection:2,to:'annealing',spawn:ANNEALING_RETURN,direction:3,label:'Enter the annealing wing'},{id:'annealing-shortcut',...SERVICE_DOOR,exitDirection:2,to:'annealing',spawn:ANNEALING_SERVICE,direction:3,label:'Enter the annealing wing by the service passage'},{id:'crypt-stairs',x:19,y:0,to:'crypts',spawn:{x:1,y:1},direction:0,label:'Descend into the crypts'}],encounters:[{id:'furnace',kind:'wraith',x:11,y:7},{id:'kiln-crawler',kind:'scavenger',x:7,y:10},{id:'loading-bay',kind:'wraith',x:20,y:10}],ceiling:6.5,outdoor:false},
  crypts:{zone:'crypts',map:finish(crypt),spawn:{x:1,y:1},direction:0,buildings:[],residents:[],entrances:[],passages:[{id:'crypt-return',x:1,y:1,to:'glassworks',spawn:{x:19,y:1},direction:1,label:'Climb to the glassworks'},{id:'warden-stairs',x:17,y:13,to:'glassworks',spawn:{x:19,y:1},direction:1,label:'Climb to the glassworks'}],encounters:OLD_ENCOUNTERS.map(e=>({...e})),ceiling:4.3,outdoor:false},
- estuary:ESTUARY, lockworks:LOCKWORKS, annealing:ANNEALING, warehouse:WAREHOUSE, river:RIVER, pilings:PILINGS, wickglass:WICKGLASS, meridian:MERIDIAN,rootarchive:ROOT_ARCHIVE,capital:CAPITAL,mint:MINT,observatory:OBSERVATORY,westweir:WEST_WEIR,assize:ASSIZE,
+ estuary:ESTUARY, lockworks:LOCKWORKS, annealing:ANNEALING, warehouse:WAREHOUSE, river:RIVER, pilings:PILINGS, wickglass:WICKGLASS, meridian:MERIDIAN,rootarchive:ROOT_ARCHIVE,capital:CAPITAL,mint:MINT,observatory:OBSERVATORY,westweir:WEST_WEIR,assize:ASSIZE,harbour:HARBOUR,
 };
 export function regionOf(g:Game){return REGION_WORLDS[g.campaign?.zone??'crypts'];}
 export function regionWall(zone:Zone,x:number,y:number){return REGION_WORLDS[zone].map[y]?.[x]!=='.';}
@@ -63,6 +64,7 @@ export function regionObstacle(g:Game,point:Point):string|undefined {
     return point.y===7?'The procession gate needs a seal from the night register.':'Water fills the service tunnel. Find the sluice release.';
   if(zone==='meridian'&&insideMeridian(point)&&g.campaign!.stage<MERIDIAN_STAGE.aligned)
     return 'The three resonators must sound in the order on the keeper’s inscription.';
+  if(zone==='harbour'&&beyondBoom(point)&&g.campaign!.stage<HARBOUR_STAGE.lit)return 'The harbour boom is down. Light both beacons.';
   if(zone==='assize'&&assizeGateLocked(g.campaign!.expedition?.westEnding,point))return 'The other route is open. Lys is waiting by the stair.';
   if(zone==='westweir'&&westFlooded(point)&&!g.campaign!.expedition?.westDrained)return 'The lower gallery is flooded. Find the pump valve north of the conduit.';
   if(zone==='observatory'&&point.x===SKY_DOME.x&&point.y===SKY_DOME.y&&!g.campaign!.expedition?.skyLens)
@@ -90,7 +92,7 @@ function activeResidents(g:Game){return regionOf(g).residents.filter(n=>!(n.id==
 export function nearbyResident(g:Game,origin:Point=g.position){if(!g.campaign||g.phase!=='explore')return;return activeResidents(g).find(n=>withinReach(g,origin,n));}
 /** One final, short approach lets the player reach a person without occupying their cell. */
 export function residentApproach(g:Game,relative=0):Point|undefined{if(!g.campaign||g.phase!=='explore')return;const[dx,dy]=DIRECTIONS[(g.direction+relative+4)%4],n=activeResidents(g).find(n=>n.x===g.position.x+dx&&n.y===g.position.y+dy);if(!n||!regionSight(g.campaign.zone,g.position,n,g.gateOpen))return;return{x:n.x-dx*RESIDENT_STOP_DISTANCE/CELL_METRES,y:n.y-dy*RESIDENT_STOP_DISTANCE/CELL_METRES};}
-export function nearbyPassage(g:Game){if(!g.campaign||g.phase!=='explore')return undefined;return regionOf(g).passages.find(p=>Math.abs(p.x-g.position.x)+Math.abs(p.y-g.position.y)<=1);}
+export function nearbyPassage(g:Game){if(!g.campaign||g.phase!=='explore')return undefined;return regionOf(g).passages.find(p=>(p.id!=='home-harbour'||g.campaign!.stage>=HARBOUR_STAGE.home)&&Math.abs(p.x-g.position.x)+Math.abs(p.y-g.position.y)<=1);}
 export function passageLocked(g:Game,p:Passage){
   const c=g.campaign;
   if(!c)return false;
@@ -104,6 +106,9 @@ export function passageLocked(g:Game,p:Passage){
   if(p.id==='coastal-crossing')return !coastalGateOpen(g);
   if(p.id==='lock-stairs')return !lowWater(g);
   if(p.id==='bell-stairs')return c.stage<ESTUARY_STAGE.mooring;
+  if(p.id==='court-quay')return c.stage<ASSIZE_STAGE.complete;
+  if(p.id==='harbour-home')return c.stage<HARBOUR_STAGE.clear;
+  if(p.id==='home-harbour')return c.stage<HARBOUR_STAGE.home;
   if(p.id==='west-assize')return c.stage<WEST_STAGE.complete;
   if(p.id==='sky-west')return c.stage<SKY_STAGE.complete;
   if(p.id==='mint-observatory')return c.stage<MINT_STAGE.complete;
@@ -138,6 +143,9 @@ export function passageHint(g:Game,p:Passage){
     'lock-stairs':'Water covers the lower stairs.',
     'bell-stairs':'The Keeper is still guarding the tower stairs.',
     'bell-shortcut':cShortcutMessage(g),
+    'court-quay':'Lift the emergency order at the east bench first.',
+    'harbour-home':'Clear the south pier before sailing.',
+    'home-harbour':'The south gate is closed.',
     'west-assize':'Open the final register before taking the court stair.',
     'sky-west':'Release the borrowed years to open the conduit hatch.',
     'mint-observatory':'Release the crucible clamp before opening the observatory door.',
@@ -165,6 +173,11 @@ export function nearbyFixture(g:Game,origin:Point=g.position){
       // Records can still be read after the first discovery.
       if((id==='westBurner'||id==='eastBurner'||id==='lantern')&&p?.[id])return;
       return {id,label:fixture.label};
+    }
+  }
+  if(c.zone==='harbour'){
+    for(const [id,fixture] of Object.entries(HARBOUR_FIXTURES)){
+      if(fixture.x===x&&fixture.y===y)return {id,label:fixture.label};
     }
   }
   if(c.zone==='assize'){
@@ -280,6 +293,10 @@ export function regionOffset(zone:Zone):Point{
   if(zone==='estuary')return ESTUARY_OFFSET;
   if(zone==='annealing')return ANNEALING_OFFSET;
   if(zone==='capital')return {x:ARCHIVE_EXIT.x+1-CAPITAL_ENTRY.x,y:ARCHIVE_EXIT.y-CAPITAL_ENTRY.y};
+  if(zone==='harbour'){
+    const court=regionOffset('assize');
+    return {x:court.x+COURT_QUAY.x-HARBOUR_ENTRY.x,y:court.y+COURT_QUAY.y+1-HARBOUR_ENTRY.y};
+  }
   if(zone==='assize'){
     const west=regionOffset('westweir');
     return {x:west.x+WEST_ASSIZE_DOOR.x+1-ASSIZE_ENTRY.x,y:west.y+WEST_ASSIZE_DOOR.y-ASSIZE_ENTRY.y};
@@ -318,7 +335,8 @@ export function rebaseRegionView(from:Zone,to:Zone,view:Point&{yaw:number}){
 }
 export function sharedOutdoors(a:Zone,b:Zone){return isCoastalOutdoor(a)&&isCoastalOutdoor(b);}
 export function sharedScene(a:Zone,b:Zone){
-  return sharedOutdoors(a,b)||isGlassworksInterior(a)&&isGlassworksInterior(b)
+  return a==='assize'&&b==='harbour'||a==='harbour'&&b==='assize'
+    ||sharedOutdoors(a,b)||isGlassworksInterior(a)&&isGlassworksInterior(b)
     ||(a==='rootarchive'&&b==='capital'||a==='capital'&&b==='rootarchive'||a==='mint'&&b==='capital'||a==='capital'&&b==='mint'||a==='mint'&&b==='observatory'||a==='observatory'&&b==='mint'||a==='westweir'&&b==='observatory'||a==='observatory'&&b==='westweir'||a==='westweir'&&b==='assize'||a==='assize'&&b==='westweir');
 }
 /** The visible door sits just inside the front edge of its doorstep cell. */
@@ -343,6 +361,7 @@ export function encounterPresent(g:Game,id:string){
     const encounter=PILINGS.encounters.find(e=>e.id===id);
     if(encounter&&insidePilingsStation(encounter)&&!pilingsGateOpen(g))return false;
   }
+  if(id==='harbour-wyrm'&&stage<HARBOUR_STAGE.lit)return false;
   if(id==='tide-stray'&&stage<ESTUARY_STAGE.alone)return false;
   return !g.cleared.has(id)||g.roaming.has(id);
 }

@@ -1,3 +1,4 @@
+import {HARBOUR_STAGE,beaconLit} from './harbour-world.ts';
 import {ASSIZE_STAGE} from './assize-world.ts';
 import {WEST_STAGE} from './west-weir.ts';
 import {SKY_STAGE} from './observatory-world.ts';
@@ -14,7 +15,7 @@ import type {Sound} from './audio-state.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory',westweir:'The West Weir',assize:'The Last Assize'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory',westweir:'The West Weir',assize:'The Last Assize',harbour:'Gullhook Harbour'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
@@ -170,6 +171,46 @@ export class ChapterUI{
      +'<button class="primary" data-chapter="meridian-return-memory">Give up the power</button><button class="secondary" data-chapter="meridian-keep">Keep carrying the names</button>');
    return;
  }
+ if(action==='harbour-rest'){
+   this.show('Chapter XIII · The Lantern Run',
+     this.dialogue('N','“Two boats out there. My father’s old tug to the west, a skiff full of glassworkers to the east. Those lights in the water are the wyrm’s eyes. They’ll steer straight for them.”')
+     +this.dialogue('K','“The outer span still stands. We can reach both lights without coming back through here.”')
+     +'<p class="fine">The first boat in can help. The tug will break the wave. The glassworkers can shield your MP.</p>'+this.restOption());
+   return;
+ }
+ if(action==='harbour-west'||action==='harbour-east'){
+   const west=action==='harbour-west',side=west?'west':'east';
+   const lit=beaconLit(side,c.expedition?.firstBeacon,c.stage);
+   if(!lit){
+     this.show(west?'West beacon':'East beacon',
+       this.dialogue('N',west?'“The tug’s still towing a breakwater net. Bring her in first and she’ll take the worst of the wave.”':'“The glassworkers know how to turn the black tide. Bring them in first and it won’t drain our magic.”')
+       +'<p class="reward-line">'+(c.expedition?.firstBeacon?'The second light will open the south pier.':west?'West first · Weaker Keelbreaker':'East first · No MP drain from Black Tide')+'</p>'
+       +'<button class="primary" data-chapter="light-'+side+'">Light the beacon</button><button class="secondary" data-chapter="walk">Leave it dark</button>');
+     return;
+   }
+   this.show('The beacon',this.dialogue('N','“That crew is safe.”')+'<p class="fine">'+campaignObjective(g)+'</p>');
+   return;
+ }
+ if(action==='light-west'||action==='light-east'){
+   const west=action==='light-west';
+   if(!campaignAction(g,west?'harbour-west':'harbour-east'))return;
+   this.play('gate');this.changed();
+   this.show('The Lantern Run',
+     '<p class="dialog-intro">'+(west?'A rusty tug answers with two short blasts. On the wheelhouse roof, a boy waves a coat twice his size.':'The skiff turns into the channel. The glassworkers raise their mirrors one by one until the whole boat shines.')+'</p>'
+     +(c.stage===HARBOUR_STAGE.lit?this.dialogue('N','“Both crews are in. They’ve lifted the boom. Look at the end of the south pier, Kael. It’s coming up.”'):'')
+     +'<button class="primary" data-chapter="walk">Back to the pier</button>');
+   return;
+ }
+ if(action==='harbour-wreck'){
+   const found=campaignAction(g,action);
+   if(found){this.play('reward');this.changed();}
+   this.show('The wreck of the Linnet',
+     '<p class="dialog-intro">Inside a tobacco tin lies a child’s drawing of a red tug. A little girl stands on the roof, waving a coat twice her size.</p>'
+     +this.dialogue('N','“That was my first crossing. Father always said he’d lost this.”')
+     +(found?'<p class="reward-line">Drawing recovered · +35 shards · +155 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the wreck</button>');
+   return;
+ }
  if(action==='assize-lys'){
    this.show('Chapter XII · The Last Assize',
      this.dialogue('L',c.expedition?.westEnding==='record'
@@ -201,6 +242,7 @@ export class ChapterUI{
        ?'“They kept your signed account with the case. The families can speak for themselves when they’re ready.”'
        :'“The families have their pages. The clerks opened the hearing on the strength of the Marshal’s own order.”')
      +(c.expedition?.westCovenant?this.dialogue('K','“The original covenant is with the clerk. Let them read it aloud, all of it this time.”'):'')
+     +this.dialogue('N','“Two of the witness boats missed the tide. The harbour lights are out. Come through the south door with me.”')
      +(lifted?'<p class="reward-line">Chapter XII complete · +250 shards · +350 XP</p>':'')
      +'<button class="primary" data-chapter="walk">Leave the hearing chamber</button>');
    return;
@@ -419,6 +461,17 @@ export class ChapterUI{
    return;
  }
  if(action==='elara'){
+ if(c.stage>=HARBOUR_STAGE.home){
+   const completed=campaignAction(g,action,origin);
+   if(completed){this.play('reward');this.changed();}
+   this.show('Chapter XIII · The Lantern Run',
+     this.dialogue('E','“I set two places for the witnesses. You brought me twenty-seven people and a dog. Mara’s gone to borrow every chair in the village.”')
+     +this.dialogue('N',c.expedition?.harbourWreck?'“That boy on the tug asked me if I’d ever been to sea. I showed him the drawing. He wants to keep it in the wheelhouse.”':'“The boy on the tug asked me if I’d ever been to sea. I let him teach me how to tie a bowline.”')
+     +this.dialogue('K',c.expedition?.westEnding==='record'?'“Let the court have my account. I’d like to hear theirs over supper.”':'“I’ll put the pages on the table. They can take theirs home after supper.”')
+     +(completed?'<p class="reward-line">Chapter XIII complete · +260 shards · +360 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Stay in Greyhaven</button>');
+   return;
+ }
  if(c.stage>=ARCHIVE_STAGE.complete){
    this.show('Elara in Greyhaven',this.dialogue('E','“Three households have their names back. We’ll take the living roll to the council tomorrow.”')
      +(c.expedition?.archiveTransferList?this.dialogue('E','“The original orders bear the capital’s seal. Keep a copy with you when you travel.”'):''));
@@ -542,6 +595,7 @@ export class ChapterUI{
    if(campaignAction(g,action)){
      this.changed();
      if(c.zone==='estuary')this.neris(false,true);
+     else if(c.zone==='harbour')this.show('The watch hut','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='assize')this.show('The stair refuge','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='westweir')this.show('The pump shelter','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='observatory')this.show('The keeper’s shelter','<p class="reward-line">HP and MP fully restored.</p>');
@@ -604,7 +658,7 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory','westweir','assize'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory','westweir','assize','harbour'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
      ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
@@ -681,6 +735,14 @@ export class ChapterUI{
      ['The Auxiliary Cord','Optional · Search the south belfry to weaken the Marshal’s Toll',!!p?.assizeCord],
      ['The Last Assize','Defeat the Bell Marshal and lift the emergency order',c.stage>=ASSIZE_STAGE.complete],
    );
+   if(c.stage>=ASSIZE_STAGE.complete)quests.unshift(
+     ['The Lantern Run','Leave the court through its south door',c.stage>=HARBOUR_STAGE.arrived],
+     ['The Tug','West beacon · First arrival weakens Keelbreaker',beaconLit('west',p?.firstBeacon,c.stage)],
+     ['The Glassworkers','East beacon · First arrival protects MP',beaconLit('east',p?.firstBeacon,c.stage)],
+     ['The Linnet','Optional · Search the wreck off the northeast quay',!!p?.harbourWreck],
+     ['The South Pier','Defeat the Wreckwyrm and sail to Greyhaven',c.stage>=HARBOUR_STAGE.home],
+     ['Homecoming','Speak to Elder Elara by the fountain',c.stage>=HARBOUR_STAGE.complete],
+   );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }
  party(){
@@ -690,7 +752,7 @@ export class ChapterUI{
      const power=id==='breakwater'?'50% less damage':id==='heal'?`${skillPower(g,id)} HP`:`${skillPower(g,id)} damage`;
      return `<p><span>${SKILLS[id].name}</span><b>${power} · ${SKILLS[id].cost} MP</b></p>`;
    }).join('');
-   this.show('Party & equipment',`<div class="character-sheet">${heroes}</div><div class="xp-track"><i style="width:${Math.min(100,c.xp/xpNeeded(c.level)*100)}%"></i></div><p class="fine">${c.xp} / ${xpNeeded(c.level)} XP to level ${c.level+1}</p><div class="equipment-list">${skills}</div><div class="equipment-list"><p><span>Weapon</span><b>${c.weapon==='iron'?'Iron sword':'Tempered blade · +5 attack'}</b></p><p><span>Protection</span><b>${c.armor==='travel'?'Travel coat':'Warden leather · +20 HP · −3 incoming damage'}</b></p><p><span>Accessory</span><b>${c.charm?'Frostglass charm · +8 Frost Shard damage':'None'}</b></p></div><button class="primary" data-chapter="potion" ${c.potions===0?'disabled':''}>Use healing tonic · ${c.potions} remaining</button><p class="fine">Tonics restore 80 HP to the most wounded party member.</p><p class="reward-line">Key items: Sealed letter${c.stage>=2?' · Empty courier’s satchel':''}${c.stage===6?' · Memory prism':''}${c.stage>=ESTUARY_STAGE.mooring?' · Cargo tally':''}${c.expedition?.courierReported?' · Courier’s seal (+4 MP)':''}</p>`);
+   this.show('Party & equipment',`<div class="character-sheet">${heroes}</div><div class="xp-track"><i style="width:${c.level===20?100:Math.min(100,c.xp/xpNeeded(c.level)*100)}%"></i></div><p class="fine">${c.level===20?'Maximum level':`${c.xp} / ${xpNeeded(c.level)} XP to level ${c.level+1}`}</p><div class="equipment-list">${skills}</div><div class="equipment-list"><p><span>Weapon</span><b>${c.weapon==='iron'?'Iron sword':'Tempered blade · +5 attack'}</b></p><p><span>Protection</span><b>${c.armor==='travel'?'Travel coat':'Warden leather · +20 HP · −3 incoming damage'}</b></p><p><span>Accessory</span><b>${c.charm?'Frostglass charm · +8 Frost Shard damage':'None'}</b></p></div><button class="primary" data-chapter="potion" ${c.potions===0?'disabled':''}>Use healing tonic · ${c.potions} remaining</button><p class="fine">Tonics restore 80 HP to the most wounded party member.</p><p class="reward-line">Key items: Sealed letter${c.stage>=2?' · Empty courier’s satchel':''}${c.stage===6?' · Memory prism':''}${c.stage>=ESTUARY_STAGE.mooring?' · Cargo tally':''}${c.expedition?.courierReported?' · Courier’s seal (+4 MP)':''}</p>`);
  }
  private shop(message=''){const g=this.get(),c=g.campaign!;const goods=[['buy-potion','Healing tonic','Restores 80 HP',12,c.potions>=9],['buy-weapon','Tempered blade','+5 attack',45,c.weapon==='tempered'],['buy-armor','Warden leather','+20 HP · −3 damage received',40,c.armor==='warden'],['buy-charm','Frostglass charm','+8 Frost Shard damage',30,c.charm]]as const;this.interior('shop',"Tovin's provisions",'<p class="service-quote">“Iron for what has teeth. Glass for what has none. Both are useful on that road.”</p>'+`<p class="reward-line">${g.gold} shards · ${message}</p><div class="shop-list">${goods.map(([action,name,desc,price,owned])=>`<button data-chapter="${action}" ${owned||g.gold<price?'disabled':''}><span><b>${name}</b><small>${desc}</small></span><strong>${owned?'Owned':price+' ◇'}</strong></button>`).join('')}</div>`);}
 }

@@ -1,3 +1,4 @@
+import {BEACON_OFFSET,HARBOUR_FIXTURES,HARBOUR_STAGE,COURT_QUAY,beaconLit} from './harbour-world.ts';
 import {CREATURE_ATLASES} from './creature-frames.ts';
 import {ASSIZE_FIXTURES,ASSIZE_GATES,ASSIZE_STAGE,assizeGateLocked} from './assize-world.ts';
 import {WEST_FIXTURES,WEST_FLOOD_GATE,WEST_STAGE,WEST_ASSIZE_DOOR,westFlooded} from './west-weir.ts';
@@ -25,7 +26,7 @@ import {creatureFrame,creatureLayout,battlePosition,VERTICAL_FOV,CAMERA_HEIGHT,D
 import type {CombatInsets} from './combat-view.ts';
 export interface Camera {x:number;y:number;yaw:number}
 const CELL=2.6,TOP=3.05;
-const COURT_DISTRICT=['rootarchive','capital','mint','observatory','westweir','assize'] as const;
+const COURT_DISTRICT=['rootarchive','capital','mint','observatory','westweir','assize','harbour'] as const;
 type Vec=[number,number,number];
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec2 aUv;uniform mat4 uProjection;uniform mat4 uView;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;void main(){vWorld=aPosition;vNormal=aNormal;vUv=aUv;gl_Position=uProjection*uView*vec4(aPosition,1.);}`;
 const FRAGMENT=`precision mediump float;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
@@ -277,10 +278,15 @@ export class DungeonRenderer {
     const night=region.zone==='observatory';
     const nightLight=night?Math.max(0,Math.min(1,(skyX-2.5)/2,(16.7-skyX)/2)):0;
     const balconyLight=region.zone==='assize'?Math.max(0,Math.min(1,(camera.x-4)/2,(14-camera.x)/1.5,(3.25-camera.y)/1.5)):0;
-    const daylight=night?nightLight*.38:region.zone==='assize'?balconyLight:courtDistrict?Math.max(0,Math.min(1,(wardX-2.5)/2,(16.7-wardX)/2)):outdoor?(indoorEdge===undefined?1:Math.max(0,Math.min(1,(indoorEdge+.5-camera.x)/2))):0;
+    const harbourY=position.y-regionOffset('harbour').y;
+    const daylight=region.zone==='harbour'?Math.max(0,Math.min(.68,(harbourY-3)*.18)):night?nightLight*.38:region.zone==='assize'?balconyLight:courtDistrict?Math.max(0,Math.min(1,(wardX-2.5)/2,(16.7-wardX)/2)):outdoor?(indoorEdge===undefined?1:Math.max(0,Math.min(1,(indoorEdge+.5-camera.x)/2))):0;
     const fog:Vec=night?[.025+.079*nightLight,.065+.095*nightLight,.08+.14*nightLight]:courtDistrict?[.025+.355*daylight,.065+.425*daylight,.08+.46*daylight]:outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
     gl.clearColor(...fog,1);gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
     const districtLights=()=>[
+      ...[[12.42,1],[12.42,4],[10.67,8],[11.56,15.5],[12.44,15.5]].map(([x,y]):Vec=>{
+        const lamp=regionScenePoint('harbour',{x,y});
+        return [lamp.x*CELL,y===8?.72:y>10?3.2:2.2,lamp.y*CELL];
+      }),
       ...ARCHIVE_LAMPS.map((p):Vec=>[p.x*CELL,2.08,p.y*CELL]),
       ...[[1.2,9.604],[3.8,9.604],...[18.8,21.1,23.5].flatMap(x=>[[x,7.83],[x,12.17]])].map(([x,y])=>{
         const lamp=regionScenePoint('capital',{x,y});
@@ -348,6 +354,7 @@ export class DungeonRenderer {
       if(this.residents&&c.stage===ESTUARY_STAGE.mooring&&c.bellShortcut)
         this.transient(this.billboard((estuary.x+22.4)*CELL,(estuary.y+11.4)*CELL,.82,1.9,yaw,[.75,0,1,1],-.13),this.residents,[1,1,1],1);
     }
+    if(region.zone==='harbour'||region.zone==='assize')this.drawHarbour(g,clock,yaw);
     this.drawExpeditionFixtures(g);
     // Opaque world geometry writes depth first; alpha cutout characters then occlude correctly.
     const sprites:{x:number;y:number;kind?:keyof typeof CREATURES;enemy?:Enemy;frame?:number;scale:number}[]=[];
@@ -371,6 +378,55 @@ export class DungeonRenderer {
       const e=s.enemy;let pose=Math.floor(clock*1.7)%2;if(e){if(e.hp<=0||battle!.time-e.hurtAt<.24)pose=4;else if(battle!.time-e.strikeAt<.32)pose=3;else if(e.windup>0)pose=2;}const f=creatureFrame(s.kind,pose),atlas=this.creatureAtlases[f.atlas];if(!atlas)continue;const attack=e&&battle!.time-e.strikeAt<.3?Math.sin((battle!.time-e.strikeAt)/.3*Math.PI)*.22:0;this.transient(this.billboard(s.x*CELL-Math.cos(yaw)*attack,s.y*CELL-Math.sin(yaw)*attack,f.width*s.scale,f.height*s.scale,yaw,f.uv),atlas,e&&e.frozen&&e.stunned>0?[.56,.94,1]:e&&battle!.time-e.hurtAt<.18?[1.4,.74,.65]:[1,1,1],1);
     }
     gl.depthMask(true);
+  }
+
+  private drawHarbour(g:Game,time:number,yaw:number){
+    const c=g.campaign!,origin=regionOffset('harbour');
+    const wood:number[]=[],canvas:number[]=[],copper:number[]=[],panes:number[]=[];
+    const centre=(origin.x+12)*CELL;
+    if(c.stage<HARBOUR_STAGE.lit){
+      for(const h of [.46,.85,1.24])regionBox(wood,centre,h,(origin.y+15.5)*CELL,2.38,.16,.17);
+    }
+    for(const side of ['west','east'] as const){
+      const west=side==='west',lit=beaconLit(side,c.expedition?.firstBeacon,c.stage);
+      if(lit){
+        const beacon=HARBOUR_FIXTURES[west?'harbour-west':'harbour-east'];
+        const x=(origin.x+beacon.x)*CELL,z=(origin.y+beacon.y+BEACON_OFFSET)*CELL;
+        this.transient(this.billboard(x,z,1.51,1.94,yaw,[0,0,1,1],4.63),this.flame,[1,1,1],2);
+        const lampX=x+(west?-.36:.36),lampZ=z-BEACON_OFFSET*CELL+1.02;
+        this.transient(this.billboard(lampX,lampZ,.31,.52,yaw,[0,0,1,1],1.29),this.flame,[1,1,1],2);
+        this.gl.depthMask(false);
+        this.transient(this.billboard(x,z,5.4,5.4,yaw,[0,0,1,1],2.94),this.glow,[1,.56,.18],2,.65);
+        this.gl.depthMask(true);
+      }
+      const x=centre+(west?-1:1)*(lit?3.05:19);
+      const z=(origin.y+(lit?21.35:26.3))*CELL;
+      const h=.075*Math.sin(time*1.65+x);
+      for(let i=-7;i<=7;i++){
+        regionBox(wood,x,h-.94,z+i*.43,2.1-.033*i*i,.98,.44);
+      }
+      if(west){
+        regionBox(copper,x,h,z,1.7,1.57,2.14);
+        regionBox(wood,x,h+1.57,z,2,.19,2.43);
+        regionBox(wood,x,h,z+1.68,.47,2.74,.47);
+        for(const y of [2.28,2.64])regionBox(copper,x,h+y,z+1.68,.51,.1,.51);
+        for(const dx of [-.51,0,.51])regionBox(panes,x+dx,h+.81,z-1.086,.4,.52,.06);
+        for(const dx of [-.92,.92]){
+          regionBox(wood,x+dx,h+.21,z-.12,.06,.08,4.14);
+          for(const dz of [-2,-1,0,1,2])regionBox(wood,x+dx,h,z+dz,.06,.27,.06);
+        }
+        for(const s of [-1,1])regionBox(canvas,x+s*.86,h+.86,z,.04,.48,1.83);
+      }else{
+        regionBox(wood,x,h,z,.12,4.9,.12);
+        regionBox(wood,x,h+.58,z,2.63,.085,3.54);
+        regionQuad(canvas,[x-1.27,h+.64,z-1.75],[x+1.27,h+.64,z+1.75],[x,h+4.7,z],[x,h+4.7,z],[.8,0,-.6]);
+        regionQuad(copper,[x,h+4.15,z],[x-.87,h+4.48,z],[x,h+4.81,z],[x,h+4.81,z],[0,0,-1]);
+      }
+    }
+    this.transient(wood,this.materials.get('wood')!,[.93,.78,.61]);
+    this.transient(canvas,this.white,[.99,.84,.59]);
+    this.transient(copper,this.materials.get('wood')!,[1.23,.41,.26]);
+    this.transient(panes,this.materials.get('glass')!,[1,.9,.72],4);
   }
 
   private workshopLights(g:Game):Vec[]{
@@ -519,6 +575,10 @@ export class DungeonRenderer {
       const door=regionScenePoint('westweir',{x:WEST_ASSIZE_DOOR.x+.46,y:WEST_ASSIZE_DOOR.y});
       barred(door.x*CELL,door.y*CELL,true);
     }
+    if(c.zone==='assize'&&c.stage<ASSIZE_STAGE.complete){
+      const door=regionScenePoint('assize',COURT_QUAY);
+      barred(door.x*CELL,(door.y+.43)*CELL,false);
+    }
     if(c.zone==='assize'){
       for(const gate of Object.values(ASSIZE_GATES)){
         if(!assizeGateLocked(p?.westEnding,gate))continue;
@@ -631,8 +691,9 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     if(region?.zone==='estuary'&&isFloatingWalkway({x,y})&&lowWater(g)){
       ctx.fillStyle='#1d4957';ctx.fillRect(px+1,py+1,size-2,size-2);continue;
     }
-    const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
+    const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)&&(q.id!=='home-harbour'||g.campaign!.stage>=HARBOUR_STAGE.home)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
+    if(region?.zone==='harbour'&&Object.values(HARBOUR_FIXTURES).some(f=>same(f,p)))color='#e2c476';
     if(region?.zone==='assize'){
       if(assizeGateLocked(g.campaign?.expedition?.westEnding,p))color='#c8885a';
       if(Object.values(ASSIZE_FIXTURES).some(f=>same(f,p)))color='#e2c476';

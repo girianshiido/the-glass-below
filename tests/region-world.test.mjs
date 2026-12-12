@@ -1,3 +1,4 @@
+import {HARBOUR_STAGE,HARBOUR_FIXTURES,HARBOUR_ENTRY,COURT_QUAY,HOME_GATE,LANDING,HARBOUR_BOOM} from '../src/harbour-world.ts';
 import {ASSIZE_ENTRY,ASSIZE_FIXTURES,ASSIZE_GATES,ASSIZE_STAGE} from '../src/assize-world.ts';
 import {WEST_ASSIZE_DOOR,WEST_ENTRY,WEST_FIXTURES,WEST_FLOOD_GATE,WEST_STAGE} from '../src/west-weir.ts';
 import {SKY_DOME,SKY_ENTRY,SKY_FIXTURES,SKY_STAGE,SKY_WEIR_DOOR} from '../src/observatory-world.ts';
@@ -765,4 +766,81 @@ test('Either West Weir ending selects the route to the Assize and the bell cord 
    assert.equal(finished.campaign.expedition.westEnding,ending);
    assert.equal(!!finished.campaign.expedition.assizeCord,ending==='private');
  }
+});
+
+function courtSave(){
+ const g=setupCampaign(createGame());
+ Object.assign(g.campaign,{zone:'assize',stage:ASSIZE_STAGE.complete,introRead:true,recruited:true,bellShortcut:true,level:20,
+   expedition:{northRatchet:true,southRatchet:true,wickglassLedger:true,meridianNotes:3,meridianEnding:'keep',
+     archiveSeal:true,capitalOrders:true,capitalWitness:true,capitalVerdict:'sealed',skyLens:true,
+     westDrained:true,westEnding:'record'}});
+ refreshStats(g);
+ for(const id of ['river-keeper','pilings-warden','wickglass-cantor','meridian-double','archive-registrar','capital-magistrate','mint-assayer','sky-astronomer','west-regent','assize-marshal'])g.cleared.add(id);
+ g.position={...COURT_QUAY};
+ g.direction=1;
+ return deserialize(serialize(g));
+}
+test('Both beacon orders lead from the court to Greyhaven and preserve the return voyage',()=>{
+ for(const first of ['east','west']){
+   let g=courtSave();
+   const before=g.heroes.map(h=>[h.hp,h.mp]);
+   assert(sharedScene('assize','harbour'));
+   assert(move(g,0));
+   assert.deepEqual(g.position,HARBOUR_ENTRY);
+   assert(move(g,2));
+   assert.deepEqual(g.position,COURT_QUAY);
+   assert.equal(g.direction,1);
+   assert(move(g,0));
+   assert.deepEqual(g.heroes.map(h=>[h.hp,h.mp]),before);
+   assert(regionObstacle(g,HARBOUR_BOOM));
+   assert(!beginBattle(g,regionOf(g).encounters.at(-1)));
+   if(first==='east'){
+     go(g,point(HARBOUR_FIXTURES['harbour-wreck']));
+     assert(campaignAction(g,'harbour-wreck'));
+     assert(!campaignAction(g,'harbour-wreck'));
+   }
+   for(const side of [first,first==='east'?'west':'east']){
+     const id='harbour-'+side;
+     go(g,point(HARBOUR_FIXTURES[id]));
+     assert(campaignAction(g,id));
+     assert(!campaignAction(g,id));
+     g=deserialize(serialize(g));
+     assert.equal(g.campaign.expedition.firstBeacon,first);
+     assert.equal(!!regionObstacle(g,HARBOUR_BOOM),side===first);
+   }
+   go(g,LANDING);
+   assert.equal(g.campaign.stage,HARBOUR_STAGE.clear);
+   assert(g.cleared.has('harbour-wyrm'));
+   g.direction=1;
+   assert(move(g,0));
+   assert.equal(g.campaign.zone,'village');
+   assert.deepEqual(g.position,HOME_GATE);
+   assert(!campaignAction(g,'elara',g.position));
+   go(g,{x:9,y:7});
+   g.direction=3;
+   assert(campaignAction(g,'elara',residentApproach(g)));
+   assert(!campaignAction(g,'elara',residentApproach(g)));
+   g=deserialize(serialize(g));
+   assert.equal(g.campaign.stage,HARBOUR_STAGE.complete);
+   assert.equal(!!g.campaign.expedition.harbourWreck,first==='east');
+   go(g,HOME_GATE);
+   g.direction=1;
+   assert(move(g,0));
+   assert.deepEqual(g.position,LANDING);
+   assert(deserialize(serialize(g)));
+ }
+});
+test('A save cannot bypass the harbour boom, invent a first crew or skip the Wreckwyrm',()=>{
+ const g=courtSave();
+ assert(move(g,0));
+ const s=JSON.parse(serialize(g));
+ assert.equal(deserialize(JSON.stringify({...s,position:LANDING})),null);
+ s.campaign.stage=HARBOUR_STAGE.lit;
+ assert.equal(deserialize(JSON.stringify(s)),null);
+ s.campaign.expedition.firstBeacon='north';
+ assert.equal(deserialize(JSON.stringify(s)),null);
+ s.campaign.expedition.firstBeacon='west';
+ assert(deserialize(JSON.stringify(s)));
+ s.campaign.stage=HARBOUR_STAGE.clear;
+ assert.equal(deserialize(JSON.stringify(s)),null);
 });

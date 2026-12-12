@@ -87,6 +87,12 @@ After releasing the borrowed years, take the northeast hatch in the observatory 
 
 The northeast door in the West Weir’s register chamber leads to the court stair. Sending Kael’s testimony to court opens the north gallery. Returning the pages privately opens the south service passage. The optional auxiliary cord in the south belfry weakens the Bell Marshal’s toll and makes it interruptible. Defeat the Marshal and lift the emergency order at the east bench.
 
+## Chapter XIII · The Lantern Run
+
+After lifting the order, walk through the south door of the hearing chamber into Gullhook Harbour. Two boats are looking for a way home. Follow either breakwater to a beacon, then cross the outer span to reach the other. The first boat in helps against the Wreckwyrm. The west tug blunts Keelbreaker, while the east glassworkers prevent Black Tide from draining MP. Search the wreck northeast of the watch hut for a memory of Neris’s first crossing.
+
+The Coral Mauler and Widow’s Veil roam the piers. Lighting both beacons opens the central boom. Defeat the Wreckwyrm and sail from the tip of the south pier. Talk to Elder Elara in Greyhaven, where the south gate now leads back to the harbour.
+
 ## Returning patrols
 
 Old Pine Road has five initial encounters. Three still count towards Elara's commission. The glassworks has two new threats along its side aisles. Ordinary sites can repopulate after **20 seconds of active play outside the sector and out of sight**. Up to two returning patrols can be active in each campaign area independently. Story encounters stay cleared and returning patrols never undo quest progress. They grant reduced rewards of 10 shards and 12 XP.
