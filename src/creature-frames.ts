@@ -118,3 +118,10 @@ export const MINT_CREATURE_FRAMES={
   scrip:[[79,340,240,580],[401,332,561,580],[711,328,871,580],[1044,361,1210,580],[1355,356,1514,580]],
   assayer:[[54,640,265,880],[374,633,584,880],[699,629,911,881],[1008,657,1222,881],[1338,654,1548,880]],
 } as const satisfies Partial<Record<CreatureKind,readonly SpriteRect[]>>;
+
+export const SKY_ATLAS_SIZE=[1600,900] as const;
+export const SKY_CREATURE_FRAMES={
+  crescent:[[47,40,273,280],[367,33,594,280],[680,30,906,279],[1007,57,1245,280],[1326,54,1548,280]],
+  armillary:[[65,340,255,580],[387,332,570,580],[707,323,879,580],[1029,366,1229,580],[1341,356,1528,580]],
+  astronomer:[[72,640,247,880],[392,631,567,881],[711,627,887,881],[1031,658,1215,880],[1352,655,1527,880]],
+} as const satisfies Partial<Record<CreatureKind,readonly SpriteRect[]>>;

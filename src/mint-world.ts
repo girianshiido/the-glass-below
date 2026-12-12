@@ -4,6 +4,7 @@ import type {RegionWorld} from './region-world.ts';
 import type {Point} from './world.ts';
 
 export const MINT_STAGE={arrived:36,assayerDefeated:37,complete:38} as const;
+export const MINT_SKY_DOOR={x:24,y:6};
 export const MINT_ENTRY={x:0,y:8};
 export const MINT_GATES={public:{x:6,y:4},sealed:{x:6,y:12}} as const;
 export const MINT_FIXTURES={
@@ -25,6 +26,7 @@ export const MINT:RegionWorld={
     [11,4,1,9],[11,8,9,1],[14,8,1,7],[13,13,3,3],[18,6,7,5],
   ]),
   passages:[
+    {id:'mint-observatory',...MINT_SKY_DOOR,to:'observatory',spawn:{x:0,y:6},direction:0,exitDirection:0,label:'Climb to the royal observatory'},
     {id:'mint-return',...MINT_ENTRY,to:'capital',spawn:{...CAPITAL_MINT_DOOR},direction:2,exitDirection:2,label:'Return to the Crown Ward'},
   ],
   encounters:[

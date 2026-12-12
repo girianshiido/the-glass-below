@@ -1,4 +1,5 @@
-import {MINT_FIXTURES,MINT_GATES,MINT_STAGE,mintGateLocked} from './mint-world.ts';
+import {SKY_DOME,SKY_FIXTURES,SKY_STAGE} from './observatory-world.ts';
+import {MINT_FIXTURES,MINT_GATES,MINT_SKY_DOOR,MINT_STAGE,mintGateLocked} from './mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_FIXTURES,CAPITAL_MINT_DOOR,CAPITAL_STAGE} from './capital-world.ts';
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,SERVICE_DOOR} from './expedition-world.ts';
 import {keeperAccess,lowWater,isFloatingWalkway,burnersLit,pilingsGateOpen,wickglassEntryLocked,archiveSealLocked} from './expedition-state.ts';
@@ -21,7 +22,7 @@ import {creatureFrame,creatureLayout,battlePosition,VERTICAL_FOV,CAMERA_HEIGHT,D
 import type {CombatInsets} from './combat-view.ts';
 export interface Camera {x:number;y:number;yaw:number}
 const CELL=2.6,TOP=3.05;
-const COURT_DISTRICT=['rootarchive','capital','mint'] as const;
+const COURT_DISTRICT=['rootarchive','capital','mint','observatory'] as const;
 type Vec=[number,number,number];
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec2 aUv;uniform mat4 uProjection;uniform mat4 uView;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;void main(){vWorld=aPosition;vNormal=aNormal;vUv=aUv;gl_Position=uProjection*uView*vec4(aPosition,1.);}`;
 const FRAGMENT=`precision mediump float;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
@@ -62,8 +63,9 @@ export class DungeonRenderer {
   private atlas:WebGLTexture|null=null;
   private expandedAtlas:WebGLTexture|null=null;
   private mintAtlas:WebGLTexture|null=null;
+  private skyAtlas:WebGLTexture|null=null;
   private residents:WebGLTexture|null=null;
-  private sky:WebGLTexture;private trailMask:WebGLTexture;
+  private sky:WebGLTexture;private nightSky:WebGLTexture;private trailMask:WebGLTexture;
   private regions=new Map<Zone,{material:Material;mesh:Mesh}[]>();
   private coastalGates:{open:Mesh;closed:Mesh};
   private courtMeshes:{material:Material;mesh:Mesh}[]=[];
@@ -84,6 +86,16 @@ export class DungeonRenderer {
     for(const name of ['uProjection','uView','uEye','uTint','uMode','uAlpha','uTorches[0]','uTime','uOutside','uFogColor','uFogDensity','uTrailMask','uGrass','uTorchCount','uAmbient','uHeadlamp'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
     gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(.025,.065,.075,1);
     const sky=document.createElement('canvas');sky.width=512;sky.height=256;const sc=sky.getContext('2d')!,sg=sc.createLinearGradient(0,0,0,256);sg.addColorStop(0,'#183044');sg.addColorStop(.46,'#4d6878');sg.addColorStop(.8,'#a7ada0');sg.addColorStop(1,'#9eaa94');sc.fillStyle=sg;sc.fillRect(0,0,512,256);for(let k=0;k<34;k++){sc.fillStyle='#d7c6a50b';sc.beginPath();sc.ellipse((k*107)%512,80+(k*31)%65,42+(k*29)%80,1+k%4,0,0,Math.PI*2);sc.fill();}this.sky=this.texture(sky);
+    const night=document.createElement('canvas');night.width=512;night.height=256;
+    const nc=night.getContext('2d')!,ng=nc.createLinearGradient(0,0,0,256);
+    ng.addColorStop(0,'#080e20');ng.addColorStop(.7,'#162942');ng.addColorStop(1,'#243b4a');
+    nc.fillStyle=ng;nc.fillRect(0,0,512,256);
+    for(let i=0;i<165;i++){
+      const x=(i*127.63)%512,y=16+(i*83.719)%189;
+      nc.fillStyle=i%13===0?'#dce4f9':'#99b6d2a0';
+      nc.fillRect(x,y,i%13===0?1.6:.8,i%13===0?1.6:.8);
+    }
+    this.nightSky=this.texture(night);
     this.wallTexture=this.texture(makeStone(),true);this.floorTexture=this.texture(makeStone(true));
     const white=document.createElement('canvas');white.width=white.height=2;white.getContext('2d')!.fillStyle='#ffffff';white.getContext('2d')!.fillRect(0,0,2,2);this.white=this.texture(white);
     const glow=document.createElement('canvas');glow.width=glow.height=128;const ctx=glow.getContext('2d')!,gr=ctx.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'#fff6cf');gr.addColorStop(.13,'#ffc980');gr.addColorStop(.4,'#f58f4144');gr.addColorStop(1,'#f58f4100');ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);this.glow=this.texture(glow);this.flame=this.texture(makeFlame());
@@ -165,7 +177,8 @@ export class DungeonRenderer {
     this.materials.set('mirror',this.texture(mirror));
     this.ready=Promise.all([this.loadAtlas('./art/bestiary.png').then(texture=>{this.atlas=texture;}),
       this.loadAtlas('./art/bestiary-ii.webp').then(texture=>{this.expandedAtlas=texture;}),
-      this.loadAtlas('./art/bestiary-iii.webp').then(texture=>{this.mintAtlas=texture;}),this.loadResidents(),this.loadSurfaces()]).then(()=>{}).catch(error=>{this.error=String(error);throw error;});
+      this.loadAtlas('./art/bestiary-iii.webp').then(texture=>{this.mintAtlas=texture;}),
+      this.loadAtlas('./art/bestiary-iv.webp').then(texture=>{this.skyAtlas=texture;}),this.loadResidents(),this.loadSurfaces()]).then(()=>{}).catch(error=>{this.error=String(error);throw error;});
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();this.error='The graphics context was lost. Reload to resume your saved expedition.';});
   }
   private async loadSurfaces(){const img=new Image();img.src='./art/surfaces.webp';await img.decode();for(const[material,col,row]of [['path',0,0],['wood',1,0],['plaster',0,1],['roof',1,1]]as [Material,number,number][]){const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d')!.drawImage(img,col*img.width/2,row*img.height/2,img.width/2,img.height/2,0,0,512,512);this.materials.set(material,this.texture(c,true));}}
@@ -259,8 +272,11 @@ export class DungeonRenderer {
     const meridian=region.zone==='meridian';
     const indoorEdge=meridian?MERIDIAN_THRESHOLD.x:river?RIVER_GATE.x:pilings?PILINGS_GATE.x:wickglass?WICKGLASS_ENTRIES.north.x:undefined;
     const wardX=position.x-regionOffset('capital').x;
-    const daylight=courtDistrict?Math.max(0,Math.min(1,(wardX-2.5)/2,(16.7-wardX)/2)):outdoor?(indoorEdge===undefined?1:Math.max(0,Math.min(1,(indoorEdge+.5-camera.x)/2))):0;
-    const fog:Vec=courtDistrict?[.025+.355*daylight,.065+.425*daylight,.08+.46*daylight]:outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
+    const skyX=position.x-regionOffset('observatory').x;
+    const night=region.zone==='observatory';
+    const nightLight=night?Math.max(0,Math.min(1,(skyX-2.5)/2,(16.7-skyX)/2)):0;
+    const daylight=night?nightLight*.38:courtDistrict?Math.max(0,Math.min(1,(wardX-2.5)/2,(16.7-wardX)/2)):outdoor?(indoorEdge===undefined?1:Math.max(0,Math.min(1,(indoorEdge+.5-camera.x)/2))):0;
+    const fog:Vec=night?[.025+.079*nightLight,.065+.095*nightLight,.08+.14*nightLight]:courtDistrict?[.025+.355*daylight,.065+.425*daylight,.08+.46*daylight]:outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
     gl.clearColor(...fog,1);gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
     const districtLights=()=>[
       ...ARCHIVE_LAMPS.map((p):Vec=>[p.x*CELL,2.08,p.y*CELL]),
@@ -271,6 +287,10 @@ export class DungeonRenderer {
       ...[18.5,20.5,22.5].flatMap(x=>[5.93,10.07].map(y=>{
         const lamp=regionScenePoint('mint',{x,y});
         return [lamp.x*CELL,2.64,lamp.y*CELL] as Vec;
+      })),
+      ...[18.5,21.5,24.5].flatMap(x=>[3.87,8.13].map(y=>{
+        const lamp=regionScenePoint('observatory',{x,y});
+        return [lamp.x*CELL,2.32,lamp.y*CELL] as Vec;
       })),
     ].sort((a,b)=>Math.hypot(a[0]-eye[0],a[2]-eye[2])-Math.hypot(b[0]-eye[0],b[2]-eye[2])).slice(0,10);
     const lights:Vec[]=region.zone==='crypts'?CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL])
@@ -283,7 +303,7 @@ export class DungeonRenderer {
     const depth=target?Math.max(.7,(target.x*CELL-eye[0])*Math.cos(yaw)+(target.y*CELL-eye[2])*Math.sin(yaw)-advance):0;
     const framing=encounter&&battle?creatureLayout(encounter.kind,this.canvas.clientWidth,this.canvas.clientHeight,depth,this.combatInsets):undefined;
     gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,yaw));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],lights.length?lights.flat():[0,0,0]);gl.uniform1f(this.uniforms.uTorchCount,lights.length);gl.uniform3fv(this.uniforms.uAmbient,outdoor?[.28+.52*daylight,.35+.51*daylight,.39+.51*daylight]:region.zone==='crypts'?[.13,.18,.2]:[.3,.36,.38]);gl.uniform1f(this.uniforms.uHeadlamp,0);gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uOutside,daylight);gl.uniform3fv(this.uniforms.uFogColor,fog);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);
-    if(outdoor){const skybox:number[]=[],cx=(courtDistrict?position.x:20)*CELL,cz=(courtDistrict?position.y:8)*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,this.sky,[1,1,1],2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
+    if(outdoor){const skybox:number[]=[],cx=(courtDistrict?position.x:20)*CELL,cz=(courtDistrict?position.y:8)*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,night?this.nightSky:this.sky,[1,1,1],2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
     if(outdoor){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.trailMask);gl.uniform1i(this.uniforms.uTrailMask,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.materials.get('grass')!);gl.uniform1i(this.uniforms.uGrass,2);gl.activeTexture(gl.TEXTURE0);}
     for(const {material,mesh} of (coastalExterior?this.outdoorMeshes:workshop?this.workshopMeshes:courtDistrict?this.courtMeshes:this.regions.get(region.zone)!)){
       const tex=this.materials.get(material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
@@ -338,7 +358,7 @@ export class DungeonRenderer {
     const distance=(s:{x:number;y:number})=>Math.hypot(s.x-position.x,s.y-position.y);
     sprites.sort((a,b)=>distance(b)-distance(a));
     for(const s of sprites){if(s.frame!==undefined){if(this.residents)this.transient(this.billboard(s.x*CELL,s.y*CELL,.82,1.9,yaw,[s.frame/4,0,(s.frame+1)/4,1]),this.residents,[1,1,1],1);continue;}if(!s.kind)continue;
-      const e=s.enemy;let pose=Math.floor(clock*1.7)%2;if(e){if(e.hp<=0||battle!.time-e.hurtAt<.24)pose=4;else if(battle!.time-e.strikeAt<.32)pose=3;else if(e.windup>0)pose=2;}const f=creatureFrame(s.kind,pose),atlas=[this.atlas,this.expandedAtlas,this.mintAtlas][f.atlas];if(!atlas)continue;const attack=e&&battle!.time-e.strikeAt<.3?Math.sin((battle!.time-e.strikeAt)/.3*Math.PI)*.22:0;this.transient(this.billboard(s.x*CELL-Math.cos(yaw)*attack,s.y*CELL-Math.sin(yaw)*attack,f.width*s.scale,f.height*s.scale,yaw,f.uv),atlas,e&&e.frozen&&e.stunned>0?[.56,.94,1]:e&&battle!.time-e.hurtAt<.18?[1.4,.74,.65]:[1,1,1],1);
+      const e=s.enemy;let pose=Math.floor(clock*1.7)%2;if(e){if(e.hp<=0||battle!.time-e.hurtAt<.24)pose=4;else if(battle!.time-e.strikeAt<.32)pose=3;else if(e.windup>0)pose=2;}const f=creatureFrame(s.kind,pose),atlas=[this.atlas,this.expandedAtlas,this.mintAtlas,this.skyAtlas][f.atlas];if(!atlas)continue;const attack=e&&battle!.time-e.strikeAt<.3?Math.sin((battle!.time-e.strikeAt)/.3*Math.PI)*.22:0;this.transient(this.billboard(s.x*CELL-Math.cos(yaw)*attack,s.y*CELL-Math.sin(yaw)*attack,f.width*s.scale,f.height*s.scale,yaw,f.uv),atlas,e&&e.frozen&&e.stunned>0?[.56,.94,1]:e&&battle!.time-e.hurtAt<.18?[1.4,.74,.65]:[1,1,1],1);
     }
     gl.depthMask(true);
   }
@@ -450,6 +470,20 @@ export class DungeonRenderer {
       const clamp=regionScenePoint('mint',MINT_FIXTURES['mint-crucible']);
       regionBox(glow,clamp.x*CELL+.65,1.44,clamp.y*CELL,.26,.1,1.02);
     }
+    if(c.zone==='mint'&&c.stage<MINT_STAGE.complete){
+      const door=regionScenePoint('mint',{x:MINT_SKY_DOOR.x+.46,y:MINT_SKY_DOOR.y});
+      barred(door.x*CELL,door.y*CELL,true);
+    }
+    if(c.zone==='observatory'){
+      if(!p?.skyLens){
+        const door=regionScenePoint('observatory',{x:SKY_DOME.x-.5,y:SKY_DOME.y});
+        barred(door.x*CELL,door.y*CELL,true);
+      }
+      if(c.stage<SKY_STAGE.complete){
+        const wheel=regionScenePoint('observatory',SKY_FIXTURES['sky-release']);
+        regionBox(glow,wheel.x*CELL+.69,.99,wheel.y*CELL,.34,.06,.34);
+      }
+    }
     if(c.zone==='rootarchive'){
       for(const seal of Object.values(ARCHIVE_SEALS)){
         const x=seal.x*CELL,z=seal.y*CELL;
@@ -550,6 +584,10 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     }
     const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
+    if(region?.zone==='observatory'){
+      if(Object.values(SKY_FIXTURES).some(f=>same(f,p)))color='#e2c476';
+      if(same(p,SKY_DOME)&&!g.campaign?.expedition?.skyLens)color='#c8885a';
+    }
     if(region?.zone==='mint'){
       if(Object.values(MINT_FIXTURES).some(f=>same(f,p)))color='#e2c476';
       if(mintGateLocked(g.campaign?.expedition?.capitalVerdict,p))color='#c8885a';

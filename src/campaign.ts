@@ -1,3 +1,4 @@
+import {SKY_STAGE} from './observatory-world.ts';
 import {MINT_STAGE} from './mint-world.ts';
 import {CAPITAL_STAGE} from './capital-world.ts';
 import {EXPEDITION_FIXTURES} from './expedition-world.ts';
@@ -13,7 +14,7 @@ export {ESTUARY_STAGE};
 import {REGION_WORLDS,regionSight,regionWall,nearbyPassage,nearbyResident,passageLocked,sharedScene,regionRotation,nearbyFixture,encounterPresent} from './region-world.ts';
 import type {Game} from './engine.ts';
 import {isBoss} from './world.ts';
-export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass'|'meridian'|'rootarchive'|'capital'|'mint';
+export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass'|'meridian'|'rootarchive'|'capital'|'mint'|'observatory';
 export interface Campaign {expedition?:ExpeditionProgress;bellShortcut?:boolean;sluiceLoweredAt?:number;worldVersion?:number;worldSeen?:Partial<Record<Zone,string[]>>;villageGateOpen?:boolean;gateOpenedAt?:number;zone:Zone;stage:number;recruited:boolean;level:number;xp:number;potions:number;weapon:'iron'|'tempered';armor:'travel'|'warden';charm:boolean;introRead:boolean;roadCleared:string[];roadAwayAt:Record<string,number>;visited:Zone[]}
 export const ROAD_ENCOUNTERS=REGION_WORLDS.road.encounters.filter(e=>e.id.startsWith('road-'));
 export const FURNACE=REGION_WORLDS.glassworks.encounters[0];
@@ -59,7 +60,7 @@ export function grantXp(g:Game,amount:number){
  return leveled;
 }
 export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.campaign;if(!c)return'';
- const xp=returning?12:id==='mint-assayer'?445:id==='capital-magistrate'?390:id==='archive-registrar'?340:id==='meridian-double'?300:id==='wickglass-cantor'?260:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
+ const xp=returning?12:id==='sky-astronomer'?490:id==='mint-assayer'?445:id==='capital-magistrate'?390:id==='archive-registrar'?340:id==='meridian-double'?300:id==='wickglass-cantor'?260:id==='pilings-warden'?225:id==='river-keeper'?180:id==='bell-keeper'?145:id==='guardian'?120:id==='furnace'?80:55;
  let note=grantXp(g,xp)?`+${xp} XP · Level ${c.level} reached · Minor recovery`:`+${xp} XP`;
  if(id.startsWith('road-')){if(!c.roadCleared.includes(id))c.roadCleared.push(id);if(c.roadCleared.length===3&&c.stage===1){c.stage=2;note+=' · An empty courier’s satchel lies beside the lantern. Continue to the glassworks, or report to Elder Elara.';}}
  if(id==='furnace'&&(c.stage===2||c.stage===3)){c.stage=4;note+=' · The furnace falls silent. Speak to Lys.';}
@@ -72,13 +73,20 @@ export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.ca
  if(id==='archive-registrar'&&c.stage===ARCHIVE_STAGE.briefed){c.stage=ARCHIVE_STAGE.registrarDefeated;note+=' · The living roll lies beyond the registrar’s desk.';}
  if(id==='capital-magistrate'&&c.stage===CAPITAL_STAGE.arrived){c.stage=CAPITAL_STAGE.magistrateDefeated;note+=' · The public docket waits behind the bench.';}
  if(id==='mint-assayer'&&c.stage===MINT_STAGE.arrived){c.stage=MINT_STAGE.assayerDefeated;note+=' · The crucible clamp is within reach.';}
+ if(id==='sky-astronomer'&&c.stage===SKY_STAGE.arrived){c.stage=SKY_STAGE.astronomerDefeated;note+=' · The release wheel is below the telescope.';}
  return note;
 }
 export function campaignObjective(g:Game){
   const c=g.campaign;
   if(!c)return '';
   const p=c.expedition;
-  if(c.stage===MINT_STAGE.complete)return 'Chapter IX complete · The Mint’s crucible is silent';
+  if(c.stage===SKY_STAGE.complete)return 'Chapter X complete · The borrowed years have been released';
+  if(c.stage>=SKY_STAGE.arrived){
+    if(c.zone!=='observatory')return 'Return to the observatory through the smelting hall';
+    if(c.stage===SKY_STAGE.astronomerDefeated)return 'Release the borrowed years below the telescope';
+    return p?.skyLens?'Enter the dome and confront the Astronomer':'Set the transit lens on the north terrace. The keeper’s log gives its bearing.';
+  }
+  if(c.stage===MINT_STAGE.complete)return 'Take the door at the northeast corner of the smelting hall to reach the observatory';
   if(c.stage>=MINT_STAGE.arrived){
     if(c.zone!=='mint')return 'Return to the Crown Mint through the eastern court door';
     if(c.stage===MINT_STAGE.assayerDefeated)return 'Release the clamp at the far end of the smelting hall';
@@ -152,6 +160,7 @@ export function campaignObjective(g:Game){
   ][c.stage]??'';
 }
 export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='explore')return false;if(zone==='road'&&c.stage<1||zone==='glassworks'&&c.stage<2||zone==='crypts'&&!cryptAccess(g))return false;
+ if(zone==='observatory'&&c.stage<MINT_STAGE.complete)return false;
  if(zone==='mint'&&c.stage<CAPITAL_STAGE.complete)return false;
  if(zone==='capital'&&c.stage<ARCHIVE_STAGE.complete)return false;
  if(zone==='rootarchive'&&c.stage<ARCHIVE_STAGE.briefed)return false;
@@ -168,6 +177,7 @@ export function travel(g:Game,zone:Zone){const c=g.campaign;if(!c||g.phase!=='ex
  if(zone==='meridian'&&c.stage===WICKGLASS_STAGE.complete)c.stage=MERIDIAN_STAGE.arrived;
  if(zone==='capital'&&c.stage===ARCHIVE_STAGE.complete)c.stage=CAPITAL_STAGE.arrived;
  if(zone==='mint'&&c.stage===CAPITAL_STAGE.complete)c.stage=MINT_STAGE.arrived;
+ if(zone==='observatory'&&c.stage===MINT_STAGE.complete)c.stage=SKY_STAGE.arrived;
  c.zone=zone;if(!c.visited.includes(zone))c.visited.push(zone);g.position={...REGION_WORLDS[zone].spawn};g.direction=REGION_WORLDS[zone].direction;g.message='';return true;}
 export function updateCampaignPatrols(g:Game){
   const c=g.campaign;
@@ -208,7 +218,22 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
    grantXp(g,200);
    return true;
  }
+ if(fixture?.id==='sky-lens'&&action==='sky-aim-harbour'&&!p.skyLens){
+   p.skyLens=true;
+   return true;
+ }
  if(action===fixture?.id){
+   if(action==='sky-contract'&&!p.skyContract){
+     p.skyContract=true;
+     grantXp(g,125);
+     return true;
+   }
+   if(action==='sky-release'&&c.stage===SKY_STAGE.astronomerDefeated){
+     c.stage=SKY_STAGE.complete;
+     g.gold+=200;
+     grantXp(g,285);
+     return true;
+   }
    if(action==='mint-ledger'&&!p.mintLedger){
      p.mintLedger=true;
      grantXp(g,100);
@@ -367,7 +392,7 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
    grantXp(g,150);
    return true;
  }
- if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp'||fixture?.id==='wickglass-rest'||fixture?.id==='meridian-rest'||fixture?.id==='capital-rest'||fixture?.id==='mint-rest')&&g.gold>=REST_COST&&partyNeedsRest(g)){
+ if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp'||fixture?.id==='wickglass-rest'||fixture?.id==='meridian-rest'||fixture?.id==='capital-rest'||fixture?.id==='mint-rest'||fixture?.id==='sky-rest')&&g.gold>=REST_COST&&partyNeedsRest(g)){
    g.gold-=REST_COST;
    g.heroes.forEach((h,i)=>{if(activeHero(g,i)){h.hp=h.maxHp;h.mp=h.maxMp;}});
    return true;

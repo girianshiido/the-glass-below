@@ -1,3 +1,4 @@
+import {SKY_DOME,SKY_ENTRY,SKY_FIXTURES,observatoryTerrace} from './observatory-world.ts';
 import {MINT_ENTRY,MINT_FIXTURES} from './mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_FIXTURES,capitalCovered} from './capital-world.ts';
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,ANNEALING_DOOR,SERVICE_DOOR} from './expedition-world.ts';
@@ -41,12 +42,19 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   const wickglassBank=zone==='wickglass'&&!insideWickglassFoundry({x,y});
   const meridianTerrace=zone==='meridian'&&!insideMeridian({x,y});
   const capitalStreet=zone==='capital'&&!capitalCovered({x,y});
-  const indoors=!w.outdoor||zone==='capital'&&!capitalStreet||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
+  const terrace=zone==='observatory'&&observatoryTerrace({x,y});
+  const indoors=!w.outdoor||zone==='observatory'&&!terrace||zone==='capital'&&!capitalStreet||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
   const glassworksHall=zone==='glassworks'&&x>0&&x<width-1&&y>0&&y<height-1;
   // A blocked furnace or pillar tile still has a ceiling above it.
   if(indoors&&(walkable||glassworksHall))quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
   if(!walkable&&!(zone==='village'&&VILLAGE_DETAILS.some(([px,py])=>px===x&&py===y)))continue;
-  const ground=capitalStreet?cobble:meridianTerrace?cutstone:pilingsBank||wickglassBank?(x<4?wood:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
+  const ground=terrace?cutstone:capitalStreet?cobble:meridianTerrace?cutstone:pilingsBank||wickglassBank?(x<4?wood:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?wood:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?wood:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
+  if(terrace){
+    if(regionWall(zone,x-1,y))box(fieldstone,l,0,y*CELL,.25,.78,CELL);
+    if(regionWall(zone,x+1,y))box(fieldstone,r,0,y*CELL,.25,.78,CELL);
+    if(regionWall(zone,x,y-1))box(fieldstone,x*CELL,0,t,CELL,.78,.25);
+    if(regionWall(zone,x,y+1))box(fieldstone,x*CELL,0,b,CELL,.78,.25);
+  }
   if(indoors){for(const[dx,dy]of [[0,-1],[0,1],[-1,0],[1,0]]){
    if(!regionWall(zone,x+dx,y+dy))continue;
    const edgeDoor=w.passages.find(p=>{
@@ -142,6 +150,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='rootarchive')rootArchiveArchitecture(groups);
  if(zone==='capital')capitalArchitecture(groups);
  if(zone==='mint')mintArchitecture(groups);
+ if(zone==='observatory')observatoryArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -825,6 +834,57 @@ function mintArchitecture(groups:Record<Material,number[]>){
   const rest=MINT_FIXTURES['mint-rest'];
   box(wood,rest.x*CELL-.62,.025,rest.y*CELL+.42,1.12,.48,.7);
   box(ember,rest.x*CELL-.62,.54,rest.y*CELL+.42,.18,.22,.18);
+}
+
+function observatoryArchitecture(groups:Record<Material,number[]>){
+  const {stone,cutstone,fieldstone,metal,wood,roof,mirror,ember}=groups;
+  const z=SKY_ENTRY.y*CELL,door=(SKY_DOME.x-.5)*CELL;
+  for(const x of [-CELL*.5,door]){
+    for(const edge of [-1.17,1.17])box(cutstone,x,0,z+edge,.42,3.35,.24);
+    box(cutstone,x,3.25,z,.58,.29,CELL);
+    box(stone,x,3.54,z,.32,1.66,CELL);
+  }
+  const dome=22*CELL;
+  cylinder(stone,dome,z,5.17,8.35,.7,24);
+  for(let h=0;h<8;h++){
+    const a=h/8*Math.PI/2,b=(h+1)/8*Math.PI/2;
+    for(let k=0;k<28;k++){
+      const u=k/28*2*Math.PI,v=(k+1)/28*2*Math.PI;
+      const point=(angle:number,latitude:number):Vec=>[dome+Math.cos(angle)*8.35*Math.cos(latitude),5.87+5.25*Math.sin(latitude),z+Math.sin(angle)*8.35*Math.cos(latitude)];
+      quad(k%7===0?metal:roof,point(u,a),point(v,a),point(v,b),point(u,b),[Math.cos(u),.5,Math.sin(u)]);
+    }
+  }
+  const lens=SKY_FIXTURES['sky-lens'],lx=lens.x*CELL,lz=lens.y*CELL-.62;
+  cylinder(fieldstone,lx,lz,.02,.4,.91,12);
+  ring(metal,lx,lz,.9,.51,.39,.18);
+  cylinder(mirror,lx,lz,1.01,.36,.065,16);
+  for(const key of ['sky-log','sky-contract'] as const){
+    const fixture=SKY_FIXTURES[key];
+    archiveTable(groups,fixture.x*CELL,fixture.y*CELL+(key==='sky-log'?.72:.69));
+  }
+  const rest=SKY_FIXTURES['sky-rest'];
+  box(wood,rest.x*CELL-.62,.025,rest.y*CELL-.42,1.12,.48,.7);
+  box(ember,rest.x*CELL-.62,.54,rest.y*CELL-.42,.18,.22,.18);
+  for(const x of [18.5,21.5,24.5]){
+    for(const side of [-1,1]){
+      const zz=z+side*5.87;
+      box(cutstone,x*CELL,0,zz,.42,4.87,.55);
+      box(metal,x*CELL,2.01,zz-side*.34,.29,.51,.32);
+      box(ember,x*CELL,2.21,zz-side*.34,.22,.21,.23);
+    }
+  }
+  const rx=SKY_FIXTURES['sky-release'].x*CELL+.69;
+  cylinder(cutstone,rx,z,0,.62,.86,12);
+  ring(metal,rx,z,.86,.54,.33,.13);
+  cylinder(mirror,rx,z,.94,.33,.045,12);
+  const tubeStart=23.2*CELL,tubeEnd=26*CELL;
+  for(let i=0;i<16;i++){
+    const a=i/16*2*Math.PI,b=(i+1)/16*2*Math.PI;
+    const edge=(x:number,y:number,r:number,t:number):Vec=>[x,y+Math.cos(t)*r,z+Math.sin(t)*r];
+    quad(metal,edge(tubeStart,3.82,.38,a),edge(tubeStart,3.82,.38,b),
+      edge(tubeEnd,4.52,.62,b),edge(tubeEnd,4.52,.62,a),[0,Math.cos(a),Math.sin(a)]);
+    quad(mirror,[tubeStart,3.82,z],edge(tubeStart,3.82,.38,a),edge(tubeStart,3.82,.38,b),[tubeStart,3.82,z],[-1,0,0]);
+  }
 }
 
 function estuaryArchitecture(groups:Record<Material,number[]>){

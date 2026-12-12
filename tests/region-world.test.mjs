@@ -1,4 +1,5 @@
-import {MINT_ENTRY,MINT_FIXTURES,MINT_GATES,MINT_STAGE} from "../src/mint-world.ts";
+import {SKY_DOME,SKY_ENTRY,SKY_FIXTURES,SKY_STAGE} from '../src/observatory-world.ts';
+import {MINT_ENTRY,MINT_FIXTURES,MINT_GATES,MINT_SKY_DOOR,MINT_STAGE} from '../src/mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_ENTRY,CAPITAL_FIXTURES,CAPITAL_MINT_DOOR,CAPITAL_STAGE} from '../src/capital-world.ts';
 import {EXPEDITION_FIXTURES,ANNEALING_DOOR,ANNEALING_RETURN,ANNEALING_SERVICE,SERVICE_DOOR,BELL_BARRIER} from '../src/expedition-world.ts';
 import {cryptAccess,keeperAccess,lowWater} from '../src/expedition-state.ts';
@@ -646,4 +647,40 @@ test('Both chapter-eight verdicts open their own physical Mint route and lead to
    assert(!campaignAction(g,'mint-crucible'));
    assert.equal(deserialize(serialize(g))?.campaign.stage,MINT_STAGE.complete);
  }
+});
+
+test('A completed Mint save reaches the observatory, opens the dome and releases the years once',()=>{
+ const old=setupCampaign(createGame());
+ Object.assign(old.campaign,{zone:'mint',stage:MINT_STAGE.complete,recruited:true,bellShortcut:true,level:17,
+   expedition:{northRatchet:true,southRatchet:true,wickglassLedger:true,meridianNotes:3,meridianEnding:'keep',
+     archiveSeal:true,capitalOrders:true,capitalWitness:true,capitalVerdict:'sealed'}});
+ refreshStats(old);
+ for(const id of ['river-keeper','pilings-warden','wickglass-cantor','meridian-double','archive-registrar','capital-magistrate','mint-assayer'])old.cleared.add(id);
+ old.position={...MINT_SKY_DOOR};
+ const g=deserialize(serialize(old));
+ assert(g);
+ g.direction=0;
+ assert(move(g,0));
+ assert.deepEqual(g.position,SKY_ENTRY);
+ assert.equal(g.campaign.stage,SKY_STAGE.arrived);
+ assert(move(g,2));
+ assert.equal(g.direction,0);
+ assert(move(g,0));
+ assert(regionObstacle(g,SKY_DOME));
+ assert(!campaignAction(g,'sky-aim-harbour'));
+ go(g,point(SKY_FIXTURES['sky-lens']));
+ assert(g.cleared.has('sky-hound'));
+ assert(!campaignAction(g,'sky-aim-needle'));
+ assert(regionObstacle(g,SKY_DOME));
+ assert(campaignAction(g,'sky-aim-harbour'));
+ assert(!regionObstacle(g,SKY_DOME));
+ go(g,point(SKY_FIXTURES['sky-contract']));
+ assert(campaignAction(g,'sky-contract'));
+ go(g,point(SKY_FIXTURES['sky-release']));
+ assert(g.cleared.has('sky-astronomer'));
+ assert(campaignAction(g,'sky-release'));
+ assert(!campaignAction(g,'sky-release'));
+ const restored=deserialize(serialize(g));
+ assert.equal(restored?.campaign.stage,SKY_STAGE.complete);
+ assert(restored.campaign.expedition.skyContract);
 });

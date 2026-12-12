@@ -1,3 +1,4 @@
+import {SKY_STAGE} from './observatory-world.ts';
 import {MINT_STAGE} from './mint-world.ts';
 import {CAPITAL_STAGE} from './capital-world.ts';
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
@@ -11,7 +12,7 @@ import type {Sound} from './audio-state.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
@@ -167,6 +168,47 @@ export class ChapterUI{
      +'<button class="primary" data-chapter="meridian-return-memory">Give up the power</button><button class="secondary" data-chapter="meridian-keep">Keep carrying the names</button>');
    return;
  }
+ if(action==='sky-log'){
+   this.show('Chapter X · The Borrowed Years',
+     '<blockquote class="story-quote">The Crown is where the first years were counted. The Needle is where they were sent. If the dome must be opened, point the transit lens back towards the Harbour, where the people who lost those years live.</blockquote>'
+     +this.dialogue('N','“Look for the lens on the north terrace. Beyond it we can see where those shipments ended up.”')
+     +'<button class="primary" data-chapter="walk">Continue to the terrace</button>');
+   return;
+ }
+ if(action==='sky-rest'){
+   this.show('The keeper’s shelter',this.dialogue('N','“The keeper left enough oil for one more watch.”')+this.restOption());
+   return;
+ }
+ if(action==='sky-lens'||action.startsWith('sky-aim-')){
+   if(action==='sky-aim-harbour'&&campaignAction(g,action)){this.play('gate');this.changed();}
+   this.show('The transit lens',c.expedition?.skyLens
+     ?'<p class="dialog-intro">The beam settles on the Harbour. The lock on the dome retracts.</p><button class="primary" data-chapter="walk">Enter the dome</button>'
+     :(action==='sky-lens'?'':'<p class="dialog-intro">The lens glows, but the lock holds.</p>')
+       +'<p class="dialog-intro">Three bearings are cut into the brass collar.</p>'
+       +'<button class="secondary" data-chapter="sky-aim-crown">The Crown</button>'
+       +'<button class="secondary" data-chapter="sky-aim-needle">The Needle</button>'
+       +'<button class="secondary" data-chapter="sky-aim-harbour">The Harbour</button>');
+   return;
+ }
+ if(action==='sky-contract'){
+   const found=campaignAction(g,action);
+   if(found){this.play('reward');this.changed();}
+   this.show('The sealed contract',
+     '<blockquote class="story-quote">Let the bearer’s years be held in trust until the West Weir can be opened. Witnessed by Kael of Greyhaven.</blockquote>'
+     +this.dialogue('K','“The last stroke on the signature turns back on itself. I still write it that way.”')
+     +(found?'<p class="reward-line">+125 XP</p>':'')+'<button class="primary" data-chapter="walk">Take the contract</button>');
+   return;
+ }
+ if(action==='sky-release'){
+   const closed=campaignAction(g,action);
+   if(closed){this.play('reward');this.changed();}
+   this.show('Chapter X · The Borrowed Years',
+     '<p class="dialog-intro">Kael turns the wheel towards the Harbour. One name after another clears from the dial, and lights come on along the coast. At the far end of the chart, one black mark stays fixed above the West Weir.</p>'
+     +this.dialogue('N','“The people we came for have their years back. But something at the Weir is still drawing from the machine.”')
+     +(closed?'<p class="reward-line">Chapter X complete · +200 shards · +285 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the dome</button>');
+   return;
+ }
  if(action==='mint-merrin'){
    this.show('Chapter IX · The Price of a Name',
      '<blockquote class="story-quote">'+(c.expedition?.capitalVerdict==='public'
@@ -195,7 +237,7 @@ export class ChapterUI{
      '<p class="dialog-intro">The feeder stops. Coins ring against the floor, then the voices caught inside them fall quiet. On the last tray, Kael finds a delivery stamp for the royal observatory.</p>'
      +this.dialogue('N','“The Mint paid for the transfers. Someone at the observatory asked for the years they took.”')
      +(closed?'<p class="reward-line">Chapter IX complete · +170 shards · +240 XP</p>':'')
-     +'<button class="primary" data-chapter="walk">Leave the smelting hall</button>');
+     +'<button class="primary" data-chapter="walk">Look for the northeast door</button>');
    return;
  }
  if(action==='lys-capital'){
@@ -410,6 +452,7 @@ export class ChapterUI{
    if(campaignAction(g,action)){
      this.changed();
      if(c.zone==='estuary')this.neris(false,true);
+     else if(c.zone==='observatory')this.show('The keeper’s shelter','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='mint')this.show('The watch room','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='capital')this.show('The safehouse','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='meridian')this.show('The watchfire','<p class="reward-line">HP and MP fully restored.</p>');
@@ -469,7 +512,7 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
      ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
@@ -528,6 +571,12 @@ export class ChapterUI{
      ['The Crown Mint','Take the northeast door from the court and follow Merrin’s route',c.stage>=MINT_STAGE.arrived],
      ['Wages in Years','Optional · Search the southern counting room',!!p?.mintLedger],
      ['The Price of a Name','Defeat the Hollow Assayer and stop the crucible',c.stage>=MINT_STAGE.complete],
+   );
+   if(c.stage>=MINT_STAGE.complete)quests.push(
+     ['The Royal Observatory','Use the northeast door in the Mint’s smelting hall',c.stage>=SKY_STAGE.arrived],
+     ['The Transit Lens','Read the keeper’s log and set the bearing on the north terrace',!!p?.skyLens],
+     ['The Sealed Contract','Optional · Explore the south terrace',!!p?.skyContract],
+     ['The Borrowed Years','Defeat the Veiled Astronomer and release the borrowed years',c.stage>=SKY_STAGE.complete],
    );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }

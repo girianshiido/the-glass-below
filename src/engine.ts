@@ -19,6 +19,9 @@ export const CREATURES:Record<CreatureKind,{name:string;hp:number;attack:number;
   newt:{name:'Sump Newt',hp:122,attack:19,period:2.55,windup:1.8,skill:'Split Bite',tip:'Interrupt Split Bite. Brace when the newt sweeps the party with its tail.'},
   moth:{name:'Marrow Moth',hp:132,attack:19,period:2.8,windup:1.9,skill:'Bone Dust',tip:'Interrupt Bone Dust before it closes off your skills. Breakwater wards off the effect.'},
   quill:{name:'Inkwell Scribe',hp:149,attack:23,period:2.95,windup:1.95,skill:'Ink Siphon',tip:'Interrupt Ink Siphon to keep your mana. Its second attack hits the whole party.'},
+  crescent:{name:'Crescent Stalker',hp:116,attack:24,period:1.75,windup:1.25,skill:'Lunar Snap',tip:'The stalker is fast. Save Breakwater for Mooncleave.'},
+  armillary:{name:'Armillary Eye',hp:156,attack:24,period:2.65,windup:1.9,skill:'Fixed Star',tip:'Break its focus before Fixed Star disables the party’s skills.'},
+  astronomer:{name:'The Veiled Astronomer',hp:680,attack:38,period:3.85,windup:2.6,skill:'Falling Zenith',tip:'Brace for Falling Zenith. Interrupt Borrowed Time and wait out Parallax.'},
   scarab:{name:'Lockjaw Scarab',hp:138,attack:21,period:2.55,windup:1.75,skill:'Shear',tip:'Break the scarab’s shell with Fracture. Brace for its sweeping attack.'},
   scrip:{name:'Scrip Revenant',hp:142,attack:24,period:2.6,windup:1.85,skill:'Levy',tip:'Interrupt Levy to keep your mana. Its flurry targets the whole party.'},
   assayer:{name:'The Hollow Assayer',hp:640,attack:37,period:3.85,windup:2.55,skill:'Slag Hammer',tip:'Brace for Slag Hammer. Fracture breaks the armour it casts during Rekindle.'},
@@ -137,6 +140,17 @@ export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=S
 export function enemyStrike(enemy:Enemy){
   const pattern=enemy.attackCount%2;
   switch(enemy.kind){
+    case 'crescent':return pattern===0
+      ?{name:'Mooncleave',party:true,multiplier:1.01,interruptible:false}
+      :{name:'Lunar Snap',party:false,multiplier:.88,interruptible:true};
+    case 'armillary':return pattern===0
+      ?{name:'Crossing Orbit',party:true,multiplier:.87,interruptible:true}
+      :{name:'Fixed Star',party:false,multiplier:.81,interruptible:true,locksSkills:true};
+    case 'astronomer':switch(enemy.attackCount%3){
+      case 1:return {name:'Falling Zenith',party:true,multiplier:1.18,interruptible:false};
+      case 2:return {name:'Borrowed Time',party:true,multiplier:.69,interruptible:true,manaDrain:15};
+      default:return {name:'Parallax',party:false,multiplier:1.00,interruptible:true};
+    }
     case 'scarab':return pattern===0
       ?{name:'Claw Sweep',party:true,multiplier:.96,interruptible:false}
       :{name:'Shear',party:false,multiplier:1.1,interruptible:true};
@@ -257,7 +271,7 @@ function resolve(g:Game){
     const shards=isBoss(b.enemies[0].kind)?100:returning?10:20;
     g.gold+=shards;
     const advancement=campaignVictory(g,b.encounter,returning);
-    const result=b.encounter==='mint-assayer'?'The Hollow Assayer falls.':b.encounter==='capital-magistrate'?'The Gilt Magistrate falls.':b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
+    const result=b.encounter==='sky-astronomer'?'The Veiled Astronomer falls.':b.encounter==='mint-assayer'?'The Hollow Assayer falls.':b.encounter==='capital-magistrate'?'The Gilt Magistrate falls.':b.encounter==='archive-registrar'?'The Red Registrar falls.':b.encounter==='meridian-double'?'Kael’s Echo breaks.':b.encounter==='wickglass-cantor'?'The Hollow Cantor falls.':b.encounter==='pilings-warden'?'The Undertow Warden falls.':b.encounter==='river-keeper'?'The Keeper of Names falls. The east chamber is clear.':keeper?'The Drowned Keeper falls. The bell goes still.':warden?(g.campaign?'The memory prism is yours. Greyhaven is waiting.':'The Warden has fallen. The exit lies ahead.'):returning?'Patrol defeated':'Passage cleared';
     g.message=`${result} · +${shards} shards`+(advancement?' · '+advancement:'');
   }else if(g.heroes.every((h,i)=>!activeHero(g,i)||h.hp<=0)){g.phase='defeat';b.paused=false;b.queue=[];g.message='Your expedition ends here. Return to the last saved checkpoint.';}
   else b.target=visibleEnemy(b).id;
@@ -306,7 +320,7 @@ export function tick(g:Game,dt:number){
         }
       }else{
         e.clock+=step;
-        const hurried=(e.kind==='magistrate'||e.kind==='assayer')&&e.hp<=e.maxHp/2;
+        const hurried=(e.kind==='magistrate'||e.kind==='assayer'||e.kind==='astronomer')&&e.hp<=e.maxHp/2;
         if(e.clock>=d.period*(hurried?.74:1)){
           e.windup=d.windup*(hurried?.87:1);
           e.clock=0;
@@ -317,6 +331,7 @@ export function tick(g:Game,dt:number){
             g.message='The echo forms a glass shell. Break it with Fracture.';
           }
           e.attackCount++;
+          if(e.kind==='astronomer'&&e.attackCount%3===0)e.riposte=true;
           if(e.kind==='assayer'&&e.attackCount%3===2){
             e.shell=true;
             g.message='Molten metal hardens over the Assayer. Break the shell with Fracture.';

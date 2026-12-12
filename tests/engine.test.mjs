@@ -1,3 +1,4 @@
+import {SKY_STAGE} from '../src/observatory-world.ts';
 import {CAPITAL_STAGE} from '../src/capital-world.ts';
 import {MINT_STAGE} from '../src/mint-world.ts';
 import {test} from 'node:test';
@@ -124,6 +125,7 @@ test('A complete expedition works through real movements, encounters, key, gate 
 for(const [id,zone,stage,level] of [
  ['capital-magistrate','capital',CAPITAL_STAGE.arrived,12],
  ['mint-assayer','mint',MINT_STAGE.arrived,15],
+ ['sky-astronomer','observatory',SKY_STAGE.arrived,17],
 ])test(`${id} rewards counterplay at the chapter’s level`,()=>{
  function fight(react){
   const g=setupCampaign(createGame());
@@ -134,7 +136,7 @@ for(const [id,zone,stage,level] of [
   for(let frame=0;frame<60*90&&g.phase==='combat';frame++){
     if(react){
       const enemy=g.battle.enemies[0],strike=enemyStrike(enemy);
-      if(enemy.windup>0)useSkill(g,strike.interruptible?'fracture':'breakwater');
+      if(enemy.windup>0)useSkill(g,strike.interruptible&&!enemy.riposte?'fracture':'breakwater');
       if(!enemy.windup&&enemy.clock<1&&g.battle.cooldowns.fracture>2)useSkill(g,'hook');
     }
     tick(g,1/60);
