@@ -203,7 +203,7 @@ export class DungeonRenderer {
   private async loadSurfaces(){const img=new Image();img.src='./art/surfaces.webp';await img.decode();for(const[material,col,row]of [['path',0,0],['wood',1,0],['plaster',0,1],['roof',1,1]]as [Material,number,number][]){const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d')!.drawImage(img,col*img.width/2,row*img.height/2,img.width/2,img.height/2,0,0,512,512);this.materials.set(material,this.texture(c,true));}}
   private async loadResidents(){const img=new Image();img.src='./art/residents.webp';await img.decode();this.residents=this.texture(img);}
   private async loadAtlas(path:string){const img=new Image();img.src=path;await img.decode();return this.texture(img);}
-  private texture(image:TexImageSource,repeat=false){const gl=this.gl,t=gl.createTexture()!;gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);return t;}
+  private texture(image:TexImageSource,repeat=false){const gl=this.gl,t=gl.createTexture()!;gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);if(repeat)gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);return t;}
   private mesh(vertices:number[]):Mesh{const buffer=this.gl.createBuffer()!;this.gl.bindBuffer(this.gl.ARRAY_BUFFER,buffer);this.gl.bufferData(this.gl.ARRAY_BUFFER,new Float32Array(vertices),this.gl.STATIC_DRAW);return{buffer,count:vertices.length/8};}
   private draw(mesh:Mesh,texture:WebGLTexture,tint:Vec=[1,1,1],mode=0,alpha=1){
     const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
@@ -342,11 +342,15 @@ export class DungeonRenderer {
     if(outdoor){const skybox:number[]=[],cx=(courtDistrict?position.x:20)*CELL,cz=(courtDistrict?position.y:8)*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,night?this.nightSky:this.sky,[1,1,1],2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
     if(outdoor){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.trailMask);gl.uniform1i(this.uniforms.uTrailMask,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.materials.get('grass')!);gl.uniform1i(this.uniforms.uGrass,2);gl.activeTexture(gl.TEXTURE0);}
     for(const {material,mesh} of (coastalExterior?this.outdoorMeshes:workshop?this.workshopMeshes:courtDistrict?this.courtMeshes:this.regions.get(region.zone)!)){
-      const tex=this.materials.get(material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
+      const tex=this.materials.get(material==='spruce'||material==='fern'?'leaf':material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
       const water=material==='sea'||material==='water';
       if(material==='shadow'||water)gl.depthMask(false);
-      const mode=material==='path'?5:material==='sea'?3.25:water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow'].includes(material)?2:0;
-      this.draw(mesh,tex,COLORS[material],mode,material==='shadow'?.25:water?.82:1);
+      const mode=material==='path'?5:material==='sea'?3.25:water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal'].includes(material)?2:0;
+      const tint:Vec=coastalExterior&&material==='cobble'?[.59,.65,.68]:
+        coastalExterior&&material==='plaster'?[.79,.74,.68]:
+        coastalExterior&&material==='roof'?[.68,.54,.52]:
+        coastalExterior&&material==='glass'?[1.55,1.16,.72]:COLORS[material];
+      this.draw(mesh,tex,tint,mode,material==='shadow'?.25:water?.82:1);
       gl.depthMask(true);
     }
     const props:number[]=[];
@@ -734,7 +738,7 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     if(region?.zone==='cistern'&&overWater({x,y},g.campaign?.expedition?.bridgeAcross)){
       ctx.fillStyle='#205065';ctx.fillRect(px+1,py+1,size-2,size-2);continue;
     }
-    const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)&&(q.id!=='fountain-hatch'||g.campaign!.stage>=HARBOUR_STAGE.complete)&&(q.id!=='home-harbour'||g.campaign!.stage>=HARBOUR_STAGE.home)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#80d6c7';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
+    const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)&&(q.id!=='fountain-hatch'||g.campaign!.stage>=HARBOUR_STAGE.complete)&&(q.id!=='home-harbour'||g.campaign!.stage>=HARBOUR_STAGE.home)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#75b9ff';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
     if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
     if(region?.zone==='cistern'){
       if(Object.entries(CISTERN_FIXTURES).some(([id,f])=>same(f,p)&&(id!=='cistern-recall'||g.campaign!.expedition?.bridgeAcross)))color='#e2c476';
@@ -783,7 +787,10 @@ export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
     }
     if(region?.zone==='lockworks'&&same(p,BELL_BARRIER)&&!keeperAccess(g))color='#c8885a';
     if((region?.encounters??ENCOUNTERS).some(e=>same(e,p)&&encounterActive(g,e.id)))color='#c27569';
-    if(color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(px+size/2,py+size/2,size*.18,0,Math.PI*2);ctx.fill();}
+    if(color==='#75b9ff'){
+      ctx.save();ctx.translate(px+size/2,py+size/2);ctx.rotate(Math.PI/4);ctx.fillStyle=color;
+      ctx.fillRect(-size*.2,-size*.2,size*.4,size*.4);ctx.restore();
+    }else if(color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(px+size/2,py+size/2,size*.18,0,Math.PI*2);ctx.fill();}
   }
   const x=ox+(g.position.x+.5)*size,y=oy+(g.position.y+.5)*size;ctx.save();ctx.translate(x,y);ctx.rotate(g.direction*Math.PI/2);ctx.fillStyle='#f5dfb1';ctx.shadowColor='#eac381';ctx.shadowBlur=8;ctx.beginPath();ctx.moveTo(size*.34,0);ctx.lineTo(-size*.24,-size*.22);ctx.lineTo(-size*.13,0);ctx.lineTo(-size*.24,size*.22);ctx.closePath();ctx.fill();ctx.restore();
 }

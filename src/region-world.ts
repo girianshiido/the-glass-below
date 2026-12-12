@@ -388,3 +388,18 @@ const trailSegments:{ax:number;ay:number;bx:number;by:number}[]=[];
 for(let y=0;y<road.length;y++)for(let x=0;x<road[0].length;x++)if(road[y][x]==='.')for(const[dx,dy]of [[1,0],[0,1]])if(road[y+dy]?.[x+dx]==='.')trailSegments.push({ax:x,ay:y,bx:x+dx,by:y+dy});
 /** Soft, uneven banks follow the connected path rather than the square tile perimeter. */
 export function trailCoverage(x:number,y:number){let distance=Infinity;for(const s of trailSegments){const dx=s.bx-s.ax,dy=s.by-s.ay,t=Math.max(0,Math.min(1,((x-s.ax)*dx+(y-s.ay)*dy)/(dx*dx+dy*dy)));distance=Math.min(distance,Math.hypot(x-s.ax-t*dx,y-s.ay-t*dy));}const rough=.047*Math.sin(x*17+y*23)+.035*Math.sin(x*37-y*13)+.025*Math.sin(x*7+y*9),width=.48+.065*Math.sin(x*1.9+y*.8)+rough;return Math.max(0,Math.min(1,(width+.13-distance)/.22));}
+
+// A directed chart: the return journey need not use the same passage.
+export function chartRoutes(g:Game,zone:Zone){
+  const c=g.campaign!;
+  const routes=new Map<Zone,Passage>();
+  for(const p of REGION_WORLDS[zone].passages){
+    const locked=passageLocked(g,p);
+    if(locked&&!c.visited.includes(p.to)&&p.id!=='pine-gate'&&
+        !c.worldSeen?.[zone]?.includes(`${p.x},${p.y}`))continue;
+    if(locked&&['fountain-hatch','home-harbour','greyhaven-archive'].includes(p.id))continue;
+    const previous=routes.get(p.to);
+    if(!previous||passageLocked(g,previous)&&!locked)routes.set(p.to,p);
+  }
+  return [...routes.values()];
+}

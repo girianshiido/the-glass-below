@@ -18,7 +18,7 @@ import {forestTrees,CELL,regionGeometry,appendInScene} from '../src/region-geome
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {createGame,move,interact,turn,retreat,useSkill,continueAfterBattle,partySkills,beginBattle,tick} from '../src/engine.ts';
 import {setupCampaign,campaignAction,ROAD_ENCOUNTERS,companion,travel,refreshStats} from '../src/campaign.ts';
-import {REGION_WORLDS,regionOf,regionWall,nearbyResident,regionSight,regionOffset,sharedOutdoors,entranceAhead,nearbyEntrance,entrancePoint,residentApproach,INTERACTION_REACH,RESIDENT_STOP_DISTANCE,trailCoverage,nearbyFixture,regionObstacle,regionScenePoint,regionRotation,rebaseRegionView,sharedScene} from '../src/region-world.ts';
+import {chartRoutes,REGION_WORLDS,regionOf,regionWall,nearbyResident,regionSight,regionOffset,sharedOutdoors,entranceAhead,nearbyEntrance,entrancePoint,residentApproach,INTERACTION_REACH,RESIDENT_STOP_DISTANCE,trailCoverage,nearbyFixture,regionObstacle,regionScenePoint,regionRotation,rebaseRegionView,sharedScene} from '../src/region-world.ts';
 import {DIRECTIONS,CHEST,GATE} from '../src/world.ts';
 import {serialize,deserialize} from '../src/save.ts';
 const same=(a,b)=>a.x===b.x&&a.y===b.y;
@@ -939,4 +939,19 @@ test('Banked XP from the former level cap raises stats without healing when a sa
  assert.equal(loaded.campaign.xp,35);
  assert.deepEqual(loaded.heroes.map(h=>[h.hp,h.mp]),g.heroes.map(h=>[h.hp,h.mp]));
  assert.equal(deserialize(serialize(loaded)).campaign.level,22);
+});
+
+test('Atlas shows known connections and keeps future Greyhaven exits hidden',()=>{
+ const g=setupCampaign(createGame());
+ assert.deepEqual(chartRoutes(g,'village').map(p=>p.to),['road']);
+ const c=g.campaign;
+ c.stage=HARBOUR_STAGE.complete;
+ c.visited=Object.keys(REGION_WORLDS);
+ for(const zone of c.visited){
+   const routes=chartRoutes(g,zone);
+   assert(routes.length>0,zone);
+   assert.equal(new Set(routes.map(p=>p.to)).size,routes.length);
+ }
+ assert(chartRoutes(g,'village').some(p=>p.to==='cistern'));
+ assert.equal(chartRoutes(g,'cistern')[0].to,'village');
 });

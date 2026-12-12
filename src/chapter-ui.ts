@@ -1,3 +1,4 @@
+import {chartRoutes,passageLocked,passageHint} from './region-world.ts';
 import {CISTERN_STAGE,pipeSignal} from './cistern-world.ts';
 import {HARBOUR_STAGE,beaconLit} from './harbour-world.ts';
 import {ASSIZE_STAGE} from './assize-world.ts';
@@ -27,6 +28,7 @@ export class ChapterUI{
  action(action:string,origin?:Game['position']){const g=this.get(),c=g.campaign;if(!c)return;
  if(action==='walk'){this.close();g.message='';this.changed();return;}
  if(action==='furnace'){this.close();g.message='Approach the Watcher in the centre of the furnace hall.';this.changed();return;}
+ if(action.startsWith('chart-')){this.region(action.slice(6) as Zone);return;}
  if(action==='region'){this.region();return;}
  if(action==='journal'){this.journal();return;}
  if(action==='party'){this.party();return;}
@@ -724,28 +726,33 @@ export class ChapterUI{
  }
  private close(){(document.getElementById('dialog')as HTMLDialogElement).close();}
  private dialogue(letter:string,line:string){return `<div class="dialogue-speaker">${mark(letter)}<p>${line}</p></div>`;}
- region(){
-   const g=this.get(),c=g.campaign!,showCoast=c.stage>=ESTUARY_STAGE.trail;
-   const nodes:[Zone,string][]=[['village','Rest & supplies'],['road','Eastern village gate'],['glassworks','Beyond the pine road'],['crypts','Below the glassworks']];
-   if(showCoast)nodes.push(['estuary','Old tollgate off the pine road'],['lockworks','Beneath the quay']);
-   this.show('The Greyhaven Coast',`<div class="region-map ${showCoast?'expanded':''}">
-     <svg viewBox="0 0 500 300" aria-hidden="true">
-       <path class="coast" d="M0 210Q110 110 180 178T310 230T500 220V300H0Z"/>
-       <path class="region-road" d="M100 190Q200 70 280 95T410 175"/>
-       <path class="region-road underground" d="M410 175L380 265"/>
-       ${showCoast?'<path class="region-road" d="M220 63Q290 72 325 36"/><path class="region-road underground" d="M357 50Q348 24 400 38"/>':''}
-     </svg>
-     ${nodes.map(([z,detail])=>`<div class="region-node ${z==='glassworks'?'works':z} ${c.zone===z?'current':''}"><b>${ZONE_NAMES[z]}</b><small>${c.zone===z?'You are here':detail}</small></div>`).join('')}
-     </div>
-     ${c.stage>=2?'<p class="fine">The Annealing Wing lies west of the glassworks hall.</p>':''}
-     ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
-     ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
-     ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint','observatory','westweir','assize','harbour','cistern'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
-     ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
-     ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
-     ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
-     <p class="quest-current">${campaignObjective(g)}</p>`);
+ region(focus?:Zone){
+   const g=this.get(),c=g.campaign!;
+   const known=[...new Set([c.zone,...c.visited])];
+   const zone=focus&&known.includes(focus)?focus:c.zone;
+   const landmarks:Record<string,string>={
+     'pine-gate':'Eastern gate','fountain-hatch':'South side of the fountain','home-harbour':'South gate',
+     'greyhaven-archive':'Steps by the town hall','glassworks-door':'Eastern end of the trail',
+     'coastal-crossing':'North causeway','annealing-door':'West aisle','crypt-stairs':'Northeast stairs',
+     'river-ferry':'East jetty','pilings-ferry':'North landing','warehouse-walkway':'Floating walkway',
+     'cistern-up':'South stair','harbour-home':'South pier'
+   };
+   const rows=chartRoutes(g,zone).map(p=>{
+     const locked=passageLocked(g,p);
+     const tag=known.includes(p.to)?'button':'div';
+     return `<${tag} class="atlas-stop" ${tag==='button'?'data-chapter="chart-'+p.to+'"':''}>
+       <strong>${ZONE_NAMES[p.to]}</strong>
+       <small>${locked?'Locked · '+passageHint(g,p):landmarks[p.id]??p.label}</small>
+     </${tag}>`;
+   }).join('');
+   this.show('Regional atlas',`<section class="atlas">
+     <header><small>${zone===c.zone?'YOU ARE HERE':'VIEWING ROUTES FROM'}</small><strong>${ZONE_NAMES[zone]}</strong></header>
+     ${zone===c.zone?'<p>'+campaignObjective(g)+'</p>':'<button data-chapter="region">Back to '+ZONE_NAMES[c.zone]+'</button>'}
+     <div class="atlas-links">${rows}</div>
+     ${known.length>1?`<details><summary>Visited places · ${known.length}</summary><div>${known.map(z=>`<button data-chapter="chart-${z}">${ZONE_NAMES[z]}</button>`).join('')}</div></details>`:''}
+   </section>`);
+   document.getElementById('dialog-body')!.scrollTop=0;
+   document.getElementById('dialog')!.scrollTop=0;
  }
  journal(){
    const g=this.get(),c=g.campaign!,p=c.expedition;

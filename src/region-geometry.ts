@@ -18,8 +18,8 @@ import {DIRECTIONS} from './world.ts';
 import type {Zone} from './campaign.ts';
 export type Vec=[number,number,number];
 export const CELL=2.6;
-export type Material='stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror';
-export const COLORS:Record<Material,Vec>={mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
+export type Material='stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'spruce'|'fern';
+export const COLORS:Record<Material,Vec>={spruce:[.265,.445,.37],fern:[.44,.52,.25],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
 export function quad(out:number[],a:Vec,b:Vec,c:Vec,d:Vec,n:Vec,uv=[0,0,1,1]){const[u0,v0,u1,v1]=uv;for(const[p,u,v]of [[a,u0,v0],[b,u1,v0],[c,u1,v1],[a,u0,v0],[c,u1,v1],[d,u0,v1]]as [Vec,number,number][])out.push(...p,...n,u,v);}
 export function box(out:number[],x:number,y:number,z:number,w:number,h:number,d:number){const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,t=y+h;quad(out,[a,y,c],[b,y,c],[b,t,c],[a,t,c],[0,0,-1],[0,0,w/2.6,h/2.6]);quad(out,[b,y,e],[a,y,e],[a,t,e],[b,t,e],[0,0,1],[0,0,w/2.6,h/2.6]);quad(out,[a,y,e],[a,y,c],[a,t,c],[a,t,e],[-1,0,0],[0,0,d/2.6,h/2.6]);quad(out,[b,y,c],[b,y,e],[b,t,e],[b,t,c],[1,0,0],[0,0,d/2.6,h/2.6]);quad(out,[a,t,c],[b,t,c],[b,t,e],[a,t,e],[0,1,0]);}
 export function cone(out:number[],x:number,z:number,y:number,r:number,h:number,sides=10){for(let k=0;k<sides;k++){const a=k*Math.PI*2/sides,b=(k+1)*Math.PI*2/sides;quad(out,[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],[x,y+h,z],[x,y+h,z],[Math.cos((a+b)/2),r/h,Math.sin((a+b)/2)]);}}
@@ -27,8 +27,30 @@ export function cylinder(out:number[],x:number,z:number,y:number,r:number,h:numb
 function ring(out:number[],x:number,z:number,y:number,r:number,inside:number,h:number){for(let k=0;k<24;k++){const a=k*Math.PI/12,b=(k+1)*Math.PI/12,p=(angle:number,radius:number,top:number):Vec=>[x+Math.cos(angle)*radius,top,z+Math.sin(angle)*radius];quad(out,p(a,r,y),p(b,r,y),p(b,r,y+h),p(a,r,y+h),[Math.cos(a),0,Math.sin(a)]);quad(out,p(b,inside,y),p(a,inside,y),p(a,inside,y+h),p(b,inside,y+h),[-Math.cos(a),0,-Math.sin(a)]);quad(out,p(a,inside,y+h),p(a,r,y+h),p(b,r,y+h),p(b,inside,y+h),[0,1,0]);}}
 function fountain(stone:number[],water:number[]){const x=10*CELL,z=8*CELL;cylinder(stone,x,z,.01,1.22,.12);cylinder(stone,x,z,.13,1.12,.08);ring(stone,x,z,.2,1.06,.85,.34);ring(stone,x,z,.52,1.13,.82,.12);cylinder(water,x,z,.42,.84,.012,32);cylinder(stone,x,z,.2,.23,.86);cylinder(stone,x,z,.88,.35,.12);cone(stone,x,z,1.03,.61,-.2,24);ring(stone,x,z,1.02,.62,.53,.13);cylinder(water,x,z,1.1,.53,.01,28);cylinder(stone,x,z,1.1,.1,.3);for(let j=0;j<6;j++){const angle=j*Math.PI/3;for(let k=0;k<16;k++){const t=k/16,u=(k+1)/16;const point=(v:number):Vec=>[x+Math.cos(angle)*(.14+v*.64),1.37+.56*Math.sin(v*Math.PI)-v*.94,z+Math.sin(angle)*(.14+v*.64)],a=point(t),b=point(u);quad(water,[a[0]-.018,a[1],a[2]],[a[0]+.018,a[1],a[2]],[b[0]+.018,b[1],b[2]],[b[0]-.018,b[1],b[2]],[0,1,0]);quad(water,[a[0],a[1],a[2]-.018],[a[0],a[1],a[2]+.018],[b[0],b[1],b[2]+.018],[b[0],b[1],b[2]-.018],[1,0,0]);}}}
 function hangingEmblem(wood:number[],metal:number[],x:number,z:number,shop:boolean){box(metal,x,2.65,z-.25,.08,.08,.7);for(const side of [-1,1])box(metal,x+side*.24,2.19,z,.035,.45,.035);const points=[[-.45,.3],[.36,.35],[.49,.1],[.38,-.32],[.06,-.41],[-.4,-.28],[-.5,.07]];for(let k=0;k<points.length;k++){const a=points[k],b=points[(k+1)%points.length];quad(wood,[x,1.97,z],[x+a[0],1.97+a[1],z],[x+b[0],1.97+b[1],z],[x,1.97,z],[0,0,1]);}if(shop){box(metal,x,1.73,z+.03,.055,.48,.04);box(metal,x,1.86,z+.04,.3,.05,.045);cone(metal,x,z+.04,2.21,.07,.1,4);}else{box(metal,x-.04,1.77,z+.03,.26,.31,.035);for(const dy of [0,.2])box(metal,x+.17,1.8+dy,z+.04,.15,.04,.04);box(metal,x+.23,1.8,z+.04,.04,.24,.04);}}
-function pine(leaves:number[],trunk:number[],shadows:number[],x:number,z:number,h:number,seed:number){box(trunk,x,0,z,.3,h,.33);for(let layer=0;layer<6;layer++){const base=1.2+layer*h*.13,r=(h*.29)*(1-layer*.12),top=base+h*.44;for(let k=0;k<9;k++){const a=k*Math.PI*2/9,b=(k+1)*Math.PI*2/9,ra=r*(.88+.14*Math.sin(k*13+seed)),rb=r*(.88+.14*Math.sin((k+1)*13+seed));quad(leaves,[x+Math.cos(a)*ra,base+Math.sin(k*7+seed)*.2,z+Math.sin(a)*ra],[x+Math.cos(b)*rb,base+Math.sin((k+1)*7+seed)*.2,z+Math.sin(b)*rb],[x,top,z],[x,top,z],[Math.cos((a+b)/2),.48,Math.sin((a+b)/2)]);}}
- for(let k=0;k<12;k++){const a=k*Math.PI/6,b=(k+1)*Math.PI/6;quad(shadows,[x,.012,z],[x+Math.cos(a)*h*.3,.012,z+Math.sin(a)*h*.3],[x+Math.cos(b)*h*.3,.012,z+Math.sin(b)*h*.3],[x,.012,z],[0,1,0]);}}
+function pine(leaves:number[],spruce:number[],trunk:number[],shadows:number[],x:number,z:number,h:number,seed:number){
+  const radius=h*(.253+.043*Math.sin(seed*17));
+  box(trunk,x,0,z,.24,h*.81,.27);
+  for(let j=0;j<6;j++){
+    const y=h*(.16+.135*j),r=radius*(1-.145*j);
+    const start=seed+j*2.4;
+    for(let k=0;k<6;k++){
+      const a=start+k*Math.PI/3;
+      const length=r*(.84+.16*Math.sin(seed+7*j+4*k));
+      const p=(angle:number,d:number,v:number):Vec=>[x+Math.cos(angle)*d,v,z+Math.sin(angle)*d];
+      const tip=p(a,length,y-.21+.19*Math.sin(5*a)),root=p(a,0,y+h*(j===5?.26:.205));
+      for(const s of [-1,1]){
+        const edge=p(a+s*.74,r*.62,y+.19),mid=p(a,length*.54,y+h*.103);
+        quad((seed+j+k)%4===0?spruce:leaves,tip,edge,root,mid,[Math.cos(a+s*.32),.25+.13*Math.cos(a*4),Math.sin(a+s*.32)]);
+      }
+    }
+  }
+  for(let i=0;i<9;i++){
+    const a=2*Math.PI*i/9,b=a+2*Math.PI/9;
+    quad(shadows,[x,.012,z],[x+radius*Math.cos(a),.012,z+radius*Math.sin(a)],
+      [x+radius*Math.cos(b),.012,z+radius*Math.sin(b)],[x,.012,z],[0,1,0]);
+  }
+}
+
 export function forestTrees(){const trees:{x:number;z:number;height:number;radius:number;seed:number}[]=[],map=REGION_WORLDS.road.map,tiles=map.flatMap((row,y)=>[...row].flatMap((c,x)=>c==='.'?[{x:x*CELL,z:y*CELL}]:[]));for(let y=-3;y<map.length+3;y++)for(let x=1;x<map[0].length+3;x++){if(!regionWall('road',x,y)||x>23&&Math.abs(y-6)<2)continue;const tx=x*CELL+Math.sin(x*73+y*19)*.65,tz=y*CELL+Math.sin(y*17+x)*.65,h=6.4+2*Math.sin(x*5+y*8),radius=h*.29*1.03;if(tz<COASTAL_SHORE_Y*CELL+radius+.26)continue;if(tiles.some(p=>Math.hypot(Math.max(0,Math.abs(tx-p.x)-CELL/2),Math.max(0,Math.abs(tz-p.z)-CELL/2))<radius+.45))continue;trees.push({x:tx,z:tz,height:h,radius,seed:x*31+y*7});}return trees;}
 export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}as Record<Material,number[]>;for(const k of Object.keys(COLORS)as Material[])groups[k]=[];const {stone,floor,cobble,wood,plaster,roof,grass,path,leaf,metal,glass,water,mountain,shadow,coolglass,ember,fieldstone,brick,cutstone}=groups;
  const width=w.map[0].length,height=w.map.length;
@@ -97,6 +119,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   for(const x of [0,maxX])for(const z of [0,maxZ])cylinder(fieldstone,x,z,0,.54,2.35,10);
   for(const side of [-1,1]){const z=gz+side*(CELL/2+.2);box(fieldstone,maxX,0,z,1,3.35,.7);box(fieldstone,maxX,3.35,z,1.12,.18,.86);}box(wood,maxX,3.25,gz,.45,.3,3.8);
   fountain(cutstone,water);
+  dressSquare(groups);
   const grate=FOUNTAIN_HATCH.x*CELL,lip=FOUNTAIN_HATCH.y*CELL-.64;
   box(wood,grate,.011,lip,1.52,.04,1.18);
   for(const s of [-1,1])box(metal,grate+s*.6,.051,lip,.085,.028,1.18);
@@ -131,8 +154,12 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   const coastZ=COASTAL_SHORE_Y*CELL;
   quad(path,[-CELL/2,0,coastZ],[(width-.5)*CELL,0,coastZ],[(width-.5)*CELL,0,(height-.5)*CELL],[-CELL/2,0,(height-.5)*CELL],[0,1,0],[0,COASTAL_SHORE_Y+.5,width,height]);
   quad(groups.cliff,[0,-1.8,coastZ],[(width-.5)*CELL,-1.8,coastZ],[(width-.5)*CELL,0,coastZ],[0,0,coastZ],[0,0,-1],[0,0,width,.7]);
-  for(const t of forestTrees())pine(leaf,wood,shadow,t.x,t.z,t.height,t.seed);
-  for(let y=COASTAL_SHORE_Y+.2;y<height;y+=.21)for(let x=0;x<width;x+=.23){const tx=x+.045*Math.sin(y*57+x*9),tz=y+.045*Math.sin(x*31),cover=trailCoverage(tx,tz);if(cover<.03||cover>.36)continue;const px=tx*CELL,pz=tz*CELL,h=.12+.14*(.5+.5*Math.sin(x*53+y*19));for(let k=0;k<3;k++){const a=k*Math.PI/3,s=Math.sin(a)*.035,c=Math.cos(a)*.035;quad(leaf,[px-s,.01,pz-c],[px+s,.01,pz+c],[px+.05*Math.sin(x),h,pz+.04*Math.cos(y)],[px+.05*Math.sin(x),h,pz+.04*Math.cos(y)],[Math.sin(a),.3,Math.cos(a)]);}}
+  for(const t of forestTrees())pine(leaf,groups.spruce,wood,shadow,t.x,t.z,t.height,t.seed);
+  for(let y=COASTAL_SHORE_Y+.2;y<height;y+=.21)for(let x=0;x<width;x+=.23){const tx=x+.045*Math.sin(y*57+x*9),tz=y+.045*Math.sin(x*31),cover=trailCoverage(tx,tz);if(cover<.03||cover>.36)continue;const px=tx*CELL,pz=tz*CELL,h=.12+.14*(.5+.5*Math.sin(x*53+y*19));for(let k=0;k<7;k++){
+    const a=k*2.4+x*19,s=Math.sin(a),c=Math.cos(a),r=h*(.67+.27*Math.cos(k*11+x));
+    const top:Vec=[px+s*r,r,pz+c*r];
+    quad(k%3?groups.fern:leaf,[px-.042*c,.01,pz+.042*s],[px+.042*c,.01,pz-.042*s],top,top,[s,.54,c]);
+  }}
   coastalBridge(groups);
   coastalTollgate(groups);
   // The glassworks is visible at the end of the forest, well before the entrance.
@@ -1334,4 +1361,97 @@ export function bridgeDeck(angle:number){
     deck[i+5]=nz*cos-nx*sin;
   }
   return deck;
+}
+
+function dressSquare({wood,metal,cutstone,fieldstone,roof,ember,shadow,glass,coolglass,crystal,awning,leaf}:Record<Material,number[]>){
+  const cx=10*CELL,cz=8*CELL;
+  cylinder(shadow,cx,cz,.005,1.31,.009,32);
+  for(let i=0;i<7;i++){
+    const a=i*Math.PI/3,r=i?.24:0,h=i?.56+.17*(i%3):1.23;
+    const point=(k:number,t:number,width:number):Vec=>[
+      cx+Math.cos(a)*r*(1+1.5*t)+width*Math.cos(k*Math.PI/3),
+      1.24+t*h,cz+Math.sin(a)*r*(1+1.5*t)+width*Math.sin(k*Math.PI/3)];
+    for(let k=0;k<6;k++){
+      const n:Vec=[Math.cos(k*Math.PI/3),.18,Math.sin(k*Math.PI/3)];
+      const l=point(k,.72,.127),b=point(k+1,.72,.127),tip=point(k,1,0);
+      quad(k%3===0?crystal:coolglass,point(k,0,.068),point(k+1,0,.068),b,l,n);
+      quad(k%2?crystal:coolglass,l,b,tip,tip,n);
+    }
+  }
+  // Existing tower footprint, on the east side of the hall.
+  const x=13*CELL,z=2.5*CELL;
+  box(fieldstone,x,6.45,z,2.7,1.84,3.8);
+  for(const y of [6.5,8.2,10.6])box(cutstone,x,y,z,3.04,.23,4.04);
+  for(const s of [-1,1])for(const q of [-1,1]){
+    box(fieldstone,x+s*1.14,8.4,z+q*1.59,.48,2.24,.6);
+    box(cutstone,x+s*1.14,10.1,z+q*1.59,.66,.5,.75);
+  }
+  cylinder(wood,x,z,9.98,.09,.75);
+  cylinder(metal,x,z,9.25,.47,.86);
+  cone(metal,x,z,8.88,.8,.92,16);
+  cylinder(ember,x,z,8.86,.79,.07);
+  cylinder(metal,x,z,8.63,.13,.24);
+  for(const s of [-1,1]){
+    box(wood,x,10.43,z+s*1.6,2.8,.22,.33);
+    box(wood,x+s*1.15,10.43,z,.33,.22,3.8);
+  }
+  for(let j=0;j<4;j++){
+    const p=(k:number):Vec=>[x+(k===0||k===3?-1.79:1.79),10.82,z+(k<2?-2.29:2.29)];
+    const peak:Vec=[x,14.7,z];
+    quad(roof,p(j),p((j+1)%4),peak,peak,[Math.sin(j*Math.PI/2),.5,-Math.cos(j*Math.PI/2)],[0,0,2,2]);
+  }
+  cylinder(metal,x,z,14.5,.052,1.05,8);
+  cone(ember,x,z,15.38,.14,.29,6);
+  for(const b of REGION_WORLDS.village.buildings){
+    const u=(b.x+(b.w-1)/2)*CELL,v=(b.y+(b.d-1)/2)*CELL,w=b.w*CELL/2,d=b.d*CELL/2,f=v+d;
+    const l=w+.32,m=d+.34;
+    quad(shadow,[u-l,.017,v-m],[u+l,.017,v-m],[u+l,.017,v+m],[u-l,.017,v+m],[0,1,0]);
+    if(b.kind==='tower')continue;
+    for(const s of [-1,1]){
+      box(wood,u,b.h-.08,v+s*(d+.31),2*w+.79,.22,.24);
+      for(let j=0;j<b.w;j++){
+        const wx=u-w+(j+.5)*CELL;
+        if(j===Math.floor(b.w/2))continue;
+        for(const q of [-1,1]){
+          box(wood,wx+q*.75,1.45,v+s*(d+.19),.29,1.08,.1);
+          for(const y of [1.58,2.28])box(metal,wx+q*.75,y,v+s*(d+.25),.29,.046,.03);
+        }
+      }
+    }
+    if(b.kind==='hall'){
+      for(const s of [-1,1]){
+        box(cutstone,u+s*1.22,0,f+.82,.4,2.77,.4);
+        box(fieldstone,u+s*1.22,0,f+.82,.63,.54,.63);
+        quad(roof,[u+s*1.7,2.72,f],[u+s*1.7,2.72,f+1.14],[u,3.99,f+1.14],[u,3.99,f],[s,.9,0]);
+        box(awning,u+s*4,1.32,f+.2,.77,3.36,.06);
+        for(const y of [1.48,4.38])box(ember,u+s*4,y,f+.24,.77,.045,.02);
+      }
+      box(wood,u,2.55,f+.88,3.32,.22,.23);
+      quad(wood,[u-1.6,2.74,f+1],[u+1.6,2.74,f+1],[u,3.96,f+1],[u,3.96,f+1],[0,0,1]);
+      box(crystal,u,2.91,f+1.02,.16,.53,.04);
+    }
+    if(b.kind==='inn'||b.kind==='shop'){
+      const inn=b.kind==='inn';
+      for(let j=0;j<13;j++){
+        const a=u-3.25+j*.5,cloth=j%2?(inn?awning:leaf):cutstone;
+        quad(cloth,[a,3.26,f],[a+.5,3.26,f],[a+.5,2.81,f+1.13],[a,2.81,f+1.13],[0,1,.4]);
+        box(cloth,a+.25,2.64,f+1.12,.5,.18,.04);
+      }
+      for(const s of [-1,1]){
+        box(wood,u+s*3.1,0,f+.94,.12,2.86,.12);
+        if(inn){
+          box(metal,u+s*2.7,2.27,f+.95,.055,.56,.05);
+          cylinder(ember,u+s*2.7,f+.95,1.91,.15,.4,6);
+          cone(metal,u+s*2.7,f+.95,2.3,.24,.18,6);
+        }else{
+          box(wood,u+s*2.25,1.12,f+.42,1.33,.12,.62);
+          for(let j=-2;j<=2;j++){
+            const t=u+s*2.25+j*.24,m=[glass,crystal,coolglass,ember,glass][j+2],h=.2+.08*(j%2+1);
+            cylinder(m,t,f+.53,1.24,.088,h,7);
+            cylinder(m,t,f+.53,1.24+h,.037,.13,7);
+          }
+        }
+      }
+    }
+  }
 }

@@ -63,7 +63,7 @@ app.innerHTML=`
   <section id="chapter-screen" hidden></section><div id="outcome" class="outcome" hidden></div>
   <div id="floaters" aria-hidden="true"></div>
   <div id="loading" class="loading"><span class="loading-symbol">◇</span><p>Preparing the world…</p></div>
-  <div id="intro" class="intro title-screen" hidden><div class="title-copy"><span class="title-eyebrow">A GREYHAVEN CHRONICLE</span><h2>The Glass<br><em>Below</em></h2><p>Some things should never be remembered.</p><div class="title-actions"><button class="primary" id="new-game-button">New Game</button><button class="secondary" id="continue-game-button">Continue</button><button class="text-button" id="title-settings">Settings</button></div><span class="title-edition">CHAPTER I · THE BORROWED LIGHT</span></div></div>
+  <div id="intro" class="intro title-screen" hidden><div class="title-copy"><span class="title-eyebrow">A GREYHAVEN CHRONICLE</span><h2>The Glass<br><em>Below</em></h2><p>Some things should never be remembered.</p><div class="title-actions"><button class="primary" id="new-game-button">New Game</button><button class="secondary" id="continue-game-button">Continue</button><button class="text-button" id="title-settings">Settings</button></div><span class="title-edition">GREYHAVEN</span></div></div>
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
  </section>
  <section class="control-deck" aria-label="Game controls">
@@ -88,6 +88,11 @@ let camera:Camera={x:game.position.x,y:game.position.y,yaw:game.direction*Math.P
 let lastTime=performance.now(),renderTime=0,lastUi=0,previousPhase=game.phase,lastFeedback=0,dirtyMap=true,lastSeen=game.seen.size,transition=0;
 let renderer:DungeonRenderer;
 const dialog=$<HTMLDialogElement>('dialog');
+function updateTitleLocation(){
+  const zone=game.campaign?.zone;
+  document.querySelector('.title-edition')!.textContent=zone&&game.playTime>0?'RESUME · '+ZONE_NAMES[zone].toUpperCase():'CHAPTER I · THE BORROWED LIGHT';
+}
+updateTitleLocation();
 const hasCheckpoint=!!load();$('continue-game-button').toggleAttribute('disabled',!hasCheckpoint);
 const audio=new GameAudio();
 const effects=new CombatEffects($('floaters'),document.querySelector<HTMLElement>('.viewport')!);
@@ -108,7 +113,7 @@ function enterZone(zone:Zone,from?:Zone){
   revealRegion(game);dirtyMap=true;enemyMarkup='';$('enemy-cards').innerHTML='';announceLevel();
 }
 
-function beginPlaying(){started=true;$('intro').hidden=true;lastTime=performance.now();ui();if(game.campaign&&!game.campaign.introRead){game.campaign.introRead=true;persist();showDialog('A letter without a name',`<p class="chapter-kicker">CHAPTER I · THE BORROWED LIGHT</p><p class="dialog-intro">Kael reaches Greyhaven with a letter in his coat and no memory of who gave it to him. Inside is a single shard of blue glass and seven words:</p><blockquote class="story-quote">When the bell forgets, follow the light.</blockquote><p class="dialog-intro">At the village fountain, an old woman searches the faces of strangers. She seems to be looking for yours.</p><p class="fine">Walk towards the fountain and speak to Elder Elara. Use E or the Interact button when you stand beside her.</p><button class="primary" data-chapter="walk">Enter Greyhaven</button>`);}else announceLevel();}
+function beginPlaying(){started=true;$('intro').hidden=true;lastTime=performance.now();ui();if(game.campaign&&!game.campaign.introRead){game.campaign.introRead=true;persist();showDialog('A letter without a name',`<p class="chapter-kicker">GREYHAVEN</p><p class="dialog-intro">Kael reaches Greyhaven with a letter in his coat and no memory of who gave it to him. Inside is a single shard of blue glass and seven words:</p><blockquote class="story-quote">When the bell forgets, follow the light.</blockquote><p class="dialog-intro">At the village fountain, an old woman searches the faces of strangers. She seems to be looking for yours.</p><p class="fine">Walk towards the fountain and speak to Elder Elara. Use E or the Interact button when you stand beside her.</p><button class="primary" data-chapter="walk">Enter Greyhaven</button>`);}else announceLevel();}
 let noticeCaption:TimedCaption|null=null,levelCaption:TimedCaption|null=null,lastMessage=game.message;
 function announceLevel(){const title=game.campaign?ZONE_NAMES[game.campaign.zone]:LEVEL_TITLE;$('level-caption').querySelector('h1')!.textContent=title;$('level-caption').querySelector('span')!.textContent=game.campaign?(game.campaign.zone==='cistern'?'BENEATH GREYHAVEN':game.campaign.zone==='crypts'?'BENEATH THE GLASSWORKS':game.campaign.zone==='lockworks'?'BENEATH SALTREACH':(game.campaign.zone==='capital'||game.campaign.zone==='mint'||game.campaign.zone==='observatory'||game.campaign.zone==='westweir'||game.campaign.zone==='assize'||game.campaign.zone==='harbour')?'THE CAPITAL':'GREYHAVEN COAST'):'DEPTH I';levelCaption=caption(title,performance.now()/1000,3,2);}
 function notify(text:string){noticeCaption=text?caption(text,performance.now()/1000):null;}
@@ -119,6 +124,7 @@ function updateCaptions(now:number){
   level.hidden=l<=0||!started||game.phase!=='explore';level.style.opacity=String(l);const mini=$('mini-button'),hideMini=!level.hidden;if(mini.hidden!==hideMini){mini.hidden=hideMini;dirtyMap=true;}
 }
 function persist(){if(!save(game))notify('Saving is unavailable. Export your expedition from the menu.');}
+const shortVitals=matchMedia('(orientation:landscape) and (max-height:500px)');
 function ui(){
   const fighting=game.phase==='combat',b=game.battle;
   const c=game.campaign;app.dataset.campaign=String(!!c);app.dataset.hub='false';app.dataset.zone=c?.zone??'crypts';chapter.render();$('chapter-navigation').hidden=!started||!c;$('tonic-count').textContent=String(c?.potions??0);$<HTMLButtonElement>('tonic-button').disabled=!c||c.potions===0||!['explore','combat'].includes(game.phase);
@@ -136,7 +142,7 @@ function ui(){
   const availableSkills=partySkills(game);
   for(let i=0;i<2;i++){
     const h=game.heroes[i],card=$(`hero-${i}`);card.hidden=!activeHero(game,i);card.querySelector('.hero-level')!.textContent=c?'Lv '+c.level:'';card.querySelector('.xp-readout')!.textContent=c?c.level===MAX_LEVEL?'MAX':c.xp+' / '+xpNeeded(c.level)+' XP':'';card.querySelector<HTMLElement>('.hp i')!.style.width=`${h.hp/h.maxHp*100}%`;card.querySelector<HTMLElement>('.mp i')!.style.width=`${h.mp/h.maxMp*100}%`;
-    card.querySelector('.hp-value')!.textContent=`${Math.ceil(h.hp)} / ${h.maxHp} HP`;card.querySelector('.mp-value')!.textContent=`${Math.floor(h.mp)} / ${h.maxMp} MP`;card.classList.toggle('fallen',h.hp<=0);
+    card.querySelector('.hp-value')!.textContent=`${Math.ceil(h.hp)}${shortVitals.matches?'':' / '+h.maxHp} HP`;card.querySelector('.mp-value')!.textContent=`${Math.floor(h.mp)}${shortVitals.matches?'':' / '+h.maxMp} MP`;card.classList.toggle('fallen',h.hp<=0);
   }
   for(const id of Object.keys(SKILLS)as Skill[]){
     const button=document.querySelector<HTMLButtonElement>(`[data-skill="${id}"]`)!,s=SKILLS[id],cd=b?.cooldowns[id]??0;
@@ -217,7 +223,7 @@ function showDialog(title:string,body:string){
   dialog.classList.remove('service-dialog');$('dialog-title').textContent=title;$('dialog-body').innerHTML=body;dialog.showModal();ui();
 }
 function openMap(){
-  showDialog(game.campaign?ZONE_NAMES[game.campaign.zone]:'The Glass Crypts',`<p class="dialog-intro">${objective(game)}</p><canvas id="full-map" aria-label="Map of discovered areas"></canvas><div class="map-legend"><span><i class="legend-player"></i>Party</span><span><i class="legend-enemy"></i>Enemy</span><span><i class="legend-key"></i>Clue or item</span><span><i class="legend-source"></i>Spring</span></div><p class="fine">${game.gold} shards · ${game.cleared.size} encounters cleared${game.key?' · Copper key':''}</p>`);
+  showDialog(game.campaign?ZONE_NAMES[game.campaign.zone]:'The Glass Crypts',`<p class="dialog-intro">${objective(game)}</p><canvas id="full-map" aria-label="Map of discovered areas"></canvas><div class="map-legend"><span><i class="legend-player"></i>Party</span><span><i class="legend-enemy"></i>Enemy</span><span><i class="legend-key"></i>Contact or clue</span><span><i class="legend-source"></i>Passage</span>${game.campaign?.zone==='crypts'||!game.campaign?'<span><i class="legend-spring"></i>Spring</span>':''}</div><p class="fine">${game.gold} shards · ${game.cleared.size} encounters cleared${game.key?' · Copper key':''}</p>`);
   requestAnimationFrame(()=>drawMap($<HTMLCanvasElement>('full-map'),game,true));
 }
 function openHelp(){showDialog('Field guide',`<div class="guide"><h3>Explore</h3><p>Move one tile at a time and turn through 90°. Walk through village squares, forest clearings and furnace halls. Move forward to approach a resident, then use E when you are close enough. Open the eastern village gate before leaving. Doors and stairways are part of the scenery. Reach a shop or inn doorstep, then walk forward again to enter. Creatures are visible ahead. On the woodland trail, nearby creatures engage even when you approach from the side.</p><p><b>Keyboard:</b> W / Z or ↑ to move forward, S or ↓ to move backward, ← / → to turn, A / Q and D to step sideways. E to interact, M for the map. All actions also have touch controls.</p><h3>Fight</h3><p>Active party members attack automatically. Use their skills with the on-screen buttons or keys <b>1, 2 and 3</b>. Each encounter has one opponent at full size. Defeat it to clear the passage.</p><p><b>Space pauses combat.</b> Queue one skill per hero while paused. A new order replaces that hero’s previous order. MP is spent only when the action executes after resuming. Skills are separated by 0.65 seconds. Selecting a queued skill again cancels it.</p><h3>Read enemy intentions</h3><p>An amber enemy card signals an incoming attack. Use Fracture or Frost Shard once the enemy starts winding up. The Warden can strike the entire party.</p><h3>Patrols</h3><p>Cleared sectors can receive new patrols after 20 seconds away and out of sight. Up to two patrols can return per campaign area. Bosses stay defeated. Returning patrols grant 10 shards and a small amount of XP.</p><h3>Survive</h3><p>HP and MP carry over between battles. Each new level restores ${LEVEL_UP_RECOVERY_PERCENT}% of maximum HP and MP, rounded down, to party members who are still standing. Healing tonics restore HP. Rest at the inn in Greyhaven or at Neris’s boathouse in Saltreach to refill both for 5 shards. The crypt spring restores the party once. Retreat returns you to the entrance with your current health. After defeat, you can resume the last saved checkpoint.</p><p class="fine">Music and sound effects can be adjusted in the menu.</p></div>`);}
@@ -249,7 +255,7 @@ $('close-dialog').addEventListener('click',()=>dialog.close());
 $('dialog-body').addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.id==='mute-setting')audio.setSettings({muted:input.checked});if(input.id==='music-setting')audio.setSettings({music:Number(input.value)/100});if(input.id==='effects-setting')audio.setSettings({effects:Number(input.value)/100});ui();});
 $('dialog-body').addEventListener('click',async event=>{
   const action=(event.target as Element).closest<HTMLElement>('[data-menu]')?.dataset.menu;if(!action)return;
-  if(action==='title'){persist();started=false;effects.clear();dialog.close();$('intro').hidden=false;$<HTMLButtonElement>('continue-game-button').disabled=false;ui();return;}
+  if(action==='title'){persist();updateTitleLocation();started=false;effects.clear();dialog.close();$('intro').hidden=false;$<HTMLButtonElement>('continue-game-button').disabled=false;ui();return;}
   if(action==='export'){const a=document.createElement('a');const url=URL.createObjectURL(new Blob([serialize(game)],{type:'application/json'}));a.href=url;a.download='the-glass-below-save.json';a.click();URL.revokeObjectURL(url);}
   if(action==='ask-retreat')showDialog('Retreat',`<p class="dialog-intro">Return to the entrance with your current HP and MP? Undefeated enemies will recover.</p><button class="primary" data-menu="retreat">Return to the entrance</button>`);
   if(action==='help')openHelp();
