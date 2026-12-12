@@ -1,3 +1,5 @@
+import {COAST_SHADER,weatherMap,planking} from './coast-art.ts';
+import {SEA_LEVEL,hull,cutter} from './maritime.ts';
 import {CISTERN_FIXTURES,CISTERN_STAGE,CISTERN_LIGHTS,PIVOT,BRIDGE_SECONDS,overWater} from './cistern-world.ts';
 import {BEACON_OFFSET,HARBOUR_FIXTURES,HARBOUR_STAGE,COURT_QUAY,beaconLit} from './harbour-world.ts';
 import {CREATURE_ATLASES} from './creature-frames.ts';
@@ -30,9 +32,18 @@ const CELL=2.6,TOP=3.05;
 const COURT_DISTRICT=['rootarchive','capital','mint','observatory','westweir','assize','harbour'] as const;
 type Vec=[number,number,number];
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec2 aUv;uniform mat4 uProjection;uniform mat4 uView;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;void main(){vWorld=aPosition;vNormal=aNormal;vUv=aUv;gl_Position=uProjection*uView*vec4(aPosition,1.);}`;
-const FRAGMENT=`precision mediump float;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
+const FRAGMENT=`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
 uniform sampler2D uTexture;uniform sampler2D uTrailMask;uniform sampler2D uGrass;uniform vec3 uEye;uniform vec3 uTint;uniform float uMode;uniform float uAlpha;uniform vec3 uTorches[10];uniform float uTorchCount;uniform vec3 uLampTint;uniform vec3 uAmbient;uniform float uHeadlamp;uniform float uTime;uniform float uOutside;uniform vec3 uFogColor;uniform float uFogDensity;
-void main(){vec4 tex=texture2D(uTexture,vUv);if(uMode>4.5){vec2 maskUv=vec2((vWorld.x/2.6-20.+.5)/25.,1.-(vWorld.z/2.6+2.+.5)/21.);float cover=texture2D(uTrailMask,maskUv).r;vec3 grass=texture2D(uGrass,vWorld.xz*.38).rgb*vec3(.31,.48,.34);tex.rgb=mix(grass,tex.rgb,cover);}if(tex.a<.12)discard;float d=distance(vWorld,uEye);vec3 light=uAmbient;vec3 sheen=vec3(0.);
+${COAST_SHADER}
+void main(){
+if(uMirroring>.5&&vWorld.y<uSeaLevel&&abs(uMode-1.75)>.01)discard;
+vec4 tex=texture2D(uTexture,vUv);if(uMode>4.5){vec2 maskUv=vec2((vWorld.x/2.6-20.+.5)/25.,1.-(vWorld.z/2.6+2.+.5)/21.);float cover=texture2D(uTrailMask,maskUv).r;vec3 grass=texture2D(uGrass,vWorld.xz*.38).rgb*vec3(.31,.48,.34);tex.rgb=mix(grass,tex.rgb,cover);}if(tex.a<.12)discard;float d=distance(vWorld,uEye);vec3 light=uAmbient;vec3 sheen=vec3(0.);
 if(uMode<.5||uMode>4.5){vec3 n=normalize(vNormal+vec3(sin(vWorld.z*41.)*.045,0.,sin(vWorld.x*37.)*.045));vec3 eye=normalize(uEye-vWorld);
  light+=mix(vec3(.035,.045,.05),vec3(.28,.27,.21),uOutside)*max(0.,dot(n,normalize(vec3(.3,.8,.4))));
  for(int i=0;i<10;i++){if(float(i)>=uTorchCount)continue;vec3 delta=uTorches[i]-vWorld;float t=length(delta);vec3 l=normalize(delta);float flicker=.93+.07*sin(uTime*7.+float(i)*2.)*sin(uTime*11.3+float(i));float power=4.5*flicker*(1.-uOutside)/(1.+t*t*.7);
@@ -42,7 +53,22 @@ if(uMode<.5||uMode>4.5){vec3 n=normalize(vNormal+vec3(sin(vWorld.z*41.)*.045,0.,
  float lantern=distance(vWorld,uEye+vec3(0.,-.4,0.));light+=vec3(.55,.64,.61)*2.3*(1.-uOutside)*uHeadlamp/(1.+lantern*lantern*.55);if(uOutside>.5)light=min(light,vec3(1.2));
  float base=clamp(vWorld.y/.24,0.,1.);if(abs(n.y)<.5)light*=.62+.38*base;
 }else if(uMode<1.5){light=vec3(.82,.86,.83);}else{light=vec3(1.);}
-vec3 color=tex.rgb*light*uTint+sheen;if(uMode>2.5&&uMode<2.9){
+vec3 color=tex.rgb*light*uTint+sheen;
+if(abs(uMode-1.75)<.01){
+  gl_FragColor=vec4(mix(color,coastalSky(normalize(vWorld-uEye)),uCoast),1.);
+  return;
+}
+if(uMode>3.32&&uMode<3.5){
+  if(uMode<3.42){
+    color=seawater(normalize(uEye-vWorld),d);
+  }else{
+    vec3 waves=swell(vWorld.xz);
+    float band=vUv.y+.17*waves.x+.09*sin(uTime*1.7+vWorld.x+vWorld.z);
+    float froth=1.-smoothstep(.0,.56,abs(band));
+    tex.a*=froth*clamp(.24+waves.z+waves.y*.7,0.,.66);
+    color=vec3(.69,.86,.81);
+  }
+}else if(uMode>2.5&&uMode<2.9){
  // Disturb the reflected torchlight with crossing wave fronts.
  vec2 p=vWorld.xz;
  float a=sin(dot(p,vec2(2.4,3.8))+uTime*1.17);
@@ -98,6 +124,12 @@ export class DungeonRenderer {
   private wallTexture:WebGLTexture;private floorTexture:WebGLTexture;private white:WebGLTexture;private glow:WebGLTexture;private flame:WebGLTexture;
   private creatureAtlases:WebGLTexture[]=[];
   private residents:WebGLTexture|null=null;
+  private reflection:WebGLTexture;
+  private mirrorBuffer:WebGLFramebuffer;
+  private mirrorDepth:WebGLRenderbuffer;
+  private mirrorSize=[0,0];
+  private reflectionKey='';
+  private reflectionAt=-Infinity;
   private sky:WebGLTexture;private nightSky:WebGLTexture;private trailMask:WebGLTexture;
   private regions=new Map<Zone,{material:Material;mesh:Mesh}[]>();
   private bridgeStops:[Mesh,Mesh];
@@ -117,7 +149,7 @@ export class DungeonRenderer {
     const shader=(type:number,source:string)=>{const s=gl.createShader(type)!;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)??'Shader');return s;};
     this.program=gl.createProgram()!;gl.attachShader(this.program,shader(gl.VERTEX_SHADER,VERTEX));gl.attachShader(this.program,shader(gl.FRAGMENT_SHADER,FRAGMENT));gl.linkProgram(this.program);if(!gl.getProgramParameter(this.program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(this.program)??'WebGL');gl.useProgram(this.program);
     this.positions=gl.getAttribLocation(this.program,'aPosition');this.normals=gl.getAttribLocation(this.program,'aNormal');this.uvs=gl.getAttribLocation(this.program,'aUv');
-    for(const name of ['uProjection','uView','uEye','uTint','uMode','uAlpha','uTorches[0]','uTime','uOutside','uFogColor','uFogDensity','uTrailMask','uGrass','uTorchCount','uLampTint','uAmbient','uHeadlamp'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
+    for(const name of ['uWeather','uReflection','uScreen','uSun','uCoast','uMirroring','uSeaLevel','uProjection','uView','uEye','uTint','uMode','uAlpha','uTorches[0]','uTime','uOutside','uFogColor','uFogDensity','uTrailMask','uGrass','uTorchCount','uLampTint','uAmbient','uHeadlamp'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
     gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(.025,.065,.075,1);
     const sky=document.createElement('canvas');sky.width=512;sky.height=256;const sc=sky.getContext('2d')!,sg=sc.createLinearGradient(0,0,0,256);sg.addColorStop(0,'#183044');sg.addColorStop(.46,'#4d6878');sg.addColorStop(.8,'#a7ada0');sg.addColorStop(1,'#9eaa94');sc.fillStyle=sg;sc.fillRect(0,0,512,256);for(let k=0;k<34;k++){sc.fillStyle='#d7c6a50b';sc.beginPath();sc.ellipse((k*107)%512,80+(k*31)%65,42+(k*29)%80,1+k%4,0,0,Math.PI*2);sc.fill();}this.sky=this.texture(sky);
     const night=document.createElement('canvas');night.width=512;night.height=256;
@@ -175,7 +207,7 @@ export class DungeonRenderer {
       return groups;
     };
     const outdoorGroups=emptyGroups(),workshopGroups=emptyGroups(),courtGroups=emptyGroups();
-    const meshOrder=(m:string)=>m==='water'||m==='sea'?2:m==='shadow'||m==='heat'?1:0;
+    const meshOrder=(m:string)=>m==='foam'?3:m==='water'||m==='sea'?2:m==='shadow'||m==='heat'?1:0;
     const meshes=(groups:Record<Material,number[]>)=>Object.entries(groups)
       .filter(([,vertices])=>vertices.length)
       .sort(([a],[b])=>meshOrder(a)-meshOrder(b))
@@ -197,6 +229,18 @@ export class DungeonRenderer {
     for(const material of ['wood','roof','plaster','grass','path','leaf','cobble']as Material[]){const c=document.createElement('canvas');c.width=c.height=256;const cx=c.getContext('2d')!;cx.fillStyle='#d2cbb9';cx.fillRect(0,0,256,256);let seed=713;for(let i=0;i<3500;i++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.fillStyle=i%2?'#20281b19':'#ffffff23';cx.fillRect(x,y,material==='wood'?1:3,material==='wood'?22:material==='grass'?8:2);}if(material==='roof'||material==='wood'){cx.strokeStyle='#182b2e55';cx.lineWidth=2;for(let y=0;y<256;y+=32){cx.beginPath();cx.moveTo(0,y);cx.lineTo(256,y);cx.stroke();if(material==='roof')for(let x=0;x<256;x+=48){cx.beginPath();cx.moveTo(x+(y%64?24:0),y);cx.lineTo(x+(y%64?24:0),y+32);cx.stroke();}}}if(material==='cobble'){cx.fillStyle='#3f514e';cx.fillRect(0,0,256,256);for(let row=0;row<10;row++)for(let col=-1;col<10;col++){const x=col*30+(row%2)*15,y=row*26;cx.fillStyle=['#9a9b88','#888f81','#a4a28b','#798a80'][(col+row*3+20)%4];cx.beginPath();cx.roundRect(x+1,y+1,27,23,4);cx.fill();cx.strokeStyle='#c5c4a63a';cx.stroke();}}if(material==='grass'){const pixels=cx.createImageData(256,256);for(let k=0;k<pixels.data.length;k+=4){seed=(seed*1664525+1013904223)>>>0;const shade=seed%23-11;pixels.data[k]=148+shade;pixels.data[k+1]=160+shade;pixels.data[k+2]=137+shade;pixels.data[k+3]=255;}cx.putImageData(pixels,0,0);cx.strokeStyle='#52684b35';cx.lineWidth=.6;for(let k=0;k<500;k++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+1,y-3);cx.stroke();}}this.materials.set(material,this.texture(c,true));}
     const mask=document.createElement('canvas');mask.width=mask.height=512;const mc=mask.getContext('2d')!,md=mc.createImageData(512,512);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const cover=Math.round(trailCoverage((x+.5)/512*25-.5,(y+.5)/512*21-.5)*255),i=(y*512+x)*4;md.data[i]=md.data[i+1]=md.data[i+2]=cover;md.data[i+3]=255;}mc.putImageData(md,0,0);this.trailMask=this.texture(mask);
     const rubble=document.createElement('canvas');rubble.width=rubble.height=512;const rc=rubble.getContext('2d')!;rc.fillStyle='#454d43';rc.fillRect(0,0,512,512);let rs=921;const rand=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296;};for(let row=0;row<7;row++)for(let col=-1;col<6;col++){const x=col*102+(row%2)*51,y=row*74,shade=Math.floor(rand()*25);rc.fillStyle=`rgb(${107+shade},${112+shade},${102+shade})`;rc.beginPath();rc.moveTo(x+8,y+8);rc.lineTo(x+92,y+5+rand()*5);rc.lineTo(x+100,y+56);rc.lineTo(x+88,y+69);rc.lineTo(x+6,y+66);rc.lineTo(x+2,y+22);rc.closePath();rc.fill();rc.strokeStyle='#b8b8a155';rc.lineWidth=2;rc.stroke();}for(let k=0;k<20000;k++){rc.fillStyle=k%2?'#f0e9c310':'#17261b18';rc.fillRect(rand()*512,rand()*512,1+rand()*3,1+rand()*3);}this.materials.set('fieldstone',this.texture(rubble,true));const limestone=document.createElement('canvas');limestone.width=limestone.height=256;const lc=limestone.getContext('2d')!;lc.fillStyle='#9b9e8f';lc.fillRect(0,0,256,256);for(let k=0;k<16000;k++){lc.fillStyle=k%3?'#e6e4ce12':'#283b2d25';lc.fillRect(rand()*256,rand()*256,1+rand()*3,1+rand()*2);}this.materials.set('cutstone',this.texture(limestone,true));this.materials.set('cliff',this.materials.get('cutstone')!);this.materials.set('brick',this.wallTexture);
+    this.materials.set('deck',this.texture(planking(),true));
+    this.reflection=this.texture(white);
+    this.mirrorBuffer=gl.createFramebuffer()!;
+    this.mirrorDepth=gl.createRenderbuffer()!;
+    const weather=this.texture(weatherMap(),true);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D,weather);
+    gl.uniform1i(this.uniforms.uWeather,4);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D,this.reflection);
+    gl.uniform1i(this.uniforms.uReflection,3);
+    gl.activeTexture(gl.TEXTURE0);
     const pane=document.createElement('canvas');pane.width=pane.height=256;const pc=pane.getContext('2d')!,pg=pc.createLinearGradient(0,0,210,256);pg.addColorStop(0,'#26434d');pg.addColorStop(.28,'#7f9694');pg.addColorStop(.46,'#adac8a');pg.addColorStop(.53,'#304e59');pg.addColorStop(.64,'#b7955b');pg.addColorStop(1,'#e3b46e');pc.fillStyle=pg;pc.fillRect(0,0,256,256);pc.fillStyle='#0e222553';pc.fillRect(0,0,23,256);pc.fillRect(232,0,24,256);pc.strokeStyle='#d5ece64a';pc.lineWidth=8;for(const x of [-90,50,190,330]){pc.beginPath();pc.moveTo(x,0);pc.lineTo(x-110,256);pc.stroke();}for(let y=0;y<256;y+=12){pc.strokeStyle='#cae5e91c';pc.lineWidth=1;pc.beginPath();pc.moveTo(0,y);pc.bezierCurveTo(64,y+7,128,y-9,256,y+3);pc.stroke();}pc.strokeStyle='#172c30cc';pc.lineWidth=3;for(const slope of [-1,1])for(let i=-4;i<6;i++){pc.beginPath();pc.moveTo(i*75,0);pc.lineTo(i*75+slope*256,256);pc.stroke();}this.materials.set('glass',this.texture(pane));this.materials.set('coolglass',this.texture(pane));
     const mirror=document.createElement('canvas');
     mirror.width=mirror.height=192;
@@ -357,20 +401,83 @@ export class DungeonRenderer {
     const depth=target?Math.max(.7,(target.x*CELL-eye[0])*Math.cos(yaw)+(target.y*CELL-eye[2])*Math.sin(yaw)-advance):0;
     const framing=encounter&&battle?creatureLayout(encounter.kind,this.canvas.clientWidth,this.canvas.clientHeight,depth,this.combatInsets):undefined;
     gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,yaw));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],lights.length?lights.flat():[0,0,0]);gl.uniform1f(this.uniforms.uTorchCount,lights.length);gl.uniform3fv(this.uniforms.uAmbient,outdoor?[.28+.52*daylight,.35+.51*daylight,.39+.51*daylight]:region.zone==='crypts'?[.13,.18,.2]:sluice?[.17,.29,.34]:workshop?[.37,.32,.28]:[.3,.36,.38]);gl.uniform1f(this.uniforms.uHeadlamp,0);gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uOutside,daylight);gl.uniform3fv(this.uniforms.uFogColor,fog);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);
-    if(outdoor){const skybox:number[]=[],cx=(courtDistrict?position.x:20)*CELL,cz=(courtDistrict?position.y:8)*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,night?this.nightSky:this.sky,[1,1,1],2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
     if(outdoor){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.trailMask);gl.uniform1i(this.uniforms.uTrailMask,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.materials.get('grass')!);gl.uniform1i(this.uniforms.uGrass,2);gl.activeTexture(gl.TEXTURE0);}
-    for(const {material,mesh} of (coastalExterior?this.outdoorMeshes:workshop?this.workshopMeshes:courtDistrict?this.courtMeshes:this.regions.get(region.zone)!)){
-      const tex=this.materials.get(material==='spruce'||material==='fern'?'leaf':material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
-      const water=material==='sea'||material==='water';
-      if(material==='shadow'||material==='heat'||water)gl.depthMask(false);
-      const mode=material==='kiln'?2.15:material==='heat'?2.35:material==='path'?5:material==='sea'?3.25:water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal'].includes(material)?2:0;
-      const tint:Vec=coastalExterior&&material==='cobble'?[.59,.65,.68]:
-        coastalExterior&&material==='plaster'?[.79,.74,.68]:
-        coastalExterior&&material==='roof'?[.68,.54,.52]:
-        coastalExterior&&material==='glass'?[1.55,1.16,.72]:COLORS[material];
-      this.draw(mesh,tex,tint,mode,material==='shadow'?.25:water?.82:1);
-      gl.depthMask(true);
+    const coast=coastalExterior?Math.min(1,Math.max(0,(position.x-23)/9),Math.max(0,(11-position.y)/8)):
+      region.zone==='harbour'?Math.min(1,daylight*1.6):river||pilings||wickglass?daylight:0;
+    const level=coastalExterior?SEA_LEVEL.estuary:SEA_LEVEL[region.zone as keyof typeof SEA_LEVEL];
+    const reflect=level!==undefined&&coast>0;
+    const sun:Vec=coastalExterior?[.28,.235,-1]:region.zone==='harbour'?[-.28,.19,1]:[-1,.214,-.28];
+    gl.uniform3fv(this.uniforms.uSun,sun.map(v=>v/Math.hypot(...sun)));
+    gl.uniform1f(this.uniforms.uCoast,coast);
+    gl.uniform2f(this.uniforms.uScreen,w,h);
+    gl.uniform1f(this.uniforms.uSeaLevel,level??-1);
+    const landscape=(mirrored:boolean)=>{
+      if(outdoor){const skybox:number[]=[],cx=(courtDistrict?position.x:20)*CELL,cz=(courtDistrict?position.y:8)*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,night?this.nightSky:this.sky,[1,1,1],coast>0?1.75:2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
+      for(const {material,mesh} of (coastalExterior?this.outdoorMeshes:workshop?this.workshopMeshes:courtDistrict?this.courtMeshes:this.regions.get(region.zone)!)){
+        // Clipping is performed at the waterline in the reflected view.
+        if(mirrored&&(material==='sea'||material==='foam'||material==='water'||material==='shadow'||material==='path'||material==='fern'||material==='leaf'&&coastalExterior))continue;
+        const tex=this.materials.get(material==='spruce'||material==='fern'?'leaf':material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
+        const water=material==='water';
+        if(material==='shadow'||material==='heat'||material==='foam'||water)gl.depthMask(false);
+        const mode=material==='kiln'?2.15:material==='heat'?2.35:material==='path'?5:material==='foam'?3.47:material==='sea'?(reflect?3.38:3.25):water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal'].includes(material)?2:0;
+        const tint:Vec=coastalExterior&&material==='cobble'?[.59,.65,.68]:
+          coastalExterior&&material==='plaster'?[.79,.74,.68]:
+          coastalExterior&&material==='roof'?[.68,.54,.52]:
+          coastalExterior&&material==='glass'?[1.55,1.16,.72]:COLORS[material];
+        this.draw(mesh,tex,tint,mode,material==='shadow'?.25:water?.82:1);
+        gl.depthMask(true);
+      }
+    };
+    if(reflect){
+      // Render from just below the water, with the opposite vertical shift in
+      // combat. Only the ripples need full-rate animation at a fixed viewpoint.
+      const shift=framing?.shiftY??0;
+      const key=[region.zone,w,h,eye[0],eye[2],yaw,shift,g.campaign!.stage,g.campaign!.expedition?.firstBeacon].join(',');
+      const interval=region.zone==='harbour'?.25:coastalExterior?.5:1.5;
+      if(key!==this.reflectionKey||time-this.reflectionAt>interval||time<this.reflectionAt){
+        this.reflectionKey=key;
+        this.reflectionAt=time;
+        const scale=Math.min(1,400/Math.max(w,h)),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+        const reflected:Vec=[eye[0],2*level-eye[1],eye[2]];
+        // Keep the reflection sampler off the active colour attachment.
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,this.mirrorBuffer);
+        if(this.mirrorSize[0]!==rw||this.mirrorSize[1]!==rh){
+          gl.bindTexture(gl.TEXTURE_2D,this.reflection);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,rw,rh,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,this.reflection,0);
+          gl.bindRenderbuffer(gl.RENDERBUFFER,this.mirrorDepth);
+          gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,rw,rh);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,this.mirrorDepth);
+          gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+          this.mirrorSize=[rw,rh];
+        }
+        gl.bindTexture(gl.TEXTURE_2D,this.white);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.viewport(0,0,rw,rh);
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        gl.uniform1f(this.uniforms.uMirroring,1);
+        gl.uniform3fv(this.uniforms.uEye,reflected);
+        gl.uniformMatrix4fv(this.uniforms.uView,false,view(reflected,yaw));
+        gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,-shift));
+        landscape(true);
+        if(region.zone==='harbour')this.drawHarbour(g,clock,yaw);
+        if(coastalExterior){
+          const offset=regionOffset('estuary');
+          this.drawEstuaryControls(g,offset.x*CELL,offset.y*CELL);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D,this.reflection);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1f(this.uniforms.uMirroring,0);
+        gl.viewport(0,0,w,h);
+        gl.uniform3fv(this.uniforms.uEye,eye);
+        gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,yaw));
+        gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,shift));
+      }
     }
+    landscape(false);
     const props:number[]=[];
     if(coastalExterior){
       const amount=g.campaign!.villageGateOpen?Math.min(1,Math.max(0,(g.playTime-(g.campaign!.gateOpenedAt??-2))/.9)):0;
@@ -444,7 +551,7 @@ export class DungeonRenderer {
 
   private drawHarbour(g:Game,time:number,yaw:number){
     const c=g.campaign!,origin=regionOffset('harbour');
-    const wood:number[]=[],canvas:number[]=[],copper:number[]=[],panes:number[]=[];
+    const wood:number[]=[],canvas:number[]=[],copper:number[]=[],panes:number[]=[],pitch:number[]=[];
     const centre=(origin.x+12)*CELL;
     if(c.stage<HARBOUR_STAGE.lit){
       for(const h of [.46,.85,1.24])regionBox(wood,centre,h,(origin.y+15.5)*CELL,2.38,.16,.17);
@@ -464,9 +571,7 @@ export class DungeonRenderer {
       const x=centre+(west?-1:1)*(lit?3.05:19);
       const z=(origin.y+(lit?21.35:26.3))*CELL;
       const h=.075*Math.sin(time*1.65+x);
-      for(let i=-7;i<=7;i++){
-        regionBox(wood,x,h-.94,z+i*.43,2.1-.033*i*i,.98,.44);
-      }
+      hull(wood,pitch,copper,x,h,z,1.21,3.2);
       if(west){
         regionBox(copper,x,h,z,1.7,1.57,2.14);
         regionBox(wood,x,h+1.57,z,2,.19,2.43);
@@ -479,13 +584,11 @@ export class DungeonRenderer {
         }
         for(const s of [-1,1])regionBox(canvas,x+s*.86,h+.86,z,.04,.48,1.83);
       }else{
-        regionBox(wood,x,h,z,.12,4.9,.12);
-        regionBox(wood,x,h+.58,z,2.63,.085,3.54);
-        regionQuad(canvas,[x-1.27,h+.64,z-1.75],[x+1.27,h+.64,z+1.75],[x,h+4.7,z],[x,h+4.7,z],[.8,0,-.6]);
-        regionQuad(copper,[x,h+4.15,z],[x-.87,h+4.48,z],[x,h+4.81,z],[x,h+4.81,z],[0,0,-1]);
+        cutter(wood,canvas,copper,pitch,x,h,z,1);
       }
     }
     this.transient(wood,this.materials.get('wood')!,[.93,.78,.61]);
+    this.transient(pitch,this.white,COLORS.tar);
     this.transient(canvas,this.white,[.99,.84,.59]);
     this.transient(copper,this.materials.get('wood')!,[1.23,.41,.26]);
     this.transient(panes,this.materials.get('glass')!,[1,.9,.72],4);
@@ -529,13 +632,13 @@ export class DungeonRenderer {
     this.transient(props,this.white,[.48,.35,.19]);
 
     if(c.stage<ESTUARY_STAGE.alone){
-      const hull:number[]=[],bx=originX+22.4*CELL,bz=originZ+11.55*CELL;
-      for(let i=-6;i<=6;i++){
-        const width=1.01*(1-(i/7)**2);
-        regionBox(hull,bx,-.62,bz+i*.39,width,.55,.4);
-      }
-      regionBox(hull,bx,-.15,bz,.09,2.7,.09);
-      this.transient(hull,this.materials.get('wood')??this.white,[.84,.68,.51]);
+      const tether:number[]=[],timber:number[]=[],pitch:number[]=[];
+      const bx=originX+22.87*CELL,bz=originZ+12.54*CELL;
+      hull(timber,pitch,tether,bx,0,bz,.94,2.38);
+      regionBox(timber,bx,-.15,bz,.09,2.7,.09);
+      this.transient(timber,this.materials.get('wood')??this.white,[.84,.68,.51]);
+      this.transient(tether,this.white,COLORS.rope);
+      this.transient(pitch,this.white,COLORS.tar);
     }
 
     const blend=Math.min(1,Math.max(0,(g.playTime-(c.expedition?.tideChangedAt??c.sluiceLoweredAt??-3))/1.8));
