@@ -15,7 +15,7 @@ import {MERIDIAN,MERIDIAN_STAGE,MERIDIAN_FIXTURES,MERIDIAN_ORDER,insideMeridian}
 import {ARCHIVE_ENTRY,ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_STAGE,GREYHAVEN_ARCHIVE,ROOT_ARCHIVE} from './root-archive.ts';
 import type {Zone} from './campaign.ts';
 import type {Game} from './engine.ts';
-import {MAP as OLD_MAP,ENCOUNTERS as OLD_ENCOUNTERS,DIRECTIONS} from './world.ts';
+import {MAP as OLD_MAP,ENCOUNTERS as OLD_ENCOUNTERS,DIRECTIONS,GATE,same} from './world.ts';
 import type {Point,EncounterDef} from './world.ts';
 export interface Building{x:number;y:number;w:number;d:number;h:number;roof:number;kind:'inn'|'shop'|'house'|'hall'|'factory'|'tower'}
 export interface Entrance extends Point{id:'inn'|'shop'|'neris';direction:number}
@@ -93,9 +93,28 @@ export function regionEncounter(id:string){for(const w of Object.values(REGION_W
 const CELL_METRES=2.6;
 export const INTERACTION_REACH=1.35;
 export const RESIDENT_STOP_DISTANCE=1.15;
+export function fixtureLocations(zone:Zone):readonly Point[]{
+  switch(zone){
+    case 'estuary':return [SLUICE_WHEEL,MOORING,TIDE_GATE];
+    case 'cistern':return Object.values(CISTERN_FIXTURES);
+    case 'harbour':return Object.values(HARBOUR_FIXTURES);
+    case 'assize':return Object.values(ASSIZE_FIXTURES);
+    case 'westweir':return Object.values(WEST_FIXTURES);
+    case 'observatory':return Object.values(SKY_FIXTURES);
+    case 'mint':return Object.values(MINT_FIXTURES);
+    case 'capital':return Object.values(CAPITAL_FIXTURES);
+    case 'rootarchive':return Object.values(ARCHIVE_FIXTURES);
+    case 'meridian':return Object.values(MERIDIAN_FIXTURES);
+    case 'wickglass':return Object.values(WICKGLASS_FIXTURES);
+    case 'pilings':return Object.values(PILINGS_FIXTURES);
+    case 'river':return Object.values(RIVER_FIXTURES);
+    default:return Object.values(EXPEDITION_FIXTURES).filter(f=>f.zone===zone);
+  }
+}
+
 /** Distances use the rendered viewpoint, not the next logical movement cell. */
 function withinReach(g:Game,origin:Point,target:Point){return Math.hypot(target.x-origin.x,target.y-origin.y)*CELL_METRES<=INTERACTION_REACH+1e-8&&regionSight(g.campaign!.zone,origin,target,g.gateOpen);}
-function activeResidents(g:Game){return regionOf(g).residents.filter(n=>!(n.id==='lys'&&g.campaign?.recruited));}
+export function activeResidents(g:Game){return regionOf(g).residents.filter(n=>!(n.id==='lys'&&g.campaign?.recruited));}
 export function nearbyResident(g:Game,origin:Point=g.position){if(!g.campaign||g.phase!=='explore')return;return activeResidents(g).find(n=>withinReach(g,origin,n));}
 /** One final, short approach lets the player reach a person without occupying their cell. */
 export function residentApproach(g:Game,relative=0):Point|undefined{if(!g.campaign||g.phase!=='explore')return;const[dx,dy]=DIRECTIONS[(g.direction+relative+4)%4],n=activeResidents(g).find(n=>n.x===g.position.x+dx&&n.y===g.position.y+dy);if(!n||!regionSight(g.campaign.zone,g.position,n,g.gateOpen))return;return{x:n.x-dx*RESIDENT_STOP_DISTANCE/CELL_METRES,y:n.y-dy*RESIDENT_STOP_DISTANCE/CELL_METRES};}
@@ -174,7 +193,13 @@ export function nearbyFixture(g:Game,origin:Point=g.position){
   const c=g.campaign;
   if(!c||g.phase!=='explore')return;
   if(Math.hypot(origin.x-g.position.x,origin.y-g.position.y)*CELL_METRES>INTERACTION_REACH)return;
-  const {x,y}=g.position;
+  return fixtureAt(g,g.position);
+}
+
+// The chart can inspect a discovered fixture without moving the player.
+export function fixtureAt(g:Game,{x,y}:Point){
+  const c=g.campaign;
+  if(!c)return;
   const p=c.expedition;
   for(const [action,fixture] of Object.entries(EXPEDITION_FIXTURES)){
     const id=action as keyof typeof EXPEDITION_FIXTURES;
@@ -283,7 +308,21 @@ export function nearbyFixture(g:Game,origin:Point=g.position){
   if(x===TIDE_GATE.x&&y===TIDE_GATE.y&&c.stage===ESTUARY_STAGE.alone)return {id:'secure-tide',label:'Close the tide gate'};
 }
 
-export function revealRegion(g:Game){const c=g.campaign;if(!c)return;const w=regionOf(g),seen=new Set(c.worldSeen?.[c.zone]??[]);for(let y=Math.max(0,g.position.y-10);y<Math.min(w.map.length,g.position.y+11);y++)for(let x=Math.max(0,g.position.x-10);x<Math.min(w.map[0].length,g.position.x+11);x++){if(regionSight(c.zone,g.position,{x,y},g.gateOpen))seen.add(`${x},${y}`);else if(regionWall(c.zone,x,y))for(const[dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]])if(regionSight(c.zone,g.position,{x:x+dx*.6,y:y+dy*.6},g.gateOpen))seen.add(`${x},${y}`);}c.worldSeen??={};c.worldSeen[c.zone]=[...seen];}
+export function revealRegion(g:Game){
+  const c=g.campaign;
+  if(!c)return;
+  const w=regionOf(g),seen=new Set(c.worldSeen?.[c.zone]??[]);
+  for(let y=Math.max(0,g.position.y-10);y<=Math.min(w.map.length-1,g.position.y+10);y++){
+    for(let x=Math.max(0,g.position.x-10);x<=Math.min(w.map[0].length-1,g.position.x+10);x++){
+      // The gate itself can be seen. Only the cells beyond it stay hidden.
+      const gate=c.zone==='crypts'&&same({x,y},GATE);
+      if(regionSight(c.zone,g.position,{x,y},g.gateOpen||gate))seen.add(`${x},${y}`);
+      else if(regionWall(c.zone,x,y)&&DIRECTIONS.some(([dx,dy])=>
+        regionSight(c.zone,g.position,{x:x+dx*.6,y:y+dy*.6},g.gateOpen)))seen.add(`${x},${y}`);
+    }
+  }
+  c.worldSeen??={};c.worldSeen[c.zone]=[...seen];
+}
 
 const ROAD_OFFSET={x:20,y:-2};
 const ESTUARY_OFFSET={
@@ -390,6 +429,9 @@ for(let y=0;y<road.length;y++)for(let x=0;x<road[0].length;x++)if(road[y][x]==='
 export function trailCoverage(x:number,y:number){let distance=Infinity;for(const s of trailSegments){const dx=s.bx-s.ax,dy=s.by-s.ay,t=Math.max(0,Math.min(1,((x-s.ax)*dx+(y-s.ay)*dy)/(dx*dx+dy*dy)));distance=Math.min(distance,Math.hypot(x-s.ax-t*dx,y-s.ay-t*dy));}const rough=.047*Math.sin(x*17+y*23)+.035*Math.sin(x*37-y*13)+.025*Math.sin(x*7+y*9),width=.48+.065*Math.sin(x*1.9+y*.8)+rough;return Math.max(0,Math.min(1,(width+.13-distance)/.22));}
 
 // A directed chart: the return journey need not use the same passage.
+export function concealedPassage(g:Game,p:Passage){
+  return ['fountain-hatch','home-harbour','greyhaven-archive'].includes(p.id)&&passageLocked(g,p);
+}
 export function chartRoutes(g:Game,zone:Zone){
   const c=g.campaign!;
   const routes=new Map<Zone,Passage>();
@@ -397,7 +439,7 @@ export function chartRoutes(g:Game,zone:Zone){
     const locked=passageLocked(g,p);
     if(locked&&!c.visited.includes(p.to)&&p.id!=='pine-gate'&&
         !c.worldSeen?.[zone]?.includes(`${p.x},${p.y}`))continue;
-    if(locked&&['fountain-hatch','home-harbour','greyhaven-archive'].includes(p.id))continue;
+    if(concealedPassage(g,p))continue;
     const previous=routes.get(p.to);
     if(!previous||passageLocked(g,previous)&&!locked)routes.set(p.to,p);
   }

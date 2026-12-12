@@ -5,7 +5,7 @@ import {WEST_STAGE} from './west-weir.ts';
 import {SKY_STAGE} from './observatory-world.ts';
 import {MINT_STAGE} from './mint-world.ts';
 import {CAPITAL_STAGE} from './capital-world.ts';
-import {nearbyResident,nearbyPassage,passageHint,revealRegion,regionOf,rebaseRegionView,sharedScene,entranceAhead,nearbyEntrance,residentApproach,nearbyFixture} from './region-world.ts';
+import {nearbyResident,nearbyPassage,passageHint,revealRegion,rebaseRegionView,sharedScene,entranceAhead,nearbyEntrance,residentApproach,nearbyFixture} from './region-world.ts';
 import {setupCampaign,activeHero,campaignAction,MAX_LEVEL,xpNeeded,companion,CAMPAIGN_ENCOUNTERS,ESTUARY_STAGE,LEVEL_UP_RECOVERY_PERCENT} from './campaign.ts';
 import {ChapterUI,ZONE_NAMES} from './chapter-ui.ts';
 import type {Zone} from './campaign.ts';
@@ -19,10 +19,14 @@ import './chapter.css';
 import {createGame,encounterDefinition,tick,move,turn,interact,SKILLS,CREATURES,togglePause,useSkill,selectTarget,continueAfterBattle,retreat,livingTarget,visibleEnemy,enemyStrike,canUse,skillPower,partySkills} from './engine.ts';
 import type {Point} from './world.ts';
 import type {Game,Skill} from './engine.ts';
-import {CARDINALS,ENCOUNTERS,MAP} from './world.ts';
+import {CARDINALS,ENCOUNTERS} from './world.ts';
 import {GAME_TITLE,LEVEL_TITLE,caption,captionOpacity,objective} from './hud.ts';
 import type {TimedCaption} from './hud.ts';
-import {DungeonRenderer,drawMap} from './renderer.ts';
+import {DungeonRenderer} from './renderer.ts';
+import {fieldMap} from './field-map.ts';
+import {drawMap} from './map-art.ts';
+import {mountChart} from './map-panel.ts';
+import './map.css';
 import type {Camera} from './renderer.ts';
 import {load,save,serialize,deserialize} from './save.ts';
 import {GameAudio} from './audio.ts';
@@ -175,7 +179,12 @@ Shortcut: ${shortcut}`;
   if(fighting){const stage=$('dungeon').getBoundingClientRect(),tools=document.querySelector<HTMLElement>('.viewport-tools')!.getBoundingClientRect(),dock=$('enemy-cards').getBoundingClientRect();const insets={top:Math.max(20,tools.bottom-stage.top+12),bottom:Math.max(20,stage.bottom-dock.top+12)};renderer?.setCombatInsets(insets);effects.setCombatInsets(insets);}
   const roaming=[...game.roaming].join(',');if(roaming!==lastRoaming){lastRoaming=roaming;dirtyMap=true;if(game.phase==='explore')persist();}
   if(game.seen.size!==lastSeen){lastSeen=game.seen.size;dirtyMap=true;}
-  if(dirtyMap){drawMap($<HTMLCanvasElement>('minimap'),game);let total=0,seen=0;const explored=c?new Set(c.worldSeen?.[c.zone]??[]):game.seen;(c?regionOf(game).map:MAP).forEach((row,y)=>[...row].forEach((cell,x)=>{if(cell==='.'){total++;if(explored.has(`${x},${y}`))seen++;}}));$('mini-button').setAttribute('aria-label',`Open map · ${Math.round(seen/total*100)}% explored`);dirtyMap=false;}
+  if(dirtyMap){
+    const chart=fieldMap(game);
+    drawMap($<HTMLCanvasElement>('minimap'),chart);
+    $('mini-button').setAttribute('aria-label',`Open map · ${chart.percent}% explored`);
+    dirtyMap=false;
+  }
   if(game.phase!==previousPhase){
     if(game.phase==='combat')persist();
     if(game.phase==='victory'||game.phase==='complete')persist();
@@ -197,11 +206,16 @@ function updateEnemies(target:number){
   const strike=enemyStrike(e);
   const card=container.firstElementChild as HTMLButtonElement;
   card.className=`enemy-card selected ${e.windup>0?'danger':''} ${e.hp<=0?'dead':''} ${e.riposte?'riposte':''}`;card.disabled=e.hp<=0;
-  card.setAttribute('aria-label',`${e.name}: ${Math.ceil(e.hp)} of ${e.maxHp} HP`);
   card.querySelector('.enemy-name')!.textContent=e.name;
   card.querySelector('.target-label')!.textContent=`${Math.ceil(e.hp)} / ${e.maxHp}`;
   card.querySelector<HTMLElement>('.enemy-hp i')!.style.width=`${e.hp/e.maxHp*100}%`;
-  card.querySelector('p')!.textContent=e.hp<=0?'Defeated':e.stunned>0?(e.frozen?'Frozen':'Staggered'):e.riposte?(e.tactic==='mirror'||e.tactic==='redaction'||e.kind==='astronomer'||e.kind==='marshal'?`${strike.name} · Riposte`:'Riposte · Do not interrupt'):e.windup>0?`${strike.name} · ${!strike.interruptible?'Brace':strike.party?'Party':game.heroes[target]?.name}`:e.shell?'Armoured · Use Fracture':b.exposed?'Exposed':'';
+  const intent=card.querySelector('p')!;
+  const message=e.hp<=0?'Defeated':e.stunned>0?(e.frozen?'Frozen':'Staggered'):e.riposte?(e.tactic==='mirror'||e.tactic==='redaction'||e.kind==='astronomer'||e.kind==='marshal'?`${strike.name} · Riposte`:'Riposte · Do not interrupt'):e.windup>0?`${strike.name} · ${!strike.interruptible?'Brace':strike.party?'Party':game.heroes[target]?.name}`:e.shell?'Armoured · Use Fracture':b.exposed?'Exposed':'';
+  if(intent.textContent!==message){
+    intent.textContent=message;
+    if(message.endsWith(' · Brace'))intent.insertAdjacentHTML('afterbegin',icon('shield'));
+  }
+  card.setAttribute('aria-label',`${e.name}: ${Math.ceil(e.hp)} of ${e.maxHp} HP`+(message?', '+message:''));
   card.querySelector<HTMLElement>('.intent-meter i')!.style.width=`${e.windup>0?(1-e.windup/d.windup)*100:e.clock/d.period*100}%`;
 
 }
@@ -229,13 +243,16 @@ function act(action:string){
 function restart(){approach=undefined;effects.clear();outcomeReadyAt=0;game=setupCampaign(createGame());camera={x:game.position.x,y:game.position.y,yaw:game.direction*Math.PI/2};revealRegion(game);previousPhase='explore';lastFeedback=0;enemyMarkup='';$('enemy-cards').innerHTML='';dirtyMap=true;persist();announceLevel();updateOutcome();ui();}
 function showDialog(title:string,body:string){
   if(game.phase==='combat'&&game.battle&&!game.battle.paused)togglePause(game);
-  dialog.classList.remove('service-dialog');$('dialog-title').textContent=title;$('dialog-body').innerHTML=body;dialog.showModal();ui();
+  dialog.classList.remove('service-dialog','chart-dialog');$('dialog-title').textContent=title;$('dialog-body').innerHTML=body;dialog.showModal();ui();
 }
+let redrawChart:(()=>void)|undefined;
+dialog.addEventListener('close',()=>{redrawChart=undefined;});
 function openMap(){
-  showDialog(game.campaign?ZONE_NAMES[game.campaign.zone]:'The Glass Crypts',`<p class="dialog-intro">${objective(game)}</p><canvas id="full-map" aria-label="Map of discovered areas"></canvas><div class="map-legend"><span><i class="legend-player"></i>Party</span><span><i class="legend-enemy"></i>Enemy</span><span><i class="legend-key"></i>Contact or clue</span><span><i class="legend-source"></i>Passage</span>${game.campaign?.zone==='crypts'||!game.campaign?'<span><i class="legend-spring"></i>Spring</span>':''}</div><p class="fine">${game.gold} shards · ${game.cleared.size} encounters cleared${game.key?' · Copper key':''}</p>`);
-  requestAnimationFrame(()=>drawMap($<HTMLCanvasElement>('full-map'),game,true));
+  showDialog(game.campaign?ZONE_NAMES[game.campaign.zone]:'The Glass Crypts','');
+  dialog.classList.add('chart-dialog');
+  redrawChart=mountChart($('dialog-body'),fieldMap(game),objective(game));
 }
-function openHelp(){showDialog('Field guide',`<div class="guide"><h3>Explore</h3><p>Move one tile at a time and turn through 90°. Walk through village squares, forest clearings and furnace halls. Move forward to approach a resident, then use E when you are close enough. Open the eastern village gate before leaving. Doors and stairways are part of the scenery. Reach a shop or inn doorstep, then walk forward again to enter. Creatures are visible ahead. On the woodland trail, nearby creatures engage even when you approach from the side.</p><p><b>Keyboard:</b> W / Z or ↑ to move forward, S or ↓ to move backward, ← / → to turn, A / Q and D to step sideways. E to interact, M for the map. All actions also have touch controls.</p><h3>Fight</h3><p>Active party members attack automatically. Use their skills with the on-screen buttons or keys <b>1, 2 and 3</b>. Each encounter has one opponent at full size. Defeat it to clear the passage.</p><p><b>Space pauses combat.</b> Queue one skill per hero while paused. A new order replaces that hero’s previous order. MP is spent only when the action executes after resuming. Skills are separated by 0.65 seconds. Selecting a queued skill again cancels it.</p><h3>Read enemy intentions</h3><p>An amber enemy card signals an incoming attack. The targeted hero’s name turns amber. A blue underline means the party is guarded. Use Fracture or Frost Shard once the enemy starts winding up. The Warden can strike the entire party.</p><h3>Patrols</h3><p>Cleared sectors can receive new patrols after 20 seconds away and out of sight. Up to two patrols can return per campaign area. Bosses stay defeated. Returning patrols grant 10 shards and a small amount of XP.</p><h3>Survive</h3><p>HP and MP carry over between battles. Each new level restores ${LEVEL_UP_RECOVERY_PERCENT}% of maximum HP and MP, rounded down, to party members who are still standing. Healing tonics restore HP. Rest at the inn in Greyhaven or at Neris’s boathouse in Saltreach to refill both for 5 shards. The crypt spring restores the party once. Retreat returns you to the entrance with your current health. After defeat, you can resume the last saved checkpoint.</p><p class="fine">Music and sound effects can be adjusted in the menu.</p></div>`);}
+function openHelp(){showDialog('Field guide',`<div class="guide"><h3>Explore</h3><p>Move one tile at a time and turn through 90°. Walk through village squares, forest clearings and furnace halls. Move forward to approach a resident, then use E when you are close enough. Open the eastern village gate before leaving. Doors and stairways are part of the scenery. Reach a shop or inn doorstep, then walk forward again to enter. On the map, select a symbol or use the legend to cycle through known landmarks. Creatures are visible ahead. On the woodland trail, nearby creatures engage even when you approach from the side.</p><p><b>Keyboard:</b> W / Z or ↑ to move forward, S or ↓ to move backward, ← / → to turn, A / Q and D to step sideways. E to interact, M for the map. All actions also have touch controls.</p><h3>Fight</h3><p>Active party members attack automatically. Use their skills with the on-screen buttons or keys <b>1, 2 and 3</b>. Each encounter has one opponent at full size. Defeat it to clear the passage.</p><p><b>Space pauses combat.</b> Queue one skill per hero while paused. A new order replaces that hero’s previous order. MP is spent only when the action executes after resuming. Skills are separated by 0.65 seconds. Selecting a queued skill again cancels it.</p><h3>Read enemy intentions</h3><p>An amber enemy card signals an incoming attack. The targeted hero’s name turns amber. A blue underline means the party is guarded. Use Fracture or Frost Shard once the enemy starts winding up. The Warden can strike the entire party.</p><h3>Patrols</h3><p>Cleared sectors can receive new patrols after 20 seconds away and out of sight. Up to two patrols can return per campaign area. Bosses stay defeated. Returning patrols grant 10 shards and a small amount of XP.</p><h3>Survive</h3><p>HP and MP carry over between battles. Each new level restores ${LEVEL_UP_RECOVERY_PERCENT}% of maximum HP and MP, rounded down, to party members who are still standing. Healing tonics restore HP. Rest at the inn in Greyhaven or at Neris’s boathouse in Saltreach to refill both for 5 shards. The crypt spring restores the party once. Retreat returns you to the entrance with your current health. After defeat, you can resume the last saved checkpoint.</p><p class="fine">Music and sound effects can be adjusted in the menu.</p></div>`);}
 function openMenu(){showDialog('Expedition',`<div class="menu-stack"><p class="dialog-intro">${objective(game)}</p><p class="expedition-stats">${game.gold} shards · ${game.cleared.size} / ${game.campaign?CAMPAIGN_ENCOUNTERS.length:ENCOUNTERS.length} encounters cleared</p><button class="secondary" data-menu="check-update" id="check-update-button">Check for updates</button><p id="update-status" class="update-status" role="status" aria-live="polite"></p><button class="secondary" data-menu="update" id="update-button" hidden>Apply update</button><div class="sound-settings"><label class="sound-toggle">Mute all sound<input id="mute-setting" type="checkbox" ${audio.settings.muted?'checked':''}></label><label class="sound-slider">Music<input id="music-setting" type="range" min="0" max="100" value="${Math.round(audio.settings.music*100)}"></label><label class="sound-slider">Sound effects<input id="effects-setting" type="range" min="0" max="100" value="${Math.round(audio.settings.effects*100)}"></label></div><button class="secondary" data-menu="help">Field guide</button><button class="secondary" data-menu="title">Return to title</button>${game.phase==='combat'?'<button class="secondary" data-menu="ask-retreat">Retreat to the entrance</button>':''}<button class="secondary" data-menu="export">Export save</button><button class="secondary" data-menu="import">Import save</button><button class="secondary" data-menu="install" id="install-button" hidden>Install game</button><button class="danger-button" data-menu="new">New expedition</button><span class="fine">${GAME_TITLE} · ${(game.campaign?.stage??0)>=CISTERN_STAGE.arrived?'Chapter XIV':(game.campaign?.stage??0)>=HARBOUR_STAGE.arrived?'Chapter XIII':(game.campaign?.stage??0)>=ASSIZE_STAGE.arrived?'Chapter XII':(game.campaign?.stage??0)>=WEST_STAGE.arrived?'Chapter XI':(game.campaign?.stage??0)>=SKY_STAGE.arrived?'Chapter X':(game.campaign?.stage??0)>=MINT_STAGE.arrived?'Chapter IX':(game.campaign?.stage??0)>=CAPITAL_STAGE.arrived?'Chapter VIII':(game.campaign?.stage??0)>=ARCHIVE_STAGE.briefed?'Chapter VII':(game.campaign?.stage??0)>=MERIDIAN_STAGE.arrived?'Chapter VI':(game.campaign?.stage??0)>=WICKGLASS_STAGE.arrived?'Chapter V':(game.campaign?.stage??0)>=PILINGS_STAGE.arrived?'Chapter IV':(game.campaign?.stage??0)>=ESTUARY_STAGE.alone?'Chapter III':(game.campaign?.stage??0)>=ESTUARY_STAGE.trail?'Chapter II':'Chapter I'} · 2.15.0</span></div>`);if(installPrompt)$('install-button').hidden=false;if(waitingWorker)$('update-button').hidden=false;}
 
 app.addEventListener('click',event=>{
@@ -292,6 +309,9 @@ $('import-file').addEventListener('change',async event=>{
   $('confirm-import').addEventListener('click',()=>{approach=undefined;game=imported;camera={x:game.position.x,y:game.position.y,yaw:game.direction*Math.PI/2};previousPhase=game.phase;lastFeedback=0;enemyMarkup='';$('enemy-cards').innerHTML='';dirtyMap=true;persist();dialog.close();updateOutcome();ui();});
 });
 document.addEventListener('keydown',event=>{
+  if(dialog.open&&redrawChart&&event.key.toLowerCase()==='m'&&!event.repeat&&!event.metaKey&&!event.ctrlKey){
+    dialog.close();return;
+  }
   if(!started||!ready||dialog.open||event.ctrlKey||event.metaKey||event.altKey)return;
   void audio.unlock();
   const key=event.key.toLowerCase();
@@ -305,7 +325,7 @@ document.addEventListener('keydown',event=>{
   if(actions[key]){event.preventDefault();act(actions[key]);}
 });
 document.addEventListener('visibilitychange',()=>{audio.setHidden(document.hidden);if(document.hidden){if(game.phase==='combat'&&game.battle&&!game.battle.paused)togglePause(game);if(game.phase==='explore')persist();ui();}lastTime=performance.now();});
-window.addEventListener('resize',()=>{dirtyMap=true;if(dialog.open&&document.getElementById('full-map'))drawMap($<HTMLCanvasElement>('full-map'),game,true);});
+window.addEventListener('resize',()=>{dirtyMap=true;if(dialog.open)redrawChart?.();});
 let installPrompt:(Event&{prompt:()=>Promise<void>})|null=null,waitingWorker:ServiceWorker|null=null,applyingUpdate=false;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event as typeof installPrompt;});
 if('serviceWorker'in navigator&&import.meta.env.PROD){

@@ -1,29 +1,29 @@
 import {creatureMotion} from './creature-motion.ts';
 import {COAST_SHADER,weatherMap,planking} from './coast-art.ts';
 import {SEA_LEVEL,hull,cutter} from './maritime.ts';
-import {CISTERN_FIXTURES,CISTERN_STAGE,CISTERN_LIGHTS,PIVOT,BRIDGE_SECONDS,overWater} from './cistern-world.ts';
+import {CISTERN_STAGE,CISTERN_LIGHTS,PIVOT,BRIDGE_SECONDS} from './cistern-world.ts';
 import {BEACON_OFFSET,HARBOUR_FIXTURES,HARBOUR_STAGE,COURT_QUAY,beaconLit} from './harbour-world.ts';
 import {CREATURE_ATLASES} from './creature-frames.ts';
 import {ASSIZE_FIXTURES,ASSIZE_GATES,ASSIZE_STAGE,assizeGateLocked} from './assize-world.ts';
-import {WEST_FIXTURES,WEST_FLOOD_GATE,WEST_STAGE,WEST_ASSIZE_DOOR,westFlooded} from './west-weir.ts';
+import {WEST_FIXTURES,WEST_FLOOD_GATE,WEST_STAGE,WEST_ASSIZE_DOOR} from './west-weir.ts';
 import {SKY_DOME,SKY_FIXTURES,SKY_STAGE,SKY_WEIR_DOOR} from './observatory-world.ts';
 import {MINT_FIXTURES,MINT_GATES,MINT_SKY_DOOR,MINT_STAGE,mintGateLocked} from './mint-world.ts';
-import {CAPITAL_COURT,CAPITAL_FIXTURES,CAPITAL_MINT_DOOR,CAPITAL_STAGE} from './capital-world.ts';
+import {CAPITAL_COURT,CAPITAL_MINT_DOOR,CAPITAL_STAGE} from './capital-world.ts';
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,SERVICE_DOOR} from './expedition-world.ts';
-import {keeperAccess,lowWater,isFloatingWalkway,burnersLit,pilingsGateOpen,wickglassEntryLocked,archiveSealLocked} from './expedition-state.ts';
+import {keeperAccess,lowWater,burnersLit,pilingsGateOpen,wickglassEntryLocked,archiveSealLocked} from './expedition-state.ts';
 import {ESTUARY_STAGE,BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE} from './estuary-world.ts';
-import {RIVER_GATE,RIVER_LAMPS,RIVER_LETTERS,RIVER_STAGE,RIVER_FIXTURES} from './river-world.ts';
+import {RIVER_GATE,RIVER_LAMPS,RIVER_LETTERS,RIVER_STAGE} from './river-world.ts';
 import {PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LAMPS} from './pilings-world.ts';
 import {WICKGLASS_STAGE,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS} from './wickglass-world.ts';
 import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from './meridian-world.ts';
-import {ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_LAMPS,ARCHIVE_SEALS,ARCHIVE_STAGE} from './root-archive.ts';
+import {ARCHIVE_EXIT,ARCHIVE_LAMPS,ARCHIVE_SEALS,ARCHIVE_STAGE} from './root-archive.ts';
 import {CRYPT_TORCHES,TORCH_HEIGHT,KILN_MOUTHS,WING_LAMPS,FREIGHT_LAMPS,LOCK_FRAMES} from './scene-lights.ts';
 import {regionGeometry,appendInScene,bridgeDeck,coastalGateLeaves,COLORS,box as regionBox,quad as regionQuad} from './region-geometry.ts';
 import type {Material} from './region-geometry.ts';
 import {regionOf,REGION_WORLDS,regionOffset,trailCoverage,isCoastalOutdoor,COASTAL_OUTDOORS,coastalGateOpen,GLASSWORKS_INTERIOR,isGlassworksInterior,regionScenePoint,regionRotation} from './region-world.ts';
 import type {Zone} from './campaign.ts';
 import {makeStone,makeFlame} from './stone-art.ts';
-import {MAP,WIDTH,HEIGHT,wall,ENCOUNTERS,CHEST,SHRINE,GATE,EXIT,same} from './world.ts';
+import {WIDTH,HEIGHT,wall,ENCOUNTERS,CHEST,SHRINE,GATE,EXIT} from './world.ts';
 import {CREATURES,visibleEnemy,encounterActive,encounterDefinition} from './engine.ts';
 import type {Game,Enemy} from './engine.ts';
 import {creatureFrame,creatureLayout,battlePosition,VERTICAL_FOV,CAMERA_HEIGHT,DEFAULT_INSETS} from './combat-view.ts';
@@ -883,76 +883,4 @@ export class DungeonRenderer {
     if(glow.length)this.transient(glow,this.white,workshop?[1,.51,.14]:[.31,.72,.63],2);
   }
 
-}
-export function drawMap(canvas:HTMLCanvasElement,g:Game,full=false){
-  const ctx=canvas.getContext('2d')!,dpr=Math.min(devicePixelRatio||1,2),width=canvas.clientWidth,height=canvas.clientHeight;
-  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.scale(dpr,dpr);ctx.clearRect(0,0,width,height);
-  const region=g.campaign?regionOf(g):undefined,map=region?.map??MAP,mw=map[0].length,mh=map.length,seen=region?new Set(g.campaign?.worldSeen?.[region.zone]??[]):g.seen;
-  const size=full?Math.min((width-24)/mw,(height-24)/mh):Math.min(width/9,height/9);
-  const ox=full?(width-mw*size)/2:width/2-(g.position.x+.5)*size,oy=full?(height-mh*size)/2:height/2-(g.position.y+.5)*size;
-  for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
-    if(!seen.has(`${x},${y}`))continue;const px=ox+x*size,py=oy+y*size;
-    ctx.fillStyle=map[y][x]==='#'?'#3f5355':'#172e31';ctx.fillRect(px+1,py+1,size-2,size-2);
-    if(map[y][x]==='#')continue;
-    if(region?.zone==='estuary'&&isFloatingWalkway({x,y})&&lowWater(g)){
-      ctx.fillStyle='#1d4957';ctx.fillRect(px+1,py+1,size-2,size-2);continue;
-    }
-    if(region?.zone==='cistern'&&overWater({x,y},g.campaign?.expedition?.bridgeAcross)){
-      ctx.fillStyle='#205065';ctx.fillRect(px+1,py+1,size-2,size-2);continue;
-    }
-    const p={x,y};let color='';if(region?.passages.some(q=>same(p,q)&&(q.id!=='fountain-hatch'||g.campaign!.stage>=HARBOUR_STAGE.complete)&&(q.id!=='home-harbour'||g.campaign!.stage>=HARBOUR_STAGE.home)))color='#80d6c7';if(region?.residents.some(q=>same(p,q))||region?.entrances.some(q=>same(p,q)))color='#e2c476';if(region?.zone==='estuary'&&[SLUICE_WHEEL,TIDE_GATE].some(q=>same(p,q)))color='#86c2bb';if((!region||region.zone==='crypts')&&same(p,CHEST))color=g.chestOpen?'#70634c':'#d9b574';if((!region||region.zone==='crypts')&&same(p,SHRINE))color='#75b9ff';if((!region||region.zone==='crypts')&&same(p,GATE)&&!g.gateOpen)color='#c8885a';if((!region||region.zone==='crypts')&&same(p,EXIT))color='#c8ebe4';
-    if(region&&Object.values(EXPEDITION_FIXTURES).some(f=>f.zone===region.zone&&same(f,p)))color='#e2c476';
-    if(region?.zone==='cistern'){
-      if(Object.entries(CISTERN_FIXTURES).some(([id,f])=>same(f,p)&&(id!=='cistern-recall'||g.campaign!.expedition?.bridgeAcross)))color='#e2c476';
-      if(y===7&&x===PIVOT.x&&g.campaign!.stage<CISTERN_STAGE.answered)color='#c8885a';
-    }
-    if(region?.zone==='harbour'&&Object.values(HARBOUR_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-    if(region?.zone==='assize'){
-      if(assizeGateLocked(g.campaign?.expedition?.westEnding,p))color='#c8885a';
-      if(Object.values(ASSIZE_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-    }
-    if(region?.zone==='westweir'){
-      if(westFlooded(p)&&!g.campaign?.expedition?.westDrained)color='#639dad';
-      if(Object.values(WEST_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-    }
-    if(region?.zone==='observatory'){
-      if(Object.values(SKY_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-      if(same(p,SKY_DOME)&&!g.campaign?.expedition?.skyLens)color='#c8885a';
-    }
-    if(region?.zone==='mint'){
-      if(Object.values(MINT_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-      if(mintGateLocked(g.campaign?.expedition?.capitalVerdict,p))color='#c8885a';
-    }
-    if(region?.zone==='capital'){
-      if(Object.values(CAPITAL_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-      if(same(p,CAPITAL_COURT)&&!(g.campaign?.expedition?.capitalOrders&&g.campaign.expedition.capitalWitness))color='#c8885a';
-    }
-    if(region?.zone==='rootarchive'){
-      if(Object.values(ARCHIVE_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-      if(archiveSealLocked(g.campaign!.expedition,p))color='#c8885a';
-    }
-    if(region?.zone==='meridian'){
-      if(Object.values(MERIDIAN_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-      if(same(p,MERIDIAN_THRESHOLD)&&g.campaign!.stage<MERIDIAN_STAGE.aligned)color='#c8885a';
-    }
-    if(region?.zone==='wickglass'){
-      if(Object.values(WICKGLASS_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-      if(wickglassEntryLocked(g.campaign!.expedition,p))color='#c8885a';
-    }
-    if(region?.zone==='pilings'){
-      if(Object.values(PILINGS_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-      if(same(p,PILINGS_GATE)&&!pilingsGateOpen(g))color='#c8885a';
-    }
-    if(region?.zone==='river'){
-      if(Object.values(RIVER_FIXTURES).some(f=>same(f,p)))color='#e2c476';
-      if(same(p,RIVER_GATE)&&g.campaign!.stage<RIVER_STAGE.gateOpen)color='#c8885a';
-    }
-    if(region?.zone==='lockworks'&&same(p,BELL_BARRIER)&&!keeperAccess(g))color='#c8885a';
-    if((region?.encounters??ENCOUNTERS).some(e=>same(e,p)&&encounterActive(g,e.id)))color='#c27569';
-    if(color==='#75b9ff'){
-      ctx.save();ctx.translate(px+size/2,py+size/2);ctx.rotate(Math.PI/4);ctx.fillStyle=color;
-      ctx.fillRect(-size*.2,-size*.2,size*.4,size*.4);ctx.restore();
-    }else if(color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(px+size/2,py+size/2,size*.18,0,Math.PI*2);ctx.fill();}
-  }
-  const x=ox+(g.position.x+.5)*size,y=oy+(g.position.y+.5)*size;ctx.save();ctx.translate(x,y);ctx.rotate(g.direction*Math.PI/2);ctx.fillStyle='#f5dfb1';ctx.shadowColor='#eac381';ctx.shadowBlur=8;ctx.beginPath();ctx.moveTo(size*.34,0);ctx.lineTo(-size*.24,-size*.22);ctx.lineTo(-size*.13,0);ctx.lineTo(-size*.24,size*.22);ctx.closePath();ctx.fill();ctx.restore();
 }

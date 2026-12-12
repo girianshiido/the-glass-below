@@ -89,7 +89,6 @@
   #app[data-campaign=true] .cooldown-label{left:auto;right:7px;transform:none;top:14px;font-size:12px}
   #app[data-campaign=true] .control-deck{gap:5px;padding-block:5px}
 }
-.map-legend .legend-spring{background:#75b9ff;border-radius:0;transform:rotate(45deg)}
 .atlas header{padding:14px 18px;border:1px solid #b89a62;border-radius:8px;background:linear-gradient(120deg,#304448,#14232c)}
 .atlas header small{font-size:10px;letter-spacing:2px;color:#edce95}
 .atlas strong{display:block;color:#ede0c5;font:18px Georgia,serif}
@@ -134,3 +133,5 @@ button.atlas-stop:after{content:'›';position:absolute;right:9px;top:calc(50% -
 #floaters .floater.break{color:#ffd184;font-size:clamp(23px,4.4vh,40px)}
 #floaters .floater.hurt:not(.blocked){color:#ffab97}
 #floaters .floater.heal{color:#b4ffbf}
+.enemy-card.danger p{font-size:13px;font-weight:600;line-height:15px;height:15px}
+.enemy-card.danger p svg{width:14px;height:14px;color:#ffe09e;margin-right:5px;vertical-align:-2px}

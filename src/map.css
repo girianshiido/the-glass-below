@@ -1,0 +1,36 @@
+.chart-dialog{width:min(94vw,800px);max-width:96vw;max-height:96dvh;background:linear-gradient(130deg,#20363a,#0d1d24)}
+.chart-dialog .dialog-head{padding:9px 16px}
+.chart-dialog .dialog-head h2{font-size:clamp(20px,4.7vw,25px)}
+.chart-dialog #dialog-body{padding:12px}
+.field-chart{display:grid;grid-template-columns:minmax(0,1fr) 212px;gap:14px;align-items:stretch}
+.field-chart #full-map{display:block;width:100%;height:100%;min-height:0;position:absolute;inset:0;border:0;border-radius:4px;
+ background:radial-gradient(ellipse,#163439,#08181f 80%);box-shadow:inset 0 0 0 1px #b6995977;cursor:crosshair;touch-action:manipulation}
+.field-chart{position:relative;min-height:min(65dvh,500px)}
+.chart-sheet{grid-column:1;grid-row:1;position:relative;min-width:0}
+.chart-details{grid-column:2;grid-row:1;min-width:0;align-self:center}
+.chart-details header{display:flex;justify-content:space-between;align-items:center;color:#b1cdc4;font-size:12px}
+.chart-details header b{color:#ffd799;font-size:18px}
+.chart-focus{margin:8px 0 12px;color:#ffe7bd;font:17px/1.35 Georgia,serif;min-height:75px}
+.chart-focus small{display:block;font:600 11px/1.55 system-ui;letter-spacing:.08em;text-transform:uppercase}
+.chart-details nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.chart-details button{display:flex;align-items:center;justify-content:center;gap:5px;background:#07161c63;box-shadow:inset 0 0 0 1px #aabdaa3d;color:#e3e3d4;border-radius:5px;font-size:13px;padding:2px;min-height:44px}
+.chart-details button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--ink);background:#365053}
+.chart-details svg{color:var(--ink);height:17px;width:17px}
+.chart-details button small{color:#b4ccc5;font-size:11px}
+@media(max-width:680px) and (orientation:portrait){
+ .chart-dialog #dialog-body{padding:9px}
+ .field-chart{grid-template-columns:1fr;grid-template-rows:minmax(120px,min(46dvh,420px,calc(92dvh - 312px))) auto;min-height:0;gap:7px}
+ .chart-details{grid-column:1;grid-row:2}
+ .chart-details nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .chart-focus{min-height:42px;font-size:15px;margin:2px 0 6px}
+ .chart-details button{font-size:12px;gap:3px}
+}
+@media(orientation:landscape) and (max-height:500px){
+ .chart-dialog .dialog-head{padding:2px 10px}
+ .chart-dialog #dialog-body{padding:6px 9px 9px}
+ .field-chart{grid-template-columns:minmax(0,1fr) min(44vw,290px);min-height:min(72dvh,calc(96dvh - 72px));gap:9px}
+ .chart-details nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+ .chart-details button{font-size:12px;gap:3px}
+ .chart-details svg{width:14px;height:14px}
+ .chart-focus{font-size:15px;min-height:42px;margin:3px 0 6px}
+}

@@ -50,7 +50,7 @@ export function reveal(seen:Set<string>,position:Point,gateOpen:boolean){
   for(let y=position.y-4;y<=position.y+4;y++)for(let x=position.x-4;x<=position.x+4;x++){
     if(x<0||x>=WIDTH||y<0||y>=HEIGHT)continue;
     if(Math.hypot(x-position.x,y-position.y)<=4.2){
-      if(lineOfSight(position,{x,y},gateOpen))seen.add(`${x},${y}`);
+      if(lineOfSight(position,{x,y},gateOpen||same({x,y},GATE)))seen.add(`${x},${y}`);
       else if(wall(x,y)){
         for(const [dx,dy]of DIRECTIONS)if(lineOfSight(position,{x:x+dx*.6,y:y+dy*.6},gateOpen))seen.add(`${x},${y}`);
       }
