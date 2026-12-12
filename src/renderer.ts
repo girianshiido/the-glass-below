@@ -14,7 +14,7 @@ import {PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LAMPS} from './pilings-world.ts';
 import {WICKGLASS_STAGE,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS} from './wickglass-world.ts';
 import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from './meridian-world.ts';
 import {ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_LAMPS,ARCHIVE_SEALS,ARCHIVE_STAGE} from './root-archive.ts';
-import {CRYPT_TORCHES,TORCH_HEIGHT} from './scene-lights.ts';
+import {CRYPT_TORCHES,TORCH_HEIGHT,KILN_MOUTHS,WING_LAMPS,FREIGHT_LAMPS,LOCK_FRAMES} from './scene-lights.ts';
 import {regionGeometry,appendInScene,bridgeDeck,coastalGateLeaves,COLORS,box as regionBox,quad as regionQuad} from './region-geometry.ts';
 import type {Material} from './region-geometry.ts';
 import {regionOf,REGION_WORLDS,regionOffset,trailCoverage,isCoastalOutdoor,COASTAL_OUTDOORS,coastalGateOpen,GLASSWORKS_INTERIOR,isGlassworksInterior,regionScenePoint,regionRotation} from './region-world.ts';
@@ -31,13 +31,13 @@ const COURT_DISTRICT=['rootarchive','capital','mint','observatory','westweir','a
 type Vec=[number,number,number];
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec2 aUv;uniform mat4 uProjection;uniform mat4 uView;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;void main(){vWorld=aPosition;vNormal=aNormal;vUv=aUv;gl_Position=uProjection*uView*vec4(aPosition,1.);}`;
 const FRAGMENT=`precision mediump float;varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
-uniform sampler2D uTexture;uniform sampler2D uTrailMask;uniform sampler2D uGrass;uniform vec3 uEye;uniform vec3 uTint;uniform float uMode;uniform float uAlpha;uniform vec3 uTorches[10];uniform float uTorchCount;uniform vec3 uAmbient;uniform float uHeadlamp;uniform float uTime;uniform float uOutside;uniform vec3 uFogColor;uniform float uFogDensity;
+uniform sampler2D uTexture;uniform sampler2D uTrailMask;uniform sampler2D uGrass;uniform vec3 uEye;uniform vec3 uTint;uniform float uMode;uniform float uAlpha;uniform vec3 uTorches[10];uniform float uTorchCount;uniform vec3 uLampTint;uniform vec3 uAmbient;uniform float uHeadlamp;uniform float uTime;uniform float uOutside;uniform vec3 uFogColor;uniform float uFogDensity;
 void main(){vec4 tex=texture2D(uTexture,vUv);if(uMode>4.5){vec2 maskUv=vec2((vWorld.x/2.6-20.+.5)/25.,1.-(vWorld.z/2.6+2.+.5)/21.);float cover=texture2D(uTrailMask,maskUv).r;vec3 grass=texture2D(uGrass,vWorld.xz*.38).rgb*vec3(.31,.48,.34);tex.rgb=mix(grass,tex.rgb,cover);}if(tex.a<.12)discard;float d=distance(vWorld,uEye);vec3 light=uAmbient;vec3 sheen=vec3(0.);
 if(uMode<.5||uMode>4.5){vec3 n=normalize(vNormal+vec3(sin(vWorld.z*41.)*.045,0.,sin(vWorld.x*37.)*.045));vec3 eye=normalize(uEye-vWorld);
  light+=mix(vec3(.035,.045,.05),vec3(.28,.27,.21),uOutside)*max(0.,dot(n,normalize(vec3(.3,.8,.4))));
  for(int i=0;i<10;i++){if(float(i)>=uTorchCount)continue;vec3 delta=uTorches[i]-vWorld;float t=length(delta);vec3 l=normalize(delta);float flicker=.93+.07*sin(uTime*7.+float(i)*2.)*sin(uTime*11.3+float(i));float power=4.5*flicker*(1.-uOutside)/(1.+t*t*.7);
- light+=vec3(1.,.56,.23)*power*(.25+.75*max(0.,dot(n,l)));
- float spec=pow(max(0.,dot(n,normalize(l+eye))),40.);sheen+=vec3(.6,.34,.12)*spec*power*max(0.,n.y)*.35;}
+ light+=uLampTint*power*(.25+.75*max(0.,dot(n,l)));
+ float spec=pow(max(0.,dot(n,normalize(l+eye))),40.);sheen+=uLampTint*.6*spec*power*max(0.,n.y)*.35;}
  if(uOutside>.5){float warm=.8/(1.+pow(distance(vWorld,vec3(10.4,2.1,20.3)),2.)*1.2)+.8/(1.+pow(distance(vWorld,vec3(41.6,2.1,28.1)),2.)*1.2);light+=vec3(.7,.35,.1)*warm;}
  float lantern=distance(vWorld,uEye+vec3(0.,-.4,0.));light+=vec3(.55,.64,.61)*2.3*(1.-uOutside)*uHeadlamp/(1.+lantern*lantern*.55);if(uOutside>.5)light=min(light,vec3(1.2));
  float base=clamp(vWorld.y/.24,0.,1.);if(abs(n.y)<.5)light*=.62+.38*base;
@@ -59,7 +59,23 @@ vec3 color=tex.rgb*light*uTint+sheen;if(uMode>2.5&&uMode<2.9){
  }
 }else if(uMode>2.5&&uMode<3.5){float ripple=sin(length(vWorld.xz-vec2(26.,20.8))*27.-uTime*4.)*.5+.5;float glint=pow(max(0.,sin(vWorld.x*31.+vWorld.z*24.-uTime*2.)),20.);
 if(uMode>3.1){float wave=vWorld.z*2.6+vWorld.x*.72-uTime*1.14;ripple=.52+.28*sin(wave)+.13*sin(vWorld.z*5.8-vWorld.x*1.33+uTime*.76);glint=pow(max(0.,sin(wave+sin(vWorld.x*.83+uTime*.19))),16.)*.25;}
-color+=vec3(.1,.17,.19)*ripple+vec3(.45,.56,.6)*glint;}if(uMode>3.5&&uMode<4.5){float fresnel=pow(1.-abs(dot(normalize(vNormal),normalize(uEye-vWorld))),3.);color+=vec3(.22,.3,.35)*fresnel;}float fog=1.-exp(-d*d*uFogDensity);float drift=.8+.2*sin(vWorld.x*.16+uTime*.08)*sin(vWorld.z*.13-uTime*.05);fog+=uOutside*.15*(1.-exp(-d*.035))*exp(-max(0.,vWorld.y)*1.35)*drift;color=mix(color,uFogColor,min(.99,fog));gl_FragColor=vec4(color,tex.a*uAlpha);}`;
+color+=vec3(.1,.17,.19)*ripple+vec3(.45,.56,.6)*glint;}if(uMode>3.5&&uMode<4.5){float fresnel=pow(1.-abs(dot(normalize(vNormal),normalize(uEye-vWorld))),3.);color+=vec3(.22,.3,.35)*fresnel;}if(uMode>2.05&&uMode<2.45){
+  float x=vUv.x*2.-1.,y=vUv.y;
+  float pulse=.93+.07*sin(5.1*uTime+vWorld.x*1.4+vWorld.z*.6);
+  if(uMode<2.25){
+    float plumes=.13*sin(x*12.+sin(y*6.-uTime*4.))+.07*sin(23.*x+y*4.-uTime*3.);
+    float core=clamp(1.13-y*.98-.52*x*x+plumes,0.,1.);
+    color=mix(vec3(.48,.054,.013),vec3(1.,.51,.07),smoothstep(.0,.68,core));
+    color+=vec3(.09,.4,.45)*smoothstep(.63,1.,core);
+    color*=pulse;
+  }else{
+    float edge=1.-smoothstep(.21,.56+.42*y,abs(x));
+    float bars=1.-.61*(1.-smoothstep(.04,.19,abs(sin(19.9*x/(1.+y*.85)))))*(1.-y);
+    tex.a*=.49*pulse*edge*bars*(1.-y)*(1.-y);
+    color=vec3(1.,.36,.055);
+  }
+}
+float fog=1.-exp(-d*d*uFogDensity);float drift=.8+.2*sin(vWorld.x*.16+uTime*.08)*sin(vWorld.z*.13-uTime*.05);fog+=uOutside*.15*(1.-exp(-d*.035))*exp(-max(0.,vWorld.y)*1.35)*drift;color=mix(color,uFogColor,min(.99,fog));gl_FragColor=vec4(color,tex.a*uAlpha);}`;
 function projection(aspect:number,shiftY=0){const f=1/Math.tan(VERTICAL_FOV/2),n=.06,far=220;return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,shiftY,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]);}
 function view(eye:Vec,yaw:number){const c=Math.cos(yaw),s=Math.sin(yaw);return new Float32Array([-s,0,-c,0,0,1,0,0,c,0,-s,0,s*eye[0]-c*eye[2],-eye[1],c*eye[0]+s*eye[2],1]);}
 function quad(out:number[],a:Vec,b:Vec,c:Vec,d:Vec,n:Vec,uv=[0,0,1,1]){
@@ -101,7 +117,7 @@ export class DungeonRenderer {
     const shader=(type:number,source:string)=>{const s=gl.createShader(type)!;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)??'Shader');return s;};
     this.program=gl.createProgram()!;gl.attachShader(this.program,shader(gl.VERTEX_SHADER,VERTEX));gl.attachShader(this.program,shader(gl.FRAGMENT_SHADER,FRAGMENT));gl.linkProgram(this.program);if(!gl.getProgramParameter(this.program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(this.program)??'WebGL');gl.useProgram(this.program);
     this.positions=gl.getAttribLocation(this.program,'aPosition');this.normals=gl.getAttribLocation(this.program,'aNormal');this.uvs=gl.getAttribLocation(this.program,'aUv');
-    for(const name of ['uProjection','uView','uEye','uTint','uMode','uAlpha','uTorches[0]','uTime','uOutside','uFogColor','uFogDensity','uTrailMask','uGrass','uTorchCount','uAmbient','uHeadlamp'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
+    for(const name of ['uProjection','uView','uEye','uTint','uMode','uAlpha','uTorches[0]','uTime','uOutside','uFogColor','uFogDensity','uTrailMask','uGrass','uTorchCount','uLampTint','uAmbient','uHeadlamp'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
     gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(.025,.065,.075,1);
     const sky=document.createElement('canvas');sky.width=512;sky.height=256;const sc=sky.getContext('2d')!,sg=sc.createLinearGradient(0,0,0,256);sg.addColorStop(0,'#183044');sg.addColorStop(.46,'#4d6878');sg.addColorStop(.8,'#a7ada0');sg.addColorStop(1,'#9eaa94');sc.fillStyle=sg;sc.fillRect(0,0,512,256);for(let k=0;k<34;k++){sc.fillStyle='#d7c6a50b';sc.beginPath();sc.ellipse((k*107)%512,80+(k*31)%65,42+(k*29)%80,1+k%4,0,0,Math.PI*2);sc.fill();}this.sky=this.texture(sky);
     const night=document.createElement('canvas');night.width=512;night.height=256;
@@ -159,7 +175,7 @@ export class DungeonRenderer {
       return groups;
     };
     const outdoorGroups=emptyGroups(),workshopGroups=emptyGroups(),courtGroups=emptyGroups();
-    const meshOrder=(m:string)=>m==='water'||m==='sea'?2:m==='shadow'?1:0;
+    const meshOrder=(m:string)=>m==='water'||m==='sea'?2:m==='shadow'||m==='heat'?1:0;
     const meshes=(groups:Record<Material,number[]>)=>Object.entries(groups)
       .filter(([,vertices])=>vertices.length)
       .sort(([a],[b])=>meshOrder(a)-meshOrder(b))
@@ -225,7 +241,7 @@ export class DungeonRenderer {
     const advance=battle?Math.max(0,...battle.enemies.map(e=>{const age=battle.time-e.strikeAt;return age>=0&&age<.3?Math.sin(age/.3*Math.PI)*.22:0;})):0;
     const depth=battleEncounter?Math.max(.7,(battleEncounter.x*CELL-eye[0])*Math.cos(camera.yaw)+(battleEncounter.y*CELL-eye[2])*Math.sin(camera.yaw)-advance):0;
     const framing=battleEncounter&&battle?creatureLayout(battleEncounter.kind,this.canvas.clientWidth,this.canvas.clientHeight,depth,this.combatInsets):undefined;
-    gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,camera.yaw+shake*.3));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],this.torches.flat());gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uTorchCount,this.torches.length);gl.uniform3fv(this.uniforms.uAmbient,[.2,.29,.33]);gl.uniform1f(this.uniforms.uHeadlamp,1);gl.uniform1f(this.uniforms.uOutside,0);gl.uniform3fv(this.uniforms.uFogColor,[.018,.043,.055]);gl.uniform1f(this.uniforms.uFogDensity,.0037);
+    gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,camera.yaw+shake*.3));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],this.torches.flat());gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uTorchCount,this.torches.length);gl.uniform3f(this.uniforms.uLampTint,1,.56,.23);gl.uniform3fv(this.uniforms.uAmbient,[.2,.29,.33]);gl.uniform1f(this.uniforms.uHeadlamp,1);gl.uniform1f(this.uniforms.uOutside,0);gl.uniform3fv(this.uniforms.uFogColor,[.018,.043,.055]);gl.uniform1f(this.uniforms.uFogDensity,.0037);
     gl.depthMask(true);this.draw(this.floor,this.floorTexture,[.8,.9,.88]);this.draw(this.ceiling,this.wallTexture,[.52,.62,.67]);this.draw(this.walls,this.wallTexture);this.draw(this.ornament,this.white,[.24,.39,.37]);
     const props:number[]=[];
     // Closed iron gate physically occludes the far corridor and its monsters.
@@ -298,7 +314,7 @@ export class DungeonRenderer {
     const balconyLight=region.zone==='assize'?Math.max(0,Math.min(1,(camera.x-4)/2,(14-camera.x)/1.5,(3.25-camera.y)/1.5)):0;
     const harbourY=position.y-regionOffset('harbour').y;
     const daylight=region.zone==='harbour'?Math.max(0,Math.min(.68,(harbourY-3)*.18)):night?nightLight*.38:region.zone==='assize'?balconyLight:courtDistrict?Math.max(0,Math.min(1,(wardX-2.5)/2,(16.7-wardX)/2)):outdoor?(indoorEdge===undefined?1:Math.max(0,Math.min(1,(indoorEdge+.5-camera.x)/2))):0;
-    const fog:Vec=night?[.025+.079*nightLight,.065+.095*nightLight,.08+.14*nightLight]:courtDistrict?[.025+.355*daylight,.065+.425*daylight,.08+.46*daylight]:outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.08,.14,.17]:[.025,.065,.08];
+    const fog:Vec=night?[.025+.079*nightLight,.065+.095*nightLight,.08+.14*nightLight]:courtDistrict?[.025+.355*daylight,.065+.425*daylight,.08+.46*daylight]:outdoor?[.16+.22*daylight,.23+.26*daylight,.26+.28*daylight]:workshop?[.15,.095,.075]:[.025,.065,.08];
     gl.clearColor(...fog,1);gl.viewport(0,0,w,h);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
     const districtLights=()=>[
       ...[[12.42,1],[12.42,4],[10.67,8],[11.56,15.5],[12.44,15.5]].map(([x,y]):Vec=>{
@@ -331,21 +347,23 @@ export class DungeonRenderer {
       :region.zone==='cistern'?CISTERN_LIGHTS.map(([x,y]):Vec=>[x*CELL,TORCH_HEIGHT,y*CELL])
         .sort((a,b)=>Math.hypot(a[0]-eye[0],a[2]-eye[2])-Math.hypot(b[0]-eye[0],b[2]-eye[2])).slice(0,10)
       :courtDistrict?districtLights()
-      :workshop?this.workshopLights(g):region.zone==='lockworks'?[[2.4*CELL,1.5,9*CELL],[8.4*CELL,1.5,6*CELL],[12.4*CELL,1.5,5*CELL],[12.4*CELL,1.5,3*CELL],[16.4*CELL,1.5,8*CELL],[21.4*CELL,1.5,10*CELL],[23.4*CELL,1.5,14*CELL]]
-      :river||pilings||wickglass||meridian?(meridian?MERIDIAN_LAMPS:wickglass?WICKGLASS_LAMPS:pilings?PILINGS_LAMPS:RIVER_LAMPS).map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?[[3.2*CELL,2.55,11*CELL],[6.2*CELL,2.15,7*CELL],[7*CELL,2.2,3*CELL],[16.6*CELL,2.45,3*CELL],[16.35*CELL,2.45,8*CELL],[12*CELL,2.5,12*CELL]]:[];
+      :workshop?this.workshopLights(g,eye):region.zone==='lockworks'?LOCK_FRAMES.map(([x,y]):Vec=>[x*CELL,1.6,y*CELL])
+      :river||pilings||wickglass||meridian?(meridian?MERIDIAN_LAMPS:wickglass?WICKGLASS_LAMPS:pilings?PILINGS_LAMPS:RIVER_LAMPS).map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?FREIGHT_LAMPS.map(([x,h,y]):Vec=>[x*CELL,h,y*CELL]):[];
+    const sluice=region.zone==='lockworks';
+    gl.uniform3fv(this.uniforms.uLampTint,sluice?[.19,.88,1.05]:workshop?[1.52,.62,.19]:[1,.56,.23]);
     const encounter=battle?encounterDefinition(battle.encounter):undefined;
     const advance=battle?Math.max(0,...battle.enemies.map(e=>{const age=battle.time-e.strikeAt;return age>=0&&age<.3?Math.sin(age/.3*Math.PI)*.22:0;})):0;
     const target=encounter&&battle?regionScenePoint(region.zone,battlePosition(g.position,encounter,battle.time)):undefined;
     const depth=target?Math.max(.7,(target.x*CELL-eye[0])*Math.cos(yaw)+(target.y*CELL-eye[2])*Math.sin(yaw)-advance):0;
     const framing=encounter&&battle?creatureLayout(encounter.kind,this.canvas.clientWidth,this.canvas.clientHeight,depth,this.combatInsets):undefined;
-    gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,yaw));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],lights.length?lights.flat():[0,0,0]);gl.uniform1f(this.uniforms.uTorchCount,lights.length);gl.uniform3fv(this.uniforms.uAmbient,outdoor?[.28+.52*daylight,.35+.51*daylight,.39+.51*daylight]:region.zone==='crypts'?[.13,.18,.2]:[.3,.36,.38]);gl.uniform1f(this.uniforms.uHeadlamp,0);gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uOutside,daylight);gl.uniform3fv(this.uniforms.uFogColor,fog);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);
+    gl.uniformMatrix4fv(this.uniforms.uProjection,false,projection(w/h,framing?.shiftY??0));gl.uniformMatrix4fv(this.uniforms.uView,false,view(eye,yaw));gl.uniform3fv(this.uniforms.uEye,eye);gl.uniform3fv(this.uniforms['uTorches[0]'],lights.length?lights.flat():[0,0,0]);gl.uniform1f(this.uniforms.uTorchCount,lights.length);gl.uniform3fv(this.uniforms.uAmbient,outdoor?[.28+.52*daylight,.35+.51*daylight,.39+.51*daylight]:region.zone==='crypts'?[.13,.18,.2]:sluice?[.17,.29,.34]:workshop?[.37,.32,.28]:[.3,.36,.38]);gl.uniform1f(this.uniforms.uHeadlamp,0);gl.uniform1f(this.uniforms.uTime,clock);gl.uniform1f(this.uniforms.uOutside,daylight);gl.uniform3fv(this.uniforms.uFogColor,fog);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);
     if(outdoor){const skybox:number[]=[],cx=(courtDistrict?position.x:20)*CELL,cz=(courtDistrict?position.y:8)*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,night?this.nightSky:this.sky,[1,1,1],2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
     if(outdoor){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.trailMask);gl.uniform1i(this.uniforms.uTrailMask,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.materials.get('grass')!);gl.uniform1i(this.uniforms.uGrass,2);gl.activeTexture(gl.TEXTURE0);}
     for(const {material,mesh} of (coastalExterior?this.outdoorMeshes:workshop?this.workshopMeshes:courtDistrict?this.courtMeshes:this.regions.get(region.zone)!)){
       const tex=this.materials.get(material==='spruce'||material==='fern'?'leaf':material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
       const water=material==='sea'||material==='water';
-      if(material==='shadow'||water)gl.depthMask(false);
-      const mode=material==='path'?5:material==='sea'?3.25:water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal'].includes(material)?2:0;
+      if(material==='shadow'||material==='heat'||water)gl.depthMask(false);
+      const mode=material==='kiln'?2.15:material==='heat'?2.35:material==='path'?5:material==='sea'?3.25:water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal'].includes(material)?2:0;
       const tint:Vec=coastalExterior&&material==='cobble'?[.59,.65,.68]:
         coastalExterior&&material==='plaster'?[.79,.74,.68]:
         coastalExterior&&material==='roof'?[.68,.54,.52]:
@@ -473,16 +491,19 @@ export class DungeonRenderer {
     this.transient(panes,this.materials.get('glass')!,[1,.9,.72],4);
   }
 
-  private workshopLights(g:Game):Vec[]{
-    const p=g.campaign!.expedition;
-    const hall:Vec[]=[[4.5,1.5,7.6],[17.5,1.5,7.6],[4.5,1.5,11.4],[18,1.5,11.4]];
-    const wing:Vec[]=[[11,1.65,13],[3.15,1.7,11],[14,1.7,5]];
-    if(p?.westBurner)wing.push([3,1.21,4]);
-    if(p?.eastBurner)wing.push([19,1.21,11]);
-    return [...hall,...wing.map(([x,h,y]):Vec=>{
+  private workshopLights(g:Game,eye:Vec):Vec[]{
+    const hall=KILN_MOUTHS.map(({x,y,side}):Vec=>[x*CELL,1.42,y*CELL+side*.82]);
+    const wing:Vec[]=WING_LAMPS.map(([x,h,y])=>[x,h,y]);
+    for(const key of ['westBurner','eastBurner'] as const){
+      if(!g.campaign?.expedition?.[key])continue;
+      const {x,y}=EXPEDITION_FIXTURES[key];
+      wing.push([x,.88,y]);
+    }
+    const distance=([x,,z]:Vec)=>(x-eye[0])**2+(z-eye[2])**2;
+    return hall.concat(wing.map(([x,h,y]):Vec=>{
       const point=regionScenePoint('annealing',{x,y});
-      return [point.x,h,point.y];
-    })].map(([x,h,y])=>[x*CELL,h,y*CELL]);
+      return [point.x*CELL,h,point.y*CELL];
+    })).sort((a,b)=>distance(a)-distance(b)).slice(0,10);
   }
 
   private drawEstuaryControls(g:Game,originX:number,originZ:number){

@@ -13,7 +13,7 @@ import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_FIXTURES,PILINGS_GATE,PILINGS_LYS,P
 import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_MERRIN,WICKGLASS_STAGE} from '../src/wickglass-world.ts';
 import {MERIDIAN_FIXTURES,MERIDIAN_LIFT,MERIDIAN_ORDER,MERIDIAN_STAGE,MERIDIAN_THRESHOLD,WICKGLASS_LIFT} from '../src/meridian-world.ts';
 import {ARCHIVE_ENTRY,ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_SEALS,ARCHIVE_STAGE,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from '../src/root-archive.ts';
-import {CRYPT_TORCHES} from '../src/scene-lights.ts';
+import {CRYPT_TORCHES,KILN_MOUTHS,WING_LAMPS,FREIGHT_LAMPS,LOCK_FRAMES} from '../src/scene-lights.ts';
 import {forestTrees,CELL,regionGeometry,appendInScene} from '../src/region-geometry.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {createGame,move,interact,turn,retreat,useSkill,continueAfterBattle,partySkills,beginBattle,tick} from '../src/engine.ts';
@@ -954,4 +954,29 @@ test('Atlas shows known connections and keeps future Greyhaven exits hidden',()=
  }
  assert(chartRoutes(g,'village').some(p=>p.to==='cistern'));
  assert.equal(chartRoutes(g,'cistern')[0].to,'village');
+});
+
+test('Each kiln mouth faces open floor and casts its own pool of light',()=>{
+  const {kiln,heat}=regionGeometry('glassworks');
+  assert.equal(KILN_MOUTHS.length,8);
+  const stride=6*8;
+  assert.equal(kiln.length,8*stride);
+  assert.equal(heat.length,8*stride);
+  KILN_MOUTHS.forEach(({x,y,side},i)=>{
+    const start=i*stride;
+    assert.equal(regionWall('glassworks',Math.round(x),Math.round(y+side*.6)),false);
+    assert.ok(Math.abs((kiln[start]+kiln[start+8])/2-x*CELL)<1e-5);
+    assert.ok(Math.abs(kiln[start+2]-y*CELL-side*.24)<1e-5);
+    assert.ok((heat[start+18]-kiln[start+2])*side>0);
+  });
+});
+
+test('Suspended lamps and lock frames occupy open cells',()=>{
+  for(const [zone,lamps] of [['warehouse',FREIGHT_LAMPS],['annealing',WING_LAMPS]]){
+    for(const [x,h,y] of lamps){
+      assert.ok(h>2);
+      assert.ok(!regionWall(zone,Math.round(x),Math.round(y)),zone+' '+x+','+y);
+    }
+  }
+  for(const [x,y] of LOCK_FRAMES)assert.ok(!regionWall('lockworks',x,y),x+','+y);
 });

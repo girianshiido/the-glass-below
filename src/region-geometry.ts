@@ -1,3 +1,4 @@
+import {KILNS,KILN_MOUTHS,WING_LAMPS,FREIGHT_LAMPS,LOCK_FRAMES} from './scene-lights.ts';
 import {PIVOT,CISTERN_FIXTURES,FOUNTAIN_HATCH,inBasin} from './cistern-world.ts';
 import {BEACON_OFFSET,HARBOUR,HARBOUR_FIXTURES,HOME_GATE} from './harbour-world.ts';
 import {ASSIZE_ENTRY,ASSIZE_FIXTURES,assizeTerrace} from './assize-world.ts';
@@ -18,8 +19,8 @@ import {DIRECTIONS} from './world.ts';
 import type {Zone} from './campaign.ts';
 export type Vec=[number,number,number];
 export const CELL=2.6;
-export type Material='stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'spruce'|'fern';
-export const COLORS:Record<Material,Vec>={spruce:[.265,.445,.37],fern:[.44,.52,.25],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
+export type Material='stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'spruce'|'fern'|'kiln'|'heat';
+export const COLORS:Record<Material,Vec>={kiln:[1,1,1],heat:[1,1,1],spruce:[.265,.445,.37],fern:[.44,.52,.25],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
 export function quad(out:number[],a:Vec,b:Vec,c:Vec,d:Vec,n:Vec,uv=[0,0,1,1]){const[u0,v0,u1,v1]=uv;for(const[p,u,v]of [[a,u0,v0],[b,u1,v0],[c,u1,v1],[a,u0,v0],[c,u1,v1],[d,u0,v1]]as [Vec,number,number][])out.push(...p,...n,u,v);}
 export function box(out:number[],x:number,y:number,z:number,w:number,h:number,d:number){const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,t=y+h;quad(out,[a,y,c],[b,y,c],[b,t,c],[a,t,c],[0,0,-1],[0,0,w/2.6,h/2.6]);quad(out,[b,y,e],[a,y,e],[a,t,e],[b,t,e],[0,0,1],[0,0,w/2.6,h/2.6]);quad(out,[a,y,e],[a,y,c],[a,t,c],[a,t,e],[-1,0,0],[0,0,d/2.6,h/2.6]);quad(out,[b,y,c],[b,y,e],[b,t,e],[b,t,c],[1,0,0],[0,0,d/2.6,h/2.6]);quad(out,[a,t,c],[b,t,c],[b,t,e],[a,t,e],[0,1,0]);}
 export function cone(out:number[],x:number,z:number,y:number,r:number,h:number,sides=10){for(let k=0;k<sides;k++){const a=k*Math.PI*2/sides,b=(k+1)*Math.PI*2/sides;quad(out,[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],[x,y+h,z],[x,y+h,z],[Math.cos((a+b)/2),r/h,Math.sin((a+b)/2)]);}}
@@ -178,8 +179,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
     box(fieldstone,x,.005,z,.37,.025,CELL);
   }
 
-  for(const[x,y,bw,bd]of [[3,4,4,4],[16,4,4,4],[3,12,4,3],[17,12,3,3]]){const cx=(x+(bw-1)/2)*CELL,cz=(y+(bd-1)/2)*CELL;box(stone,cx,0,cz,bw*CELL,1.1,bd*CELL);box(stone,cx,1.1,cz,bw*CELL-.6,2.8,bd*CELL-.6);cone(stone,cx,cz,3.9,bw*CELL*.5,1.5,12);box(metal,cx,4.3,cz,1.1,2.2,1.1);for(const side of [-1,1]){box(wood,cx,.35,cz+side*bd*CELL/2,2.9,2.5,.2);box(ember,cx,.58,cz+side*(bd*CELL/2+.13),2.4,1.8,.04);for(let k=-2;k<=2;k++)box(metal,cx+k*.45,.5,cz+side*(bd*CELL/2+.19),.08,2.1,.05);}}
-  for(const[x,y]of [[9,5],[13,5],[9,12],[13,12]]){box(stone,x*CELL,0,y*CELL,1.8,.4,1.8);box(metal,x*CELL,.4,y*CELL,.62,6.1,.62);box(metal,x*CELL,5.9,y*CELL,1.3,.5,1.3);}
+  furnaceHall(groups);
   for(const x of [4,9,14,19]){box(metal,x*CELL,5.9,9*CELL,.22,.25,18*CELL);for(const z of [0,18]){box(wood,x*CELL,2.4,z*CELL+(z===0?.04:-.04),3,3.2,.08);box(coolglass,x*CELL,2.6,z*CELL+(z===0?.1:-.1),2.7,2.85,.04);box(metal,x*CELL,2.6,z*CELL+(z===0?.15:-.15),.13,2.85,.06);}}
  }
  if(zone==='crypts'){
@@ -1104,14 +1104,24 @@ function estuaryArchitecture(groups:Record<Material,number[]>){
   }
 }
 
-function lockworksArchitecture({metal,cutstone,wood,coolglass,water}:Record<Material,number[]>){
-  for(const [x,z] of [[2,9],[8,6],[12,5],[12,3],[16,8],[22,8],[23,13],[25,15]]){
+function lockworksArchitecture({metal,cutstone,wood,crystal,water}:Record<Material,number[]>){
+  for(const [x,z] of LOCK_FRAMES){
     for(const side of [-1,1]){
       box(cutstone,(x+side*.43)*CELL,0,z*CELL,.19,3.6,.29);
       box(metal,(x+side*.4)*CELL,1.25,z*CELL,.1,.24,.22);
-      box(coolglass,(x+side*.38)*CELL,1.49,z*CELL,.15,.22,.15);
+      box(crystal,(x+side*.38)*CELL,1.49,z*CELL,.15,.22,.15);
     }
     box(cutstone,x*CELL,3.27,z*CELL,CELL,.22,.35);
+    for(const s of [-1,1]){
+      const u=(x+s*.43)*CELL;
+      box(metal,u,.18,z*CELL,.26,.64,.38);
+      for(let j=0;j<7;j++)box(crystal,u-s*.13,.43+j*.12,z*CELL,.035,.027,j%3===0?.28:.12);
+    }
+  }
+  for(const s of [-1,1]){
+    const x=2*CELL+s*.91;
+    box(metal,x,2.74,10*CELL,.22,.22,4*CELL);
+    for(let i=0;i<6;i++)box(cutstone,x,2.68,8*CELL+.02+i*1.27,.32,.34,.15);
   }
   const gateX=BELL_BARRIER.x*CELL,gateZ=BELL_BARRIER.y*CELL+.95;
   for(const side of [-1,1])box(cutstone,gateX+side*1.15,0,gateZ,.34,3.31,.41);
@@ -1141,6 +1151,7 @@ function archiveTable(groups:Record<Material,number[]>,x:number,z:number){
 }
 
 function annealingArchitecture(groups:Record<Material,number[]>){
+  lehrTracks(groups);
   const {brick,metal,wood,cutstone,coolglass}=groups;
   for(const burner of [EXPEDITION_FIXTURES.westBurner,EXPEDITION_FIXTURES.eastBurner]){
     const x=burner.x*CELL,z=burner.y*CELL-.84;
@@ -1164,6 +1175,7 @@ function annealingArchitecture(groups:Record<Material,number[]>){
 }
 
 function warehouseArchitecture(groups:Record<Material,number[]>){
+  hangingLamps(groups,FREIGHT_LAMPS,REGION_WORLDS.warehouse.ceiling);
   const {wood,metal,fieldstone}=groups;
   const freight=EXPEDITION_FIXTURES.freight;
   archiveTable(groups,freight.x*CELL,freight.y*CELL-.8);
@@ -1452,6 +1464,97 @@ function dressSquare({wood,metal,cutstone,fieldstone,roof,ember,shadow,glass,coo
           }
         }
       }
+    }
+  }
+}
+
+
+function hangingLamps({metal,ember}:Record<Material,number[]>,lamps:readonly (readonly [number,number,number])[],ceiling:number){
+  for(const [x,h,y] of lamps){
+    const u=x*CELL,v=y*CELL;
+    cylinder(metal,u,v,h+.25,.023,ceiling-h-.25,6);
+    cylinder(metal,u,v,ceiling-.12,.17,.12,8);
+    cylinder(ember,u,v,h-.2,.14,.4,8);
+    for(const k of [-1,1]){
+      cylinder(metal,u,v,h+k*.21-.035,.195,.07,8);
+      for(const j of [-1,1])box(metal,u+k*.11,h-.22,v+j*.11,.028,.44,.028);
+    }
+    cone(metal,u,v,h+.24,.26,.17,8);
+  }
+}
+
+function furnaceHall({stone,metal,brick,kiln,heat,cutstone}:Record<Material,number[]>){
+  for(const [x,y,w,d] of KILNS){
+    const u=(x+(w-1)/2)*CELL,v=(y+(d-1)/2)*CELL;
+    box(stone,u,0,v,w*CELL,1.1,d*CELL);
+    box(brick,u,1.1,v,w*CELL-.6,2.8,d*CELL-.6);
+    cone(stone,u,v,3.9,w*CELL*.5,1.5,12);
+    cylinder(metal,u,v,4.3,.74,2.2,12);
+    for(const h of [1.08,3.66])box(metal,u,h,v,w*CELL-.44,.17,d*CELL-.44);
+    for(const s of [-1,1])for(const t of [-1,1]){
+      box(cutstone,u+s*(w*CELL/2-.56),1.1,v+t*(d*CELL/2-.56),.66,2.77,.66);
+    }
+  }
+  for(const {x,y,side} of KILN_MOUTHS){
+    const u=x*CELL,v=y*CELL;
+    box(stone,u,.23,v-side*.12,3.6,2.95,.58);
+    for(const k of [-1,1])box(brick,u+1.48*k,.27,v+side*.22,.48,2.24,.5);
+    box(cutstone,u,.34,v+side*.26,3.63,.24,.68);
+    box(metal,u,2.37,v+side*.22,3.54,.21,.56);
+    const front=v+side*.24;
+    quad(kiln,[u-1.23,.58,front],[u+1.23,.58,front],[u+1.23,2.37,front],[u-1.23,2.37,front],[0,0,side]);
+    for(let k=-2;k<=2;k++)box(metal,u+k*.45,.55,v+side*.36,.085,1.91,.094);
+    // Fading pool with shadows from the fire bars. Kept below the floor rails.
+    const far=v+side*5.8;
+    quad(heat,[u-2.85,.012,v],[u+2.85,.012,v],[u+2.85,.012,far],[u-2.85,.012,far],[0,1,0]);
+  }
+  for(const z of [5,12]){
+    for(const x of [9,13]){
+      box(stone,x*CELL,0,z*CELL,1.8,.4,1.8);
+      cylinder(metal,x*CELL,z*CELL,.4,.39,6.1,10);
+      for(const h of [.46,1.03,4.65,5.88])cylinder(cutstone,x*CELL,z*CELL,h,.56,.19,10);
+    }
+    box(metal,11*CELL,5.8,z*CELL,11.9,.45,.54);
+    for(let j=0;j<13;j++){
+      const a=j*Math.PI/13,b=(j+1)*Math.PI/13;
+      const p=(angle:number,r:number,d:number):Vec=>[11*CELL+4.83*r*Math.cos(angle),3.16+2.68*r*Math.sin(angle),z*CELL+d];
+      for(const d of [-.24,.24])quad(brick,p(a,1,d),p(b,1,d),p(b,.88,d),p(a,.88,d),[0,0,Math.sign(d)]);
+      quad(metal,p(a,.88,-.24),p(b,.88,-.24),p(b,.88,.24),p(a,.88,.24),[0,-1,0]);
+    }
+  }
+}
+
+function lehrTracks(groups:Record<Material,number[]>){
+  const {metal,wood,brick,coolglass}=groups;
+  hangingLamps(groups,WING_LAMPS,REGION_WORLDS.annealing.ceiling);
+  // A low trolley track splits at the delivery bay, leaving both thresholds clear.
+  for(const [x,y,end,vertical] of [[11,13,17,1],[4,13,10.76,0],[11.24,13,18,0],[6,5,15,0]]){
+    const start=vertical?y:x,mid=(start+end)*CELL/2,length=(end-start)*CELL;
+    for(const s of [-1,1]){
+      if(vertical)box(metal,x*CELL+s*.56,.037,mid,.096,.052,length);
+      else box(metal,mid,.037,y*CELL+s*.56,length,.052,.096);
+    }
+    for(let k=start*CELL;k<end*CELL;k+=.84){
+      if(vertical)box(wood,x*CELL,.01,k,1.58,.034,.17);
+      else box(wood,k,.01,y*CELL,.17,.034,1.58);
+    }
+  }
+  for(const y of [15.2,16.9]){
+    const x=11*CELL,z=y*CELL;
+    for(const s of [-1,1]){
+      box(brick,x+s*1.17,0,z,.23,3.07,.42);
+      box(metal,x+s*1.09,2.71,z,.37,.31,.55);
+    }
+    box(brick,x,3,z,CELL,.42,.49);
+    box(metal,x,2.94,z,CELL,.08,.54);
+  }
+  for(const s of [-1,1]){
+    const x=11*CELL+s*1.04;
+    box(metal,x,3.56,16*CELL,.16,.17,3*CELL);
+    for(let i=0;i<8;i++){
+      const z=15*CELL+i*.68;
+      cylinder(metal,x,z,2.57,.016,.99,5);
+      cylinder(coolglass,x,z,2.3,.075,.29,6);
     }
   }
 }
