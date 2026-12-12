@@ -1,3 +1,5 @@
+import {royalStandard,mintLamps,skyLamps} from './royal-art.ts';
+import {BASIN,FOUNTAIN_SHADER,reflectsBasin,spray} from './fountain.ts';
 import {creatureMotion} from './creature-motion.ts';
 import {COAST_SHADER,weatherMap,planking} from './coast-art.ts';
 import {SEA_LEVEL,hull,cutter} from './maritime.ts';
@@ -42,6 +44,7 @@ precision mediump float;
 varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
 uniform vec3 uReaction;uniform sampler2D uTexture;uniform sampler2D uTrailMask;uniform sampler2D uGrass;uniform vec3 uEye;uniform vec3 uTint;uniform float uMode;uniform float uAlpha;uniform vec3 uTorches[10];uniform float uTorchCount;uniform vec3 uLampTint;uniform vec3 uAmbient;uniform float uHeadlamp;uniform float uTime;uniform float uOutside;uniform vec3 uFogColor;uniform float uFogDensity;
 ${COAST_SHADER}
+${FOUNTAIN_SHADER}
 void main(){
 if(uMirroring>.5&&vWorld.y<uSeaLevel&&abs(uMode-1.75)>.01)discard;
 vec4 tex=texture2D(uTexture,vUv);if(uMode>4.5){vec2 maskUv=vec2((vWorld.x/2.6-20.+.5)/25.,1.-(vWorld.z/2.6+2.+.5)/21.);float cover=texture2D(uTrailMask,maskUv).r;vec3 grass=texture2D(uGrass,vWorld.xz*.38).rgb*vec3(.31,.48,.34);tex.rgb=mix(grass,tex.rgb,cover);}if(tex.a<.12)discard;float d=distance(vWorld,uEye);vec3 light=uAmbient;vec3 sheen=vec3(0.);
@@ -71,7 +74,11 @@ if(abs(uMode-1.75)<.01){
   gl_FragColor=vec4(mix(color,coastalSky(normalize(vWorld-uEye)),uCoast),1.);
   return;
 }
-if(uMode>3.32&&uMode<3.5){
+if(uMode>3.5&&uMode<3.96){
+  if(uMode<3.67)color=springWater(normalize(uEye-vWorld),uMode<3.6?1.:0.);
+  else if(uMode<3.78)color=springJet();
+  else color=springCrystal(normalize(uEye-vWorld));
+}else if(uMode>3.32&&uMode<3.5){
   if(uMode<3.42){
     color=seawater(normalize(uEye-vWorld),d);
   }else{
@@ -98,7 +105,7 @@ if(uMode>3.32&&uMode<3.5){
  }
 }else if(uMode>2.5&&uMode<3.5){float ripple=sin(length(vWorld.xz-vec2(26.,20.8))*27.-uTime*4.)*.5+.5;float glint=pow(max(0.,sin(vWorld.x*31.+vWorld.z*24.-uTime*2.)),20.);
 if(uMode>3.1){float wave=vWorld.z*2.6+vWorld.x*.72-uTime*1.14;ripple=.52+.28*sin(wave)+.13*sin(vWorld.z*5.8-vWorld.x*1.33+uTime*.76);glint=pow(max(0.,sin(wave+sin(vWorld.x*.83+uTime*.19))),16.)*.25;}
-color+=vec3(.1,.17,.19)*ripple+vec3(.45,.56,.6)*glint;}if(uMode>3.5&&uMode<4.5){float fresnel=pow(1.-abs(dot(normalize(vNormal),normalize(uEye-vWorld))),3.);color+=vec3(.22,.3,.35)*fresnel;}if(uMode>2.05&&uMode<2.45){
+color+=vec3(.1,.17,.19)*ripple+vec3(.45,.56,.6)*glint;}if(uMode>3.96&&uMode<4.5){float fresnel=pow(1.-abs(dot(normalize(vNormal),normalize(uEye-vWorld))),3.);color+=vec3(.22,.3,.35)*fresnel;}if(uMode>2.05&&uMode<2.45){
   float x=vUv.x*2.-1.,y=vUv.y;
   float pulse=.93+.07*sin(5.1*uTime+vWorld.x*1.4+vWorld.z*.6);
   if(uMode<2.25){
@@ -246,6 +253,7 @@ export class DungeonRenderer {
     for(const material of ['wood','roof','plaster','grass','path','leaf','cobble']as Material[]){const c=document.createElement('canvas');c.width=c.height=256;const cx=c.getContext('2d')!;cx.fillStyle='#d2cbb9';cx.fillRect(0,0,256,256);let seed=713;for(let i=0;i<3500;i++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.fillStyle=i%2?'#20281b19':'#ffffff23';cx.fillRect(x,y,material==='wood'?1:3,material==='wood'?22:material==='grass'?8:2);}if(material==='roof'||material==='wood'){cx.strokeStyle='#182b2e55';cx.lineWidth=2;for(let y=0;y<256;y+=32){cx.beginPath();cx.moveTo(0,y);cx.lineTo(256,y);cx.stroke();if(material==='roof')for(let x=0;x<256;x+=48){cx.beginPath();cx.moveTo(x+(y%64?24:0),y);cx.lineTo(x+(y%64?24:0),y+32);cx.stroke();}}}if(material==='cobble'){cx.fillStyle='#3f514e';cx.fillRect(0,0,256,256);for(let row=0;row<10;row++)for(let col=-1;col<10;col++){const x=col*30+(row%2)*15,y=row*26;cx.fillStyle=['#9a9b88','#888f81','#a4a28b','#798a80'][(col+row*3+20)%4];cx.beginPath();cx.roundRect(x+1,y+1,27,23,4);cx.fill();cx.strokeStyle='#c5c4a63a';cx.stroke();}}if(material==='grass'){const pixels=cx.createImageData(256,256);for(let k=0;k<pixels.data.length;k+=4){seed=(seed*1664525+1013904223)>>>0;const shade=seed%23-11;pixels.data[k]=148+shade;pixels.data[k+1]=160+shade;pixels.data[k+2]=137+shade;pixels.data[k+3]=255;}cx.putImageData(pixels,0,0);cx.strokeStyle='#52684b35';cx.lineWidth=.6;for(let k=0;k<500;k++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+1,y-3);cx.stroke();}}this.materials.set(material,this.texture(c,true));}
     const mask=document.createElement('canvas');mask.width=mask.height=512;const mc=mask.getContext('2d')!,md=mc.createImageData(512,512);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const cover=Math.round(trailCoverage((x+.5)/512*25-.5,(y+.5)/512*21-.5)*255),i=(y*512+x)*4;md.data[i]=md.data[i+1]=md.data[i+2]=cover;md.data[i+3]=255;}mc.putImageData(md,0,0);this.trailMask=this.texture(mask);
     const rubble=document.createElement('canvas');rubble.width=rubble.height=512;const rc=rubble.getContext('2d')!;rc.fillStyle='#454d43';rc.fillRect(0,0,512,512);let rs=921;const rand=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296;};for(let row=0;row<7;row++)for(let col=-1;col<6;col++){const x=col*102+(row%2)*51,y=row*74,shade=Math.floor(rand()*25);rc.fillStyle=`rgb(${107+shade},${112+shade},${102+shade})`;rc.beginPath();rc.moveTo(x+8,y+8);rc.lineTo(x+92,y+5+rand()*5);rc.lineTo(x+100,y+56);rc.lineTo(x+88,y+69);rc.lineTo(x+6,y+66);rc.lineTo(x+2,y+22);rc.closePath();rc.fill();rc.strokeStyle='#b8b8a155';rc.lineWidth=2;rc.stroke();}for(let k=0;k<20000;k++){rc.fillStyle=k%2?'#f0e9c310':'#17261b18';rc.fillRect(rand()*512,rand()*512,1+rand()*3,1+rand()*3);}this.materials.set('fieldstone',this.texture(rubble,true));const limestone=document.createElement('canvas');limestone.width=limestone.height=256;const lc=limestone.getContext('2d')!;lc.fillStyle='#9b9e8f';lc.fillRect(0,0,256,256);for(let k=0;k<16000;k++){lc.fillStyle=k%3?'#e6e4ce12':'#283b2d25';lc.fillRect(rand()*256,rand()*256,1+rand()*3,1+rand()*2);}this.materials.set('cutstone',this.texture(limestone,true));this.materials.set('cliff',this.materials.get('cutstone')!);this.materials.set('brick',this.wallTexture);
+    this.materials.set('standard',this.texture(royalStandard(),true));
     this.materials.set('deck',this.texture(planking(),true));
     this.reflection=this.texture(white);
     this.mirrorBuffer=gl.createFramebuffer()!;
@@ -404,6 +412,14 @@ export class DungeonRenderer {
         const lamp=regionScenePoint('capital',{x,y});
         return [lamp.x*CELL,2.18,lamp.y*CELL] as Vec;
       }),
+      ...mintLamps.map(([x,h,y]):Vec=>{
+        const lamp=regionScenePoint('mint',{x,y});
+        return [lamp.x*CELL,h,lamp.y*CELL];
+      }),
+      ...skyLamps.map(([x,h,y]):Vec=>{
+        const lamp=regionScenePoint('observatory',{x,y});
+        return [lamp.x*CELL,h,lamp.y*CELL];
+      }),
       ...[18.5,20.5,22.5].flatMap(x=>[5.93,10.07].map(y=>{
         const lamp=regionScenePoint('mint',{x,y});
         return [lamp.x*CELL,2.64,lamp.y*CELL] as Vec;
@@ -428,7 +444,7 @@ export class DungeonRenderer {
       :workshop?this.workshopLights(g,eye):region.zone==='lockworks'?LOCK_FRAMES.map(([x,y]):Vec=>[x*CELL,1.6,y*CELL])
       :river||pilings||wickglass||meridian?(meridian?MERIDIAN_LAMPS:wickglass?WICKGLASS_LAMPS:pilings?PILINGS_LAMPS:RIVER_LAMPS).map((p):Vec=>[p.x*CELL,2.05,p.y*CELL]):region.zone==='warehouse'?FREIGHT_LAMPS.map(([x,h,y]):Vec=>[x*CELL,h,y*CELL]):[];
     const sluice=region.zone==='lockworks';
-    gl.uniform3fv(this.uniforms.uLampTint,sluice?[.19,.88,1.05]:workshop?[1.52,.62,.19]:[1,.56,.23]);
+    gl.uniform3fv(this.uniforms.uLampTint,night?[.44,.81,1.4]:region.zone==='mint'?[1.38,.68,.28]:sluice?[.19,.88,1.05]:workshop?[1.52,.62,.19]:[1,.56,.23]);
     const encounter=battle?encounterDefinition(battle.encounter):undefined;
     const target=encounter&&battle?regionScenePoint(region.zone,battlePosition(g.position,encounter,battle.time)):undefined;
     const depth=target?Math.max(.7,(target.x*CELL-eye[0])*Math.cos(yaw)+(target.y*CELL-eye[2])*Math.sin(yaw)):0;
@@ -437,8 +453,9 @@ export class DungeonRenderer {
     if(outdoor){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.trailMask);gl.uniform1i(this.uniforms.uTrailMask,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.materials.get('grass')!);gl.uniform1i(this.uniforms.uGrass,2);gl.activeTexture(gl.TEXTURE0);}
     const coast=coastalExterior?Math.min(1,Math.max(0,(position.x-23)/9),Math.max(0,(11-position.y)/8)):
       region.zone==='harbour'?Math.min(1,daylight*1.6):river||pilings||wickglass?daylight:0;
-    const level=coastalExterior?SEA_LEVEL.estuary:SEA_LEVEL[region.zone as keyof typeof SEA_LEVEL];
-    const reflect=level!==undefined&&coast>0;
+    const basinView=region.zone==='village'&&reflectsBasin(eye[0],eye[2],yaw);
+    const level=basinView?BASIN.height:coastalExterior?SEA_LEVEL.estuary:SEA_LEVEL[region.zone as keyof typeof SEA_LEVEL];
+    const reflect=level!==undefined&&(basinView||coast>0);
     const sun:Vec=coastalExterior?[.28,.235,-1]:region.zone==='harbour'?[-.28,.19,1]:[-1,.214,-.28];
     gl.uniform3fv(this.uniforms.uSun,sun.map(v=>v/Math.hypot(...sun)));
     gl.uniform1f(this.uniforms.uCoast,coast);
@@ -448,11 +465,12 @@ export class DungeonRenderer {
       if(outdoor){const skybox:number[]=[],cx=(courtDistrict?position.x:20)*CELL,cz=(courtDistrict?position.y:8)*CELL,r=145;regionQuad(skybox,[cx-r,-30,cz-r],[cx+r,-30,cz-r],[cx+r,100,cz-r],[cx-r,100,cz-r],[0,0,1]);regionQuad(skybox,[cx+r,-30,cz+r],[cx-r,-30,cz+r],[cx-r,100,cz+r],[cx+r,100,cz+r],[0,0,-1]);regionQuad(skybox,[cx-r,-30,cz+r],[cx-r,-30,cz-r],[cx-r,100,cz-r],[cx-r,100,cz+r],[1,0,0]);regionQuad(skybox,[cx+r,-30,cz-r],[cx+r,-30,cz+r],[cx+r,100,cz+r],[cx+r,100,cz-r],[-1,0,0]);regionQuad(skybox,[cx-r,100,cz-r],[cx+r,100,cz-r],[cx+r,100,cz+r],[cx-r,100,cz+r],[0,-1,0],[0,1,1,1]);gl.depthMask(false);gl.uniform1f(this.uniforms.uFogDensity,0);this.transient(skybox,night?this.nightSky:this.sky,[1,1,1],coast>0?1.75:2);gl.uniform1f(this.uniforms.uFogDensity,.00024-.000175*daylight);gl.depthMask(true);}
       for(const {material,mesh} of (coastalExterior?this.outdoorMeshes:workshop?this.workshopMeshes:courtDistrict?this.courtMeshes:this.regions.get(region.zone)!)){
         // Clipping is performed at the waterline in the reflected view.
-        if(mirrored&&(material==='sea'||material==='foam'||material==='water'||material==='shadow'||material==='path'||material==='fern'||material==='leaf'&&coastalExterior))continue;
+        if(mirrored&&(material==='basin'||material==='pool'||material==='sea'||material==='foam'||material==='water'||material==='shadow'||material==='path'||material==='fern'||material==='leaf'&&coastalExterior))continue;
         const tex=this.materials.get(material==='spruce'||material==='fern'?'leaf':material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
         const water=material==='water';
         if(material==='shadow'||material==='heat'||material==='foam'||water)gl.depthMask(false);
-        const mode=material==='kiln'?2.15:material==='heat'?2.35:material==='path'?5:material==='foam'?3.47:material==='sea'?(reflect?3.38:3.25):water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal'].includes(material)?2:0;
+        const mode=material==='basin'?(basinView?3.55:3.64):material==='pool'?3.64:material==='jet'?3.72:material==='gem'?3.86:
+          material==='kiln'?2.15:material==='heat'?2.35:material==='path'?5:material==='foam'?3.47:material==='sea'?(reflect?3.38:3.25):water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal'].includes(material)?2:0;
         const tint:Vec=coastalExterior&&material==='cobble'?[.59,.65,.68]:
           coastalExterior&&material==='plaster'?[.79,.74,.68]:
           coastalExterior&&material==='roof'?[.68,.54,.52]:
@@ -466,7 +484,7 @@ export class DungeonRenderer {
       // combat. Only the ripples need full-rate animation at a fixed viewpoint.
       const shift=framing?.shiftY??0;
       const key=[region.zone,w,h,eye[0],eye[2],yaw,shift,g.campaign!.stage,g.campaign!.expedition?.firstBeacon].join(',');
-      const interval=region.zone==='harbour'?.25:coastalExterior?.5:1.5;
+      const interval=basinView?Infinity:region.zone==='harbour'?.25:coastalExterior?.5:1.5;
       if(key!==this.reflectionKey||time-this.reflectionAt>interval||time<this.reflectionAt){
         this.reflectionKey=key;
         this.reflectionAt=time;
@@ -511,6 +529,7 @@ export class DungeonRenderer {
       }
     }
     landscape(false);
+    if(basinView)this.transient(spray(clock,yaw),this.white,[.76,.97,1],2,.83);
     const props:number[]=[];
     if(coastalExterior){
       const amount=g.campaign!.villageGateOpen?Math.min(1,Math.max(0,(g.playTime-(g.campaign!.gateOpenedAt??-2))/.9)):0;

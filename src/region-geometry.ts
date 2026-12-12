@@ -1,3 +1,5 @@
+import {wardArchitecture,mintWorkshop,stargallery,beneathVault} from './royal-art.ts';
+import {fountain} from './fountain.ts';
 import {CELL,quad,box,cylinder,cone} from './mesh.ts';
 import type {Vec} from './mesh.ts';
 export {CELL,quad,box,cylinder,cone} from './mesh.ts';
@@ -22,10 +24,9 @@ import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_LIFT,MERIDIAN_THRESHOLD,WICKGL
 import {ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_LAMPS,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from './root-archive.ts';
 import {DIRECTIONS} from './world.ts';
 import type {Zone} from './campaign.ts';
-export type Material='stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'spruce'|'fern'|'kiln'|'heat'|'deck'|'rope'|'foam'|'tar'|'sail';
-export const COLORS:Record<Material,Vec>={deck:[.94,.94,.94],rope:[.63,.48,.29],foam:[1,1,1],tar:[.13,.205,.22],sail:[.91,.73,.49],kiln:[1,1,1],heat:[1,1,1],spruce:[.265,.445,.37],fern:[.44,.52,.25],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
+export type Material='basin'|'pool'|'jet'|'gem'|'standard'|'brass'|'stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'spruce'|'fern'|'kiln'|'heat'|'deck'|'rope'|'foam'|'tar'|'sail';
+export const COLORS:Record<Material,Vec>={basin:[1,1,1],pool:[1,1,1],jet:[1,1,1],gem:[1,1,1],standard:[1,1,1],brass:[1.21,.86,.37],deck:[.94,.94,.94],rope:[.63,.48,.29],foam:[1,1,1],tar:[.13,.205,.22],sail:[.91,.73,.49],kiln:[1,1,1],heat:[1,1,1],spruce:[.265,.445,.37],fern:[.44,.52,.25],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
 function ring(out:number[],x:number,z:number,y:number,r:number,inside:number,h:number){for(let k=0;k<24;k++){const a=k*Math.PI/12,b=(k+1)*Math.PI/12,p=(angle:number,radius:number,top:number):Vec=>[x+Math.cos(angle)*radius,top,z+Math.sin(angle)*radius];quad(out,p(a,r,y),p(b,r,y),p(b,r,y+h),p(a,r,y+h),[Math.cos(a),0,Math.sin(a)]);quad(out,p(b,inside,y),p(a,inside,y),p(a,inside,y+h),p(b,inside,y+h),[-Math.cos(a),0,-Math.sin(a)]);quad(out,p(a,inside,y+h),p(a,r,y+h),p(b,r,y+h),p(b,inside,y+h),[0,1,0]);}}
-function fountain(stone:number[],water:number[]){const x=10*CELL,z=8*CELL;cylinder(stone,x,z,.01,1.22,.12);cylinder(stone,x,z,.13,1.12,.08);ring(stone,x,z,.2,1.06,.85,.34);ring(stone,x,z,.52,1.13,.82,.12);cylinder(water,x,z,.42,.84,.012,32);cylinder(stone,x,z,.2,.23,.86);cylinder(stone,x,z,.88,.35,.12);cone(stone,x,z,1.03,.61,-.2,24);ring(stone,x,z,1.02,.62,.53,.13);cylinder(water,x,z,1.1,.53,.01,28);cylinder(stone,x,z,1.1,.1,.3);for(let j=0;j<6;j++){const angle=j*Math.PI/3;for(let k=0;k<16;k++){const t=k/16,u=(k+1)/16;const point=(v:number):Vec=>[x+Math.cos(angle)*(.14+v*.64),1.37+.56*Math.sin(v*Math.PI)-v*.94,z+Math.sin(angle)*(.14+v*.64)],a=point(t),b=point(u);quad(water,[a[0]-.018,a[1],a[2]],[a[0]+.018,a[1],a[2]],[b[0]+.018,b[1],b[2]],[b[0]-.018,b[1],b[2]],[0,1,0]);quad(water,[a[0],a[1],a[2]-.018],[a[0],a[1],a[2]+.018],[b[0],b[1],b[2]+.018],[b[0],b[1],b[2]-.018],[1,0,0]);}}}
 function hangingEmblem(wood:number[],metal:number[],x:number,z:number,shop:boolean){box(metal,x,2.65,z-.25,.08,.08,.7);for(const side of [-1,1])box(metal,x+side*.24,2.19,z,.035,.45,.035);const points=[[-.45,.3],[.36,.35],[.49,.1],[.38,-.32],[.06,-.41],[-.4,-.28],[-.5,.07]];for(let k=0;k<points.length;k++){const a=points[k],b=points[(k+1)%points.length];quad(wood,[x,1.97,z],[x+a[0],1.97+a[1],z],[x+b[0],1.97+b[1],z],[x,1.97,z],[0,0,1]);}if(shop){box(metal,x,1.73,z+.03,.055,.48,.04);box(metal,x,1.86,z+.04,.3,.05,.045);cone(metal,x,z+.04,2.21,.07,.1,4);}else{box(metal,x-.04,1.77,z+.03,.26,.31,.035);for(const dy of [0,.2])box(metal,x+.17,1.8+dy,z+.04,.15,.04,.04);box(metal,x+.23,1.8,z+.04,.04,.24,.04);}}
 function pine(leaves:number[],spruce:number[],trunk:number[],shadows:number[],x:number,z:number,h:number,seed:number){
   const radius=h*(.253+.043*Math.sin(seed*17));
@@ -52,7 +53,7 @@ function pine(leaves:number[],spruce:number[],trunk:number[],shadows:number[],x:
 }
 
 export function forestTrees(){const trees:{x:number;z:number;height:number;radius:number;seed:number}[]=[],map=REGION_WORLDS.road.map,tiles=map.flatMap((row,y)=>[...row].flatMap((c,x)=>c==='.'?[{x:x*CELL,z:y*CELL}]:[]));for(let y=-3;y<map.length+3;y++)for(let x=1;x<map[0].length+3;x++){if(!regionWall('road',x,y)||x>23&&Math.abs(y-6)<2)continue;const tx=x*CELL+Math.sin(x*73+y*19)*.65,tz=y*CELL+Math.sin(y*17+x)*.65,h=6.4+2*Math.sin(x*5+y*8),radius=h*.29*1.03;if(tz<COASTAL_SHORE_Y*CELL+radius+.26)continue;if(tiles.some(p=>Math.hypot(Math.max(0,Math.abs(tx-p.x)-CELL/2),Math.max(0,Math.abs(tz-p.z)-CELL/2))<radius+.45))continue;trees.push({x:tx,z:tz,height:h,radius,seed:x*31+y*7});}return trees;}
-export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}as Record<Material,number[]>;for(const k of Object.keys(COLORS)as Material[])groups[k]=[];const {stone,floor,cobble,wood,plaster,roof,grass,path,leaf,metal,glass,water,shadow,coolglass,ember,fieldstone,brick,cutstone}=groups;
+export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}as Record<Material,number[]>;for(const k of Object.keys(COLORS)as Material[])groups[k]=[];const {stone,floor,cobble,wood,plaster,roof,grass,path,leaf,metal,glass,shadow,coolglass,ember,fieldstone,brick,cutstone}=groups;
  const width=w.map[0].length,height=w.map.length;
  if(zone==='village'){
   const edgeX=regionOffset('road').x*CELL;
@@ -78,9 +79,19 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   const indoors=zone==='harbour'&&y<6||!w.outdoor||(zone==='observatory'||zone==='assize')&&!terrace||zone==='capital'&&!capitalStreet||zone==='river'&&!riverBank||zone==='pilings'&&!pilingsBank||zone==='wickglass'&&!wickglassBank||zone==='meridian'&&!meridianTerrace;
   const glassworksHall=zone==='glassworks'&&x>0&&x<width-1&&y>0&&y<height-1;
   // A blocked furnace or pillar tile still has a ceiling above it.
-  if(indoors&&(walkable||glassworksHall))quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
+  const vaulted=zone==='observatory'&&beneathVault(x,y,SKY_ENTRY.y);
+  if(indoors&&!vaulted&&(walkable||glassworksHall))quad(stone,[l,w.ceiling,b],[r,w.ceiling,b],[r,w.ceiling,t],[l,w.ceiling,t],[0,-1,0]);
   if(!walkable&&!(zone==='village'&&VILLAGE_DETAILS.some(([px,py])=>px===x&&py===y)))continue;
   const ground=zone==='harbour'?(y<=9?cobble:groups.deck):terrace?cutstone:capitalStreet?cobble:meridianTerrace?cutstone:pilingsBank||wickglassBank?(x<4?groups.deck:cobble):riverBank?(y===RIVER_FERRY.y&&x<5?groups.deck:cobble):zone==='road'?path:zone==='village'?cobble:zone==='estuary'?(x>=21&&y>=9?groups.deck:cobble):floor;if(zone!=='road'&&!(zone==='village'&&x===20&&y===8)&&!(zone==='estuary'&&(x===ESTUARY_LINK.x&&y===ESTUARY_LINK.y||isFloatingWalkway({x,y}))))quad(ground,[l,0,t],[r,0,t],[r,0,b],[l,0,b],[0,1,0]);
+  if(capitalStreet){
+    for(const [dx,dy] of DIRECTIONS){
+      const u=x+dx,v=y+dy;
+      if(!regionWall(zone,u,v)||w.buildings.some(h=>u>=h.x&&u<h.x+h.w&&v>=h.y&&v<h.y+h.d))continue;
+      const px=(x+dx*.5)*CELL,pz=(y+dy*.5)*CELL;
+      box(fieldstone,px,0,pz,dx?.27:CELL,1.08,dy?.27:CELL);
+      box(cutstone,px,1.08,pz,dx?.36:CELL,.13,dy?.36:CELL);
+    }
+  }
   if(terrace){
     if(regionWall(zone,x-1,y))box(fieldstone,l,0,y*CELL,.25,.78,CELL);
     if(regionWall(zone,x+1,y))box(fieldstone,r,0,y*CELL,.25,.78,CELL);
@@ -120,7 +131,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   for(const[a,b]of [[0,gz-CELL/2],[gz+CELL/2,maxZ]]){box(fieldstone,maxX,0,(a+b)/2,.62,2.05,b-a);box(fieldstone,maxX,2.05,(a+b)/2,.86,.18,b-a);}
   for(const x of [0,maxX])for(const z of [0,maxZ])cylinder(fieldstone,x,z,0,.54,2.35,10);
   for(const side of [-1,1]){const z=gz+side*(CELL/2+.2);box(fieldstone,maxX,0,z,1,3.35,.7);box(fieldstone,maxX,3.35,z,1.12,.18,.86);}box(wood,maxX,3.25,gz,.45,.3,3.8);
-  fountain(cutstone,water);
+  fountain(groups);
   dressSquare(groups);
   const grate=FOUNTAIN_HATCH.x*CELL,lip=FOUNTAIN_HATCH.y*CELL-.64;
   box(wood,grate,.011,lip,1.52,.04,1.18);
@@ -763,7 +774,8 @@ function rootArchiveArchitecture(groups:Record<Material,number[]>){
 }
 
 function capitalArchitecture(groups:Record<Material,number[]>){
-  const {stone,cutstone,fieldstone,metal,wood,roof,coolglass,ember,grass}=groups;
+  const {cutstone,fieldstone,metal,wood,roof,coolglass,ember,grass}=groups;
+  wardArchitecture(groups);
   const entrance=(CAPITAL_COURT.x-.5)*CELL,z=CAPITAL_COURT.y*CELL;
   for(const x of [1.2,3.8]){
     box(metal,x*CELL,1.9,z-1.03,.22,.46,.24);
@@ -772,7 +784,7 @@ function capitalArchitecture(groups:Record<Material,number[]>){
   // The colonnade anchors the court in the street and frames a single entrance.
   box(fieldstone,entrance+.65,0,z-2.95,1.7,5.25,3.3);
   box(fieldstone,entrance+.65,0,z+2.95,1.7,5.25,3.3);
-  box(stone,entrance+.48,3.3,z,.9,1.95,CELL);
+  box(fieldstone,entrance+.17,3.3,z,1.38,1.95,CELL);
   box(cutstone,entrance+.35,4.96,z,1.5,.36,9.3);
   for(const side of [-1,1]){
     for(const offset of [1.32,3.32]){
@@ -781,11 +793,6 @@ function capitalArchitecture(groups:Record<Material,number[]>){
       cylinder(cutstone,entrance-.32,pillar,.24,.28,4.61,12);
       box(cutstone,entrance-.32,4.72,pillar,.77,.24,.76);
     }
-    const panel=z+side*2.35;
-    box(metal,entrance-.28,3.61,panel,.09,.08,1.28);
-    box(roof,entrance-.29,2.4,panel,.045,1.19,1.05);
-    box(metal,entrance-.33,2.86,panel,.045,.36,.065);
-    box(metal,entrance-.33,3.03,panel,.045,.065,.36);
   }
   for(const x of [18.8,21.1,23.5]){
     for(const side of [-1,1]){
@@ -848,6 +855,7 @@ function mintArchitecture(groups:Record<Material,number[]>){
     box(metal,x*CELL,4.76,entryZ,.28,.31,12*1.03);
   }
   const crucible=MINT_FIXTURES['mint-crucible'],x=crucible.x*CELL+.72;
+  mintWorkshop(groups,entryZ,x);
   box(brick,x,0,entryZ,.95,1.06,2.7);
   box(cutstone,x,1.03,entryZ,1.03,.22,2.82);
   box(metal,x+.12,1.24,entryZ,.58,.21,1.8);
@@ -862,22 +870,12 @@ function mintArchitecture(groups:Record<Material,number[]>){
 }
 
 function observatoryArchitecture(groups:Record<Material,number[]>){
-  const {stone,cutstone,fieldstone,metal,wood,roof,mirror,ember}=groups;
+  const {stone,cutstone,fieldstone,metal,wood,mirror,ember}=groups;
   const z=SKY_ENTRY.y*CELL,door=(SKY_DOME.x-.5)*CELL;
   for(const x of [-CELL*.5,door]){
     for(const edge of [-1.17,1.17])box(cutstone,x,0,z+edge,.42,3.35,.24);
     box(cutstone,x,3.25,z,.58,.29,CELL);
     box(stone,x,3.54,z,.32,1.66,CELL);
-  }
-  const dome=22*CELL;
-  cylinder(stone,dome,z,5.17,8.35,.7,24);
-  for(let h=0;h<8;h++){
-    const a=h/8*Math.PI/2,b=(h+1)/8*Math.PI/2;
-    for(let k=0;k<28;k++){
-      const u=k/28*2*Math.PI,v=(k+1)/28*2*Math.PI;
-      const point=(angle:number,latitude:number):Vec=>[dome+Math.cos(angle)*8.35*Math.cos(latitude),5.87+5.25*Math.sin(latitude),z+Math.sin(angle)*8.35*Math.cos(latitude)];
-      quad(k%7===0?metal:roof,point(u,a),point(v,a),point(v,b),point(u,b),[Math.cos(u),.5,Math.sin(u)]);
-    }
   }
   const lens=SKY_FIXTURES['sky-lens'],lx=lens.x*CELL,lz=lens.y*CELL-.62;
   cylinder(fieldstone,lx,lz,.02,.4,.91,12);
@@ -895,10 +893,11 @@ function observatoryArchitecture(groups:Record<Material,number[]>){
       const zz=z+side*5.87;
       box(cutstone,x*CELL,0,zz,.42,4.87,.55);
       box(metal,x*CELL,2.01,zz-side*.34,.29,.51,.32);
-      box(ember,x*CELL,2.21,zz-side*.34,.22,.21,.23);
+      box(groups.crystal,x*CELL,2.12,zz-side*.51,.23,.33,.13);
     }
   }
   const rx=SKY_FIXTURES['sky-release'].x*CELL+.69;
+  stargallery(groups,z,door,REGION_WORLDS.observatory.ceiling,lx,lz,rx);
   cylinder(cutstone,rx,z,0,.62,.86,12);
   ring(metal,rx,z,.86,.54,.33,.13);
   cylinder(mirror,rx,z,.94,.33,.045,12);
@@ -1336,7 +1335,7 @@ export function bridgeDeck(angle:number){
   return deck;
 }
 
-function dressSquare({wood,metal,cutstone,fieldstone,roof,ember,shadow,glass,coolglass,crystal,awning,leaf}:Record<Material,number[]>){
+function dressSquare({gem,wood,metal,cutstone,fieldstone,roof,ember,shadow,glass,coolglass,crystal,awning,leaf}:Record<Material,number[]>){
   const cx=10*CELL,cz=8*CELL;
   cylinder(shadow,cx,cz,.005,1.31,.009,32);
   for(let i=0;i<7;i++){
@@ -1347,8 +1346,8 @@ function dressSquare({wood,metal,cutstone,fieldstone,roof,ember,shadow,glass,coo
     for(let k=0;k<6;k++){
       const n:Vec=[Math.cos(k*Math.PI/3),.18,Math.sin(k*Math.PI/3)];
       const l=point(k,.72,.127),b=point(k+1,.72,.127),tip=point(k,1,0);
-      quad(k%3===0?crystal:coolglass,point(k,0,.068),point(k+1,0,.068),b,l,n);
-      quad(k%2?crystal:coolglass,l,b,tip,tip,n);
+      quad(gem,point(k,0,.068),point(k+1,0,.068),b,l,n);
+      quad(gem,l,b,tip,tip,[n[0],.66,n[2]]);
     }
   }
   // Existing tower footprint, on the east side of the hall.
