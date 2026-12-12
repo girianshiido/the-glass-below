@@ -1,3 +1,5 @@
+import {CAPITAL_STAGE} from '../src/capital-world.ts';
+import {MINT_STAGE} from '../src/mint-world.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,beginBattle,tick,togglePause,useSkill,enemyStrike,encounterDefinition,SKILLS,move,turn,interact,continueAfterBattle,retreat} from '../src/engine.ts';
@@ -119,13 +121,16 @@ test('A complete expedition works through real movements, encounters, key, gate 
  go(EXIT);assert(g.cleared.has('guardian'));assert.equal(g.phase,'complete');assert(deserialize(serialize(g)));
 });
 
-test('The Gilt Magistrate rewards counterplay at the chapter’s level',()=>{
+for(const [id,zone,stage,level] of [
+ ['capital-magistrate','capital',CAPITAL_STAGE.arrived,12],
+ ['mint-assayer','mint',MINT_STAGE.arrived,15],
+])test(`${id} rewards counterplay at the chapter’s level`,()=>{
  function fight(react){
   const g=setupCampaign(createGame());
-  Object.assign(g.campaign,{zone:'capital',stage:33,recruited:true,level:12,weapon:'tempered',armor:'warden'});
+  Object.assign(g.campaign,{zone,stage,recruited:true,level,weapon:'tempered',armor:'warden'});
   refreshStats(g);
   for(const hero of g.heroes){hero.hp=hero.maxHp;hero.mp=hero.maxMp;}
-  beginBattle(g,encounterDefinition('capital-magistrate'));
+  beginBattle(g,encounterDefinition(id));
   for(let frame=0;frame<60*90&&g.phase==='combat';frame++){
     if(react){
       const enemy=g.battle.enemies[0],strike=enemyStrike(enemy);

@@ -1,4 +1,5 @@
-import {CAPITAL_COURT,CAPITAL_ENTRY,CAPITAL_FIXTURES,CAPITAL_STAGE} from '../src/capital-world.ts';
+import {MINT_ENTRY,MINT_FIXTURES,MINT_GATES,MINT_STAGE} from "../src/mint-world.ts";
+import {CAPITAL_COURT,CAPITAL_ENTRY,CAPITAL_FIXTURES,CAPITAL_MINT_DOOR,CAPITAL_STAGE} from '../src/capital-world.ts';
 import {EXPEDITION_FIXTURES,ANNEALING_DOOR,ANNEALING_RETURN,ANNEALING_SERVICE,SERVICE_DOOR,BELL_BARRIER} from '../src/expedition-world.ts';
 import {cryptAccess,keeperAccess,lowWater} from '../src/expedition-state.ts';
 import {MOORING,SLUICE_WHEEL,TIDE_GATE,ROAD_TO_ESTUARY,COASTAL_GATE,COASTAL_BRIDGE_TILES,ESTUARY_LINK} from '../src/estuary-world.ts';
@@ -608,5 +609,41 @@ test('A chapter-seven save crosses continuously into the Crown Ward and can file
    const finished=deserialize(serialize(branch));
    assert.equal(finished.campaign.stage,CAPITAL_STAGE.complete);
    assert.equal(finished.campaign.expedition.capitalVerdict,verdict);
+ }
+});
+
+test('Both chapter-eight verdicts open their own physical Mint route and lead to the crucible',()=>{
+ for(const verdict of ['public','sealed']){
+   const old=setupCampaign(createGame());
+   Object.assign(old.campaign,{zone:'capital',stage:CAPITAL_STAGE.complete,recruited:true,bellShortcut:true,level:15,
+     expedition:{northRatchet:true,southRatchet:true,wickglassLedger:true,meridianNotes:3,meridianEnding:'keep',
+       archiveSeal:true,capitalOrders:true,capitalWitness:true,capitalVerdict:verdict}});
+   refreshStats(old);
+   for(const id of ['river-keeper','pilings-warden','wickglass-cantor','meridian-double','archive-registrar','capital-magistrate'])old.cleared.add(id);
+   old.position={...CAPITAL_MINT_DOOR};
+   old.direction=0;
+   let g=deserialize(serialize(old));
+   assert(g);
+   assert(move(g,0));
+   assert.equal(g.campaign.stage,MINT_STAGE.arrived);
+   assert.deepEqual(g.position,MINT_ENTRY);
+   assert.equal(regionScenePoint('mint',MINT_ENTRY).x,regionScenePoint('capital',CAPITAL_MINT_DOOR).x+1);
+   assert(move(g,2));
+   assert.equal(g.direction,0);
+   assert(move(g,0));
+   assert(!regionObstacle(g,MINT_GATES[verdict]));
+   assert(regionObstacle(g,MINT_GATES[verdict==='public'?'sealed':'public']));
+   assert(!campaignAction(g,'mint-crucible'));
+   go(g,point(MINT_FIXTURES['mint-ledger']));
+   assert(g.cleared.has(verdict==='public'?'mint-north':'mint-south'));
+   assert(campaignAction(g,'mint-ledger'));
+   assert(!campaignAction(g,'mint-ledger'));
+   g=deserialize(serialize(g));
+   assert(g?.campaign.expedition.mintLedger);
+   go(g,point(MINT_FIXTURES['mint-crucible']));
+   assert(g.cleared.has('mint-assayer'));
+   assert(campaignAction(g,'mint-crucible'));
+   assert(!campaignAction(g,'mint-crucible'));
+   assert.equal(deserialize(serialize(g))?.campaign.stage,MINT_STAGE.complete);
  }
 });

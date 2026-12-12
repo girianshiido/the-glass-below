@@ -3,6 +3,7 @@ import {ARCHIVE_EXIT} from './root-archive.ts';
 import type {Building,RegionWorld} from './region-world.ts';
 import type {Point} from './world.ts';
 
+export const CAPITAL_MINT_DOOR={x:24,y:8};
 export const CAPITAL_STAGE={arrived:33,magistrateDefeated:34,complete:35} as const;
 export const CAPITAL_ENTRY={x:0,y:10};
 export const CAPITAL_COURT={x:16,y:10};
@@ -31,6 +32,7 @@ export const CAPITAL:RegionWorld={
     [8,11,2,5],[7,15,3,2],[15,10,4,1],[18,8,7,5],
   ]),
   passages:[
+    {id:'capital-mint',...CAPITAL_MINT_DOOR,to:'mint',spawn:{x:0,y:8},direction:0,exitDirection:0,label:'Enter the Crown Mint'},
     {id:'capital-return',...CAPITAL_ENTRY,to:'rootarchive',spawn:{...ARCHIVE_EXIT},direction:2,exitDirection:2,label:'Return through the archive passage'},
   ],
   encounters:[

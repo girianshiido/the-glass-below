@@ -69,6 +69,12 @@ The east door beyond the living roll leads through a continuous 3D passage to th
 
 Distinct creatures appear throughout the expedition, with the Cinder Hound on Old Pine Road, the Sluice Newt below Saltreach, the Marrow Moth at White Pilings and the Inkwell Scribe in Wickglass. Their attacks, timing and sprites differ. Already cleared encounters retain their clearance in existing saves.
 
+## Chapter IX · The Price of a Name
+
+Take the northeast door from the court to the Crown Mint. Publishing the docket earns a passage opened by the workers. Sealing the names opens Merrin’s service route. The routes meet at the feed gallery, with an optional wage ledger in the southern counting room. Brace for the Hollow Assayer’s Slag Hammer and break its renewed armour with Fracture. Releasing the crucible reveals where the Mint sent its shipments.
+
+The Lockjaw Scarab and Scrip Revenant also appear in earlier chapters. Existing saves preserve the clearance of the sites they now inhabit.
+
 ## Returning patrols
 
 Old Pine Road has five initial encounters. Three still count towards Elara's commission. The glassworks has two new threats along its side aisles. Ordinary sites can repopulate after **20 seconds of active play outside the sector and out of sight**. Up to two returning patrols can be active in each campaign area independently. Story encounters stay cleared and returning patrols never undo quest progress. They grant reduced rewards of 10 shards and 12 XP.

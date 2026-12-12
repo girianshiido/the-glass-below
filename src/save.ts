@@ -1,3 +1,4 @@
+import {MINT_STAGE,mintGateLocked} from './mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_STAGE} from './capital-world.ts';
 import {ARCHIVE_STAGE} from './root-archive.ts';
 import {MERIDIAN_STAGE,MERIDIAN_ORDER,insideMeridian} from './meridian-world.ts';
@@ -18,16 +19,18 @@ export function deserialize(raw:string):Game|null{
     const g=createGame();
     if(s.campaign!==undefined){
       const c=s.campaign,zones=Object.keys(REGION_WORLDS);
-      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>CAPITAL_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
+      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>MINT_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>20||!Number.isFinite(c.xp)||c.xp<0||c.level<20&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
       if(!Array.isArray(c.roadCleared)||c.roadCleared.some((id:string)=>!ROAD_ENCOUNTERS.some(e=>e.id===id))||new Set(c.roadCleared).size!==c.roadCleared.length||!Array.isArray(c.visited)||c.visited.some((z:string)=>!zones.includes(z)))return null;
       if(!c.roadAwayAt||typeof c.roadAwayAt!=='object'||Array.isArray(c.roadAwayAt)||Object.entries(c.roadAwayAt).some(([id,t])=>!ROAD_ENCOUNTERS.some(e=>e.id===id)||typeof t!=='number'||!Number.isFinite(t)||t<0))return null;
       if(c.zone==='estuary'&&c.stage<ESTUARY_STAGE.trail||c.zone==='lockworks'&&c.stage<ESTUARY_STAGE.drained)return null;
       if(c.bellShortcut!==undefined&&typeof c.bellShortcut!=='boolean'||c.bellShortcut&&c.stage<ESTUARY_STAGE.mooring||c.stage>=ESTUARY_STAGE.alone&&!c.bellShortcut)return null;
       if(c.sluiceLoweredAt!==undefined&&(!Number.isFinite(c.sluiceLoweredAt)||c.sluiceLoweredAt<0||c.sluiceLoweredAt>s.playTime||c.stage<ESTUARY_STAGE.drained))return null;
+      if(c.zone==='mint'&&(c.stage<MINT_STAGE.arrived||mintGateLocked(c.expedition?.capitalVerdict,s.position)))return null;
+      if(c.expedition?.mintLedger&&c.stage<MINT_STAGE.arrived)return null;
       if(c.zone==='capital'&&(c.stage<CAPITAL_STAGE.arrived||s.position.x>=CAPITAL_COURT.x&&
          !(c.expedition?.capitalOrders&&c.expedition?.capitalWitness)))return null;
       if(c.stage>=CAPITAL_STAGE.magistrateDefeated&&!(c.expedition?.capitalOrders&&c.expedition?.capitalWitness))return null;
-      if(c.stage===CAPITAL_STAGE.complete?!['public','sealed'].includes(c.expedition?.capitalVerdict):c.expedition?.capitalVerdict!==undefined)return null;
+      if(c.stage>=CAPITAL_STAGE.complete?!['public','sealed'].includes(c.expedition?.capitalVerdict):c.expedition?.capitalVerdict!==undefined)return null;
       if(c.zone==='rootarchive'&&(c.stage<ARCHIVE_STAGE.briefed||archiveSealLocked(c.expedition,s.position)||
          s.position.x>=11&&!c.expedition?.archiveSeal))return null;
       if(c.stage>=ARCHIVE_STAGE.registrarDefeated&&!c.expedition?.archiveSeal)return null;
@@ -81,6 +84,7 @@ export function deserialize(raw:string):Game|null{
     if(g.campaign&&g.campaign.stage>=MERIDIAN_STAGE.echoDefeated&&!s.cleared.includes('meridian-double'))return null;
     if(g.campaign&&g.campaign.stage>=ARCHIVE_STAGE.registrarDefeated&&!s.cleared.includes('archive-registrar'))return null;
     if(g.campaign&&g.campaign.stage>=CAPITAL_STAGE.magistrateDefeated&&!s.cleared.includes('capital-magistrate'))return null;
+    if(g.campaign&&g.campaign.stage>=MINT_STAGE.assayerDefeated&&!s.cleared.includes('mint-assayer'))return null;
     if(!Array.isArray(s.seen)||s.seen.length>WIDTH*HEIGHT||s.seen.some((v:unknown)=>typeof v!=='string'||!/^\d+,\d+$/.test(v)||v.split(',').some((n,i)=>+n>=(i===0?WIDTH:HEIGHT))))return null;
     if(!Number.isFinite(s.gold)||s.gold<0||!Number.isFinite(s.playTime)||s.playTime<0)return null;
     if(typeof s.complete!=='boolean'||s.complete&&!s.cleared.includes('guardian'))return null;

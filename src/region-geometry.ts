@@ -1,3 +1,4 @@
+import {MINT_ENTRY,MINT_FIXTURES} from './mint-world.ts';
 import {CAPITAL_COURT,CAPITAL_FIXTURES,capitalCovered} from './capital-world.ts';
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,ANNEALING_DOOR,SERVICE_DOOR} from './expedition-world.ts';
 import {isFloatingWalkway} from './expedition-state.ts';
@@ -140,6 +141,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
  if(zone==='meridian')meridianArchitecture(groups);
  if(zone==='rootarchive')rootArchiveArchitecture(groups);
  if(zone==='capital')capitalArchitecture(groups);
+ if(zone==='mint')mintArchitecture(groups);
  // Physical lintels and stair treads distinguish exits from blank walls.
  for(const p of w.passages){if(p.exitDirection!==undefined||p.id==='pine-gate'||p.id==='village-return'||p.id==='bell-shortcut'||p.id==='coastal-crossing'||p.id==='estuary-return')continue;const x=p.id==='crypt-return'?.28*CELL:p.x*CELL,z=p.y*CELL,stair=p.id.includes('stairs')||p.id==='crypt-return',alongX=p.id==='crypt-return'||p.id==='warehouse-walkway'||p.id==='lock-culvert'||p.id==='warehouse-culvert'||p.x===0||p.x===width-1;
   for(const side of [-1,1])box(stone,x+(alongX?0:side*1.15),0,z+(alongX?side*1.15:0),alongX?.35:.25,3.15,alongX?.25:.35);box(stone,x,3.05,z,alongX?.35:2.6,.23,alongX?2.6:.35);
@@ -786,6 +788,43 @@ function capitalArchitecture(groups:Record<Material,number[]>){
     cylinder(grass,px,pz,.2,.34,.11);
     for(let i=0;i<5;i++)cone(groups.leaf,px+Math.cos(i*1.6)*.16,pz+Math.sin(i*1.6)*.17,.25,.16,.29+(i%3)*.07,5);
   }
+}
+
+function mintArchitecture(groups:Record<Material,number[]>){
+  const {stone,cutstone,brick,metal,wood,ember}=groups;
+  const entryZ=MINT_ENTRY.y*CELL;
+  for(const z of [entryZ-1.11,entryZ+1.11]){
+    box(metal,-CELL*.5,0,z,.46,3.38,.26);
+  }
+  box(metal,-CELL*.5,3.34,entryZ,.52,.24,CELL);
+  box(stone,-CELL*.5,3.58,entryZ,.3,1.62,CELL);
+  // Low rails run through the feed gallery and into the smelting hall.
+  for(const offset of [-.61,.61]){
+    box(metal,16.3*CELL,.011,entryZ+offset,10.6*CELL,.032,.075);
+  }
+  for(let x=11.2;x<=21.5;x+=.38)box(wood,x*CELL,.004,entryZ,.16,.017,1.65);
+  for(const x of [18.5,20.5,22.5]){
+    for(const side of [-1,1]){
+      const z=entryZ+side*5.96;
+      box(brick,x*CELL,0,z,1.12,3.12,.93);
+      box(metal,x*CELL,2.38,z-side*.48,.6,.54,.11);
+      box(ember,x*CELL,2.48,z-side*.57,.38,.32,.045);
+      box(metal,x*CELL,3.15,z,.36,2.05,.43);
+    }
+    box(metal,x*CELL,4.76,entryZ,.28,.31,12*1.03);
+  }
+  const crucible=MINT_FIXTURES['mint-crucible'],x=crucible.x*CELL+.72;
+  box(brick,x,0,entryZ,.95,1.06,2.7);
+  box(cutstone,x,1.03,entryZ,1.03,.22,2.82);
+  box(metal,x+.12,1.24,entryZ,.58,.21,1.8);
+  for(const z of [entryZ-.8,entryZ+.8])cylinder(metal,x,z,1.45,.14,.62,8);
+  for(const key of ['mint-ledger','mint-merrin'] as const){
+    const fixture=MINT_FIXTURES[key];
+    archiveTable(groups,fixture.x*CELL,fixture.y*CELL+(key==='mint-ledger'?-.72:-.81));
+  }
+  const rest=MINT_FIXTURES['mint-rest'];
+  box(wood,rest.x*CELL-.62,.025,rest.y*CELL+.42,1.12,.48,.7);
+  box(ember,rest.x*CELL-.62,.54,rest.y*CELL+.42,.18,.22,.18);
 }
 
 function estuaryArchitecture(groups:Record<Material,number[]>){

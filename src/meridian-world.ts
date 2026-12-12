@@ -41,7 +41,7 @@ export const MERIDIAN:RegionWorld={
   ],
   encounters:[
     {id:'meridian-bronze-guard',x:6,y:13,kind:'scavenger',name:'Patina Sentinel',strength:2.19,tactic:'shell'},
-    {id:'meridian-glass-guard',x:8,y:6,kind:'wraith',name:'Glasswind Echo',strength:2.01,tactic:'riposte'},
+    {id:'meridian-glass-guard',x:8,y:6,kind:'scrip',name:'Glasswind Revenant',strength:2.01},
     {id:'meridian-aperture',x:15,y:10,kind:'moth',name:'Meridian Moth',strength:2.0},
     {id:'meridian-roster-guard',x:18,y:12,kind:'scavenger',name:'Oathbound Custodian',strength:2.18,tactic:'shell'},
     {id:'meridian-double',x:26,y:10,kind:'sentinel',name:'Kael’s Echo',strength:2.43,tactic:'mirror'},

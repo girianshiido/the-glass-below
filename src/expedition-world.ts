@@ -46,7 +46,7 @@ export const WAREHOUSE:RegionWorld={
     {id:'warehouse-culvert',x:17,y:8,to:'lockworks',spawn:{x:24,y:6},direction:2,label:'Take the culvert beneath the quay'},
   ],
   encounters:[
-    {id:'warehouse-hold',x:6,y:11,kind:'scavenger',name:'Brinebound Porter',strength:1.6,tactic:'shell'},
+    {id:'warehouse-hold',x:6,y:11,kind:'scarab',name:'Brinebound Scarab',strength:1.37,tactic:'shell'},
     {id:'warehouse-gantry',x:11,y:3,kind:'wraith',name:'Chain Wraith',strength:1.64,tactic:'riposte'},
     {id:'warehouse-vault',x:16,y:4,kind:'scavenger',name:'Saltglass Broodling',strength:1.6},
     {id:'warehouse-sorting',x:12,y:12,kind:'wraith',name:'Cargo Watcher',strength:1.55},

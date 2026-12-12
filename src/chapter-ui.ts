@@ -1,3 +1,4 @@
+import {MINT_STAGE} from './mint-world.ts';
 import {CAPITAL_STAGE} from './capital-world.ts';
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
 import {campaignAction,campaignObjective,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
@@ -10,7 +11,7 @@ import type {Sound} from './audio-state.ts';
 import type {Zone} from './campaign.ts';
 import {skillPower,SKILLS,partySkills} from './engine.ts';
 import type {Game} from './engine.ts';
-export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward'};
+export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
@@ -166,6 +167,37 @@ export class ChapterUI{
      +'<button class="primary" data-chapter="meridian-return-memory">Give up the power</button><button class="secondary" data-chapter="meridian-keep">Keep carrying the names</button>');
    return;
  }
+ if(action==='mint-merrin'){
+   this.show('Chapter IX · The Price of a Name',
+     '<blockquote class="story-quote">'+(c.expedition?.capitalVerdict==='public'
+       ?'The workers read the docket. They opened the north grille before their shift and left the keys in the lock.'
+       :'The original orders are safe. I paid a boatman to leave the south service grille open. The guards are still watching the north entrance.')
+       +' Look for the smelting hall. Everything the court collected went there. — Merrin</blockquote>'
+       +'<button class="primary" data-chapter="walk">Follow the rails</button>');
+   return;
+ }
+ if(action==='mint-rest'){
+   this.show('The watch room',this.dialogue('N','“We can rest while the next furnace is still cold.”')+this.restOption());
+   return;
+ }
+ if(action==='mint-ledger'){
+   const found=campaignAction(g,action);
+   if(found){this.play('reward');this.changed();}
+   this.show('The wage ledger','<blockquote class="story-quote">The old wages were paid in coin. The new wages shall be paid in years. The difference is remitted to the Astronomer’s Office.</blockquote>'
+     +this.dialogue('K','“The missing names are written beside the amounts. Someone is keeping accounts.”')
+     +(found?'<p class="reward-line">+100 XP</p>':'')+'<button class="primary" data-chapter="walk">Take the ledger</button>');
+   return;
+ }
+ if(action==='mint-crucible'){
+   const closed=campaignAction(g,action);
+   if(closed){this.play('reward');this.changed();}
+   this.show('Chapter IX · The Price of a Name',
+     '<p class="dialog-intro">The feeder stops. Coins ring against the floor, then the voices caught inside them fall quiet. On the last tray, Kael finds a delivery stamp for the royal observatory.</p>'
+     +this.dialogue('N','“The Mint paid for the transfers. Someone at the observatory asked for the years they took.”')
+     +(closed?'<p class="reward-line">Chapter IX complete · +170 shards · +240 XP</p>':'')
+     +'<button class="primary" data-chapter="walk">Leave the smelting hall</button>');
+   return;
+ }
  if(action==='lys-capital'){
    if(!origin)return;
    const met=campaignAction(g,action,origin);
@@ -211,7 +243,7 @@ export class ChapterUI{
        ?'Copies of the docket are already out on the street. The Crown Mint sends guards to collect them, but the first copies have made it across the ward.'
        :'Lys locks the witness list in the court casket and takes the key. By the time the Mint’s guards reach the ward, the witnesses’ boat is out on the river.')+'</p>'
      +this.dialogue('N','“The Magistrate signed the orders, but the Mint paid for every transfer. I’d like to know what they were buying.”')
-     +'<p class="reward-line">Chapter VIII complete · +150 shards · +200 XP</p><button class="primary" data-chapter="walk">Leave the court</button>');
+     +'<p class="reward-line">Chapter VIII complete · +150 shards · +200 XP</p><button class="primary" data-chapter="walk">Look for the northeast door</button>');
    return;
  }
  if(action==='archive-echo'||action==='archive-affidavit'){
@@ -378,6 +410,7 @@ export class ChapterUI{
    if(campaignAction(g,action)){
      this.changed();
      if(c.zone==='estuary')this.neris(false,true);
+     else if(c.zone==='mint')this.show('The watch room','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='capital')this.show('The safehouse','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='meridian')this.show('The watchfire','<p class="reward-line">HP and MP fully restored.</p>');
      else if(c.zone==='wickglass')this.show('The watch shelter','<p class="reward-line">HP and MP fully restored.</p>');
@@ -436,7 +469,7 @@ export class ChapterUI{
      ${showCoast?'<p class="fine">From Saltreach, take the floating walkway to the Bonded Warehouse or the north steps to the Drowned Lock.</p>':''}
      ${['annealing','warehouse'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=ESTUARY_STAGE.joined?'<p class="fine">Neris’s ferry at the east jetty connects Saltreach and Mudlark Reach.</p>':''}
-     ${['river','pilings','wickglass','meridian','rootarchive','capital'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
+     ${['river','pilings','wickglass','meridian','rootarchive','capital','mint'].includes(c.zone)?`<p class="fine">You are in ${ZONE_NAMES[c.zone]}.</p>`:''}
      ${c.stage>=RIVER_STAGE.complete?'<p class="fine">The skiff at the north landing of the Weir Archive leads to White Pilings.</p>':''}
      ${c.stage>=PILINGS_STAGE.complete?'<p class="fine">The lockboat east of the White Pilings witness chamber leads to Wickglass.</p>':''}
      ${c.stage>=WICKGLASS_STAGE.complete?'<p class="fine">The lift at the Wickglass casting chamber leads to the Bell Meridian.</p>':''}
@@ -489,7 +522,12 @@ export class ChapterUI{
    if(c.stage>=ARCHIVE_STAGE.complete)quests.push(
      ['The Crown Ward','Take the passage beyond the living roll in the Root Archive',c.stage>=CAPITAL_STAGE.arrived],
      ['The Counterseal','Find the court copy in the north records yard and Lys in the south alley',!!(p?.capitalOrders&&p?.capitalWitness)],
-     ['The Public Docket','Defeat the Gilt Magistrate and decide how to file the evidence',c.stage===CAPITAL_STAGE.complete],
+     ['The Public Docket','Defeat the Gilt Magistrate and decide how to file the evidence',c.stage>=CAPITAL_STAGE.complete],
+   );
+   if(c.stage>=CAPITAL_STAGE.complete)quests.push(
+     ['The Crown Mint','Take the northeast door from the court and follow Merrin’s route',c.stage>=MINT_STAGE.arrived],
+     ['Wages in Years','Optional · Search the southern counting room',!!p?.mintLedger],
+     ['The Price of a Name','Defeat the Hollow Assayer and stop the crucible',c.stage>=MINT_STAGE.complete],
    );
    this.show('Journal',`<p class="quest-current">${campaignObjective(g)}</p><div class="quest-list">${quests.map(([title,desc,done])=>`<article class="${done?'done':''}"><span>${done?'✓':'◇'}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div>`);
  }
