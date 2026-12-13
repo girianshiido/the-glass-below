@@ -25,9 +25,10 @@ import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLA
 import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_LIFT,MERIDIAN_THRESHOLD,WICKGLASS_LIFT,insideMeridian} from './meridian-world.ts';
 import {ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_LAMPS,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from './root-archive.ts';
 import {DIRECTIONS} from './world.ts';
+import {foundry,carillon,library} from './industrial-art.ts';
 import type {Zone} from './campaign.ts';
-export type Material='basin'|'pool'|'jet'|'gem'|'standard'|'brass'|'stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'bark'|'spruce'|'fern'|'kiln'|'heat'|'deck'|'rope'|'foam'|'tar'|'sail';
-export const COLORS:Record<Material,Vec>={basin:[1,1,1],pool:[1,1,1],jet:[1,1,1],gem:[1,1,1],standard:[1,1,1],brass:[1.21,.86,.37],deck:[.94,.94,.94],rope:[.63,.48,.29],foam:[1,1,1],tar:[.13,.205,.22],sail:[.91,.73,.49],kiln:[1,1,1],heat:[1,1,1],bark:[1,.98,.95],spruce:[1,1,1],fern:[1,1,1],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
+export type Material='books'|'patina'|'basin'|'pool'|'jet'|'gem'|'standard'|'brass'|'stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'bark'|'spruce'|'fern'|'kiln'|'heat'|'deck'|'rope'|'foam'|'tar'|'sail';
+export const COLORS:Record<Material,Vec>={books:[1,1,1],patina:[.25,.62,.56],basin:[1,1,1],pool:[1,1,1],jet:[1,1,1],gem:[1,1,1],standard:[1,1,1],brass:[1.21,.86,.37],deck:[.94,.94,.94],rope:[.63,.48,.29],foam:[1,1,1],tar:[.13,.205,.22],sail:[.91,.73,.49],kiln:[1,1,1],heat:[1,1,1],bark:[1,.98,.95],spruce:[1,1,1],fern:[1,1,1],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
 function ring(out:number[],x:number,z:number,y:number,r:number,inside:number,h:number){for(let k=0;k<24;k++){const a=k*Math.PI/12,b=(k+1)*Math.PI/12,p=(angle:number,radius:number,top:number):Vec=>[x+Math.cos(angle)*radius,top,z+Math.sin(angle)*radius];quad(out,p(a,r,y),p(b,r,y),p(b,r,y+h),p(a,r,y+h),[Math.cos(a),0,Math.sin(a)]);quad(out,p(b,inside,y),p(a,inside,y),p(a,inside,y+h),p(b,inside,y+h),[-Math.cos(a),0,-Math.sin(a)]);quad(out,p(a,inside,y+h),p(a,r,y+h),p(b,r,y+h),p(b,inside,y+h),[0,1,0]);}}
 function hangingEmblem(wood:number[],metal:number[],x:number,z:number,shop:boolean){box(metal,x,2.65,z-.25,.08,.08,.7);for(const side of [-1,1])box(metal,x+side*.24,2.19,z,.035,.45,.035);const points=[[-.45,.3],[.36,.35],[.49,.1],[.38,-.32],[.06,-.41],[-.4,-.28],[-.5,.07]];for(let k=0;k<points.length;k++){const a=points[k],b=points[(k+1)%points.length];quad(wood,[x,1.97,z],[x+a[0],1.97+a[1],z],[x+b[0],1.97+b[1],z],[x,1.97,z],[0,0,1]);}if(shop){box(metal,x,1.73,z+.03,.055,.48,.04);box(metal,x,1.86,z+.04,.3,.05,.045);cone(metal,x,z+.04,2.21,.07,.1,4);}else{box(metal,x-.04,1.77,z+.03,.26,.31,.035);for(const dy of [0,.2])box(metal,x+.17,1.8+dy,z+.04,.15,.04,.04);box(metal,x+.23,1.8,z+.04,.04,.24,.04);}}
 export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}as Record<Material,number[]>;for(const k of Object.keys(COLORS)as Material[])groups[k]=[];const {stone,floor,cobble,wood,plaster,roof,grass,path,metal,glass,shadow,coolglass,ember,fieldstone,brick,cutstone}=groups;
@@ -510,10 +511,7 @@ function wickglassArchitecture(groups:Record<Material,number[]>){
     cylinder(brick,front+1.32,z,4.7,.73,5.75,16);
     cylinder(cutstone,front+1.32,z,10.22,.84,.27,16);
   }
-  for(const y of [9.4,11,12.6]){
-    box(wood,front-.83,2.78,y*CELL,.18,1.64,1.14);
-    box(coolglass,front-.95,2.9,y*CELL,.08,1.38,.88);
-  }
+  foundry(groups,front);
 
   const {x:lx,y:ly}=WICKGLASS_FIXTURES['wickglass-ledger'];
   box(wood,lx*CELL,.02,(ly-.32)*CELL,1.48,.89,.76);
@@ -678,12 +676,16 @@ function meridianArchitecture(groups:Record<Material,number[]>){
     cylinder(stone,x*CELL,(10+offset)*CELL,.2,.3,5.6,12);
     box(cutstone,x*CELL,5.71,(10+offset)*CELL,.94,.33,.97);
   }
+  carillon(groups,gx,gz);
   const mirror=MERIDIAN_FIXTURES['meridian-memory'],mx=(mirror.x+.38)*CELL,mz=mirror.y*CELL;
   box(stone,mx,0,mz,.91,.35,1.89);
   box(cutstone,mx,.35,mz,.39,3.48,1.69);
   const face=mx-.24;
   quad(groups.mirror,[face,.51,mz+.68],[face,.51,mz-.68],[face,3.65,mz-.68],[face,3.65,mz+.68],[-1,0,0]);
   for(const {x,y} of MERIDIAN_LAMPS){
+    box(metal,x*CELL,2.46,y*CELL,.041,6.25-2.46,.041);
+    for(const dx of [-.14,.14])for(const dz of [-.16,.16])
+      box(groups.brass,x*CELL+dx,1.91,y*CELL+dz,.027,.44,.027);
     box(metal,x*CELL,1.88,y*CELL,.24,.56,.27);
     box(ember,x*CELL,2,y*CELL,.29,.26,.29);
     box(cutstone,x*CELL,2.37,y*CELL,.34,.11,.35);
@@ -712,9 +714,9 @@ function rootArchiveArchitecture(groups:Record<Material,number[]>){
     box(fieldstone,wx,4.2,z,.79,.51,2.63);
   }
   for(const [px,pz] of [[15.8,7.53],[18.8,7.53],[25.1,7.53],[27.5,12.45]]){
-    const x=px*CELL,z=pz*CELL,side=pz>10?-1:1;
-    rootOnWall(wood,[[x-.3,5.17,z],[x+.09,4.23,z+side*.16],[x-.2,3.43,z+side*.25],[x+.36,2.54,z+side*.39],[x+.7,1.33,z+side*.54],[x+1.1,.12,z+side*.92]],.28);
-    rootOnWall(wood,[[x-.12,4.39,z+side*.19],[x-.74,3.58,z+side*.35],[x-.94,2.66,z+side*.42],[x-1.45,1.83,z+side*.67]],.14);
+    const side=pz>10?-1:1,x=px*CELL,z=pz*CELL+side*.37;
+    rootOnWall(groups.bark,[[x-.3,5.17,z],[x+.09,4.23,z+side*.16],[x-.2,3.43,z+side*.25],[x+.36,2.54,z+side*.39],[x+.7,1.33,z+side*.23],[x+1.1,.12,z+side*.32]],.28);
+    rootOnWall(groups.bark,[[x-.12,4.39,z+side*.19],[x-.74,3.58,z+side*.35],[x-.94,2.66,z+side*.25],[x-1.45,1.83,z+side*.24]],.14);
   }
   for(const key of ['archive-echo','archive-affidavit','archive-shelf'] as const){
     const {x,y}=ARCHIVE_FIXTURES[key],px=x*CELL,pz=(y+.34)*CELL;
@@ -723,18 +725,7 @@ function rootArchiveArchitecture(groups:Record<Material,number[]>){
     box(key==='archive-echo'?coolglass:metal,px,1.04,pz,.49,.11,.32);
     for(const side of [-1,1])box(wood,px+side*.71,0,pz-.04,.075,1.17,.08);
   }
-  for(const [x,y,length] of [[16.1,15.95,1.7],[19.1,16.3,1.7],[15.9,8.03,1.89],[17.71,11.94,1.96],[18.54,8.06,2.1],[24.6,8.29,1.55],[27.7,8.29,1.75]]){
-    const px=x*CELL,pz=y*CELL;
-    for(const off of [-.5,.5])box(wood,px+off*length,.02,pz,.14,2.82,.35);
-    for(let i=0;i<4;i++){
-      const height=.15+i*.62;
-      box(wood,px,height,pz,length+.1,.08,.51);
-      for(let book=0;book<5;book++){
-        const h=.2+.22*Math.abs(Math.sin(x*11+book*4+i));
-        box(book%3===0?metal:wood,px+length*(book-2)*.17,height+.07,pz,.21,h,.28);
-      }
-    }
-  }
+  library(groups);
   const exitX=(ARCHIVE_EXIT.x+.5)*CELL,exitZ=ARCHIVE_EXIT.y*CELL;
   for(const off of [-1.17,1.17])box(cutstone,exitX,0,exitZ+off,.46,3.15,.24);
   box(cutstone,exitX,3.09,exitZ,.58,.2,CELL);
@@ -746,6 +737,9 @@ function rootArchiveArchitecture(groups:Record<Material,number[]>){
   for(const side of [-1,1])cylinder(cutstone,rx+side*.47,rz,1.07,.08,.35,10);
   box(coolglass,rx,1.11,rz,.74,.07,.38);
   for(const {x,y} of ARCHIVE_LAMPS){
+    box(metal,x*CELL,2.46,y*CELL,.041,5.2-2.46,.041);
+    for(const dx of [-.14,.14])for(const dz of [-.16,.16])
+      box(groups.brass,x*CELL+dx,1.91,y*CELL+dz,.027,.44,.027);
     box(metal,x*CELL,1.8,y*CELL,.25,.58,.29);
     box(ember,x*CELL,1.97,y*CELL,.29,.27,.32);
     box(cutstone,x*CELL,2.37,y*CELL,.39,.12,.39);

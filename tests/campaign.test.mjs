@@ -2,7 +2,7 @@ import {EXPEDITION_FIXTURES} from '../src/expedition-world.ts';
 import {ENCOUNTERS} from '../src/world.ts';
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {createGame,beginBattle,useSkill,tick,continueAfterBattle,canUse,updateRespawns,skillPower} from '../src/engine.ts';
-import {setupCampaign,campaignAction,travel,ROAD_ENCOUNTERS,FURNACE,grantXp,roadMove,refreshStats,CAMPAIGN_ENCOUNTERS} from '../src/campaign.ts';
+import {restCost,ESTUARY_STAGE,setupCampaign,campaignAction,travel,ROAD_ENCOUNTERS,FURNACE,grantXp,roadMove,refreshStats,CAMPAIGN_ENCOUNTERS} from '../src/campaign.ts';
 import {serialize,deserialize} from '../src/save.ts';
 import {musicScene} from '../src/audio-state.ts';
 const fresh=()=>setupCampaign(createGame());
@@ -40,10 +40,10 @@ test('Level-up restores only a small amount and leaves a fallen hero down throug
  const loaded=deserialize(serialize(g));
  assert.deepEqual(loaded.heroes.map(h=>[h.hp,h.mp]),[[100,8],[0,7]]);
  assert(campaignAction(loaded,'rest'));
- assert.equal(loaded.gold,35);
+ assert.equal(loaded.gold,30);
  assert.deepEqual(loaded.heroes.map(h=>[h.hp,h.mp]),loaded.heroes.map(h=>[h.maxHp,h.maxMp]));
  assert(!campaignAction(loaded,'rest'));
- assert.equal(loaded.gold,35);
+ assert.equal(loaded.gold,30);
 });
 test('The full first chapter can be completed through road, recruitment, crypt movement and final report',async()=>{
  const {move,turn,interact}=await import('../src/engine.ts');const {CHEST,GATE,DIRECTIONS,wall}=await import('../src/world.ts');const g=fresh();
@@ -231,4 +231,21 @@ test('Redaction locks the skills only on an unguarded hit',()=>{
    while(enemy.windup>0)tick(g,1/60);
    assert.equal(g.battle.cooldowns.fracture,guard?0:4);
  }
+});
+
+test('The inn charges for each active traveller, even when only Kael needs healing',()=>{
+  for(const [stage,recruited,price] of [[0,false,5],[5,true,10],[ESTUARY_STAGE.alone,true,5],[ESTUARY_STAGE.joined,true,10]]){
+    const g=fresh();
+    Object.assign(g.campaign,{stage,recruited});
+    g.heroes[0].hp=1;
+    g.gold=price-1;
+    assert.equal(restCost(g),price);
+    assert(!campaignAction(g,'rest'));
+    assert.equal(g.gold,price-1);
+    assert.equal(g.heroes[0].hp,1);
+    g.gold=price;
+    assert(campaignAction(g,'rest'));
+    assert.equal(g.gold,0);
+    assert.equal(g.heroes[0].hp,g.heroes[0].maxHp);
+  }
 });

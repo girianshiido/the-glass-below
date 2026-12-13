@@ -1,5 +1,6 @@
 import {forestSurface,woodlandAtlas} from './forest-art.ts';
 import {trailPixels} from './forest.ts';
+import {bookTexture} from './industrial-art.ts';
 import {royalStandard,mintLamps,skyLamps} from './royal-art.ts';
 import {BASIN,FOUNTAIN_SHADER,reflectsBasin,spray} from './fountain.ts';
 import {creatureMotion} from './creature-motion.ts';
@@ -294,6 +295,7 @@ export class DungeonRenderer {
     this.materials.set('spruce',this.texture(woodlandAtlas(),true));
     this.forestFloor=this.texture(forestSurface(false),true);
     const rubble=document.createElement('canvas');rubble.width=rubble.height=512;const rc=rubble.getContext('2d')!;rc.fillStyle='#454d43';rc.fillRect(0,0,512,512);let rs=921;const rand=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296;};for(let row=0;row<7;row++)for(let col=-1;col<6;col++){const x=col*102+(row%2)*51,y=row*74,shade=Math.floor(rand()*25);rc.fillStyle=`rgb(${107+shade},${112+shade},${102+shade})`;rc.beginPath();rc.moveTo(x+8,y+8);rc.lineTo(x+92,y+5+rand()*5);rc.lineTo(x+100,y+56);rc.lineTo(x+88,y+69);rc.lineTo(x+6,y+66);rc.lineTo(x+2,y+22);rc.closePath();rc.fill();rc.strokeStyle='#b8b8a155';rc.lineWidth=2;rc.stroke();}for(let k=0;k<20000;k++){rc.fillStyle=k%2?'#f0e9c310':'#17261b18';rc.fillRect(rand()*512,rand()*512,1+rand()*3,1+rand()*3);}this.materials.set('fieldstone',this.texture(rubble,true));const limestone=document.createElement('canvas');limestone.width=limestone.height=256;const lc=limestone.getContext('2d')!;lc.fillStyle='#9b9e8f';lc.fillRect(0,0,256,256);for(let k=0;k<16000;k++){lc.fillStyle=k%3?'#e6e4ce12':'#283b2d25';lc.fillRect(rand()*256,rand()*256,1+rand()*3,1+rand()*2);}this.materials.set('cutstone',this.texture(limestone,true));this.materials.set('cliff',this.materials.get('cutstone')!);this.materials.set('brick',this.wallTexture);
+    this.materials.set('books',this.texture(bookTexture(),true));
     this.materials.set('standard',this.texture(royalStandard(),true));
     this.materials.set('deck',this.texture(planking(),true));
     this.reflection=this.texture(white);

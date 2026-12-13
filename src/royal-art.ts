@@ -44,7 +44,7 @@ function banner(g:Stonework,x:number,z:number,top:number,w:number){
 }
 
 // A band in the vertical plane facing the visitor. Radians start at the right spring.
-function band(out:number[],x:number,y:number,z:number,r:number,width:number,span=turn,tilt=0,steps=32){
+export function band(out:number[],x:number,y:number,z:number,r:number,width:number,span=turn,tilt=0,steps=32){
   const pt=(a:number,q:number):Vec=>[x+Math.sin(tilt)*Math.cos(a)*q,y+Math.sin(a)*q,z+Math.cos(tilt)*Math.cos(a)*q];
   for(let i=0;i<steps;i++){
     const a=span*i/steps,b=span*(i+1)/steps;

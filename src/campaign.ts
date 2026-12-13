@@ -24,7 +24,10 @@ export const ROAD_ENCOUNTERS=REGION_WORLDS.road.encounters.filter(e=>e.id.starts
 export const FURNACE=REGION_WORLDS.glassworks.encounters[0];
 export const CAMPAIGN_ENCOUNTERS=Object.values(REGION_WORLDS).flatMap(world=>world.encounters);
 export const PATROL_DELAY=20;
-export const REST_COST=5;
+const REST_COST=5;
+export function restCost(g:Game){
+  return g.campaign?.zone==='village'&&companion(g)?2*REST_COST:REST_COST;
+}
 export const MAX_LEVEL=24;
 export const LEVEL_UP_RECOVERY_PERCENT=5;
 export const CAMPAIGN_PATROL_LIMIT=2;
@@ -523,8 +526,10 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
    grantXp(g,150);
    return true;
  }
- if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp'||fixture?.id==='wickglass-rest'||fixture?.id==='meridian-rest'||fixture?.id==='capital-rest'||fixture?.id==='mint-rest'||fixture?.id==='sky-rest'||fixture?.id==='west-rest'||fixture?.id==='assize-rest'||fixture?.id==='harbour-rest')&&g.gold>=REST_COST&&partyNeedsRest(g)){
-   g.gold-=REST_COST;
+ if(action==='rest'&&(c.zone==='village'||c.zone==='estuary'||fixture?.id==='pilings-camp'||fixture?.id==='wickglass-rest'||fixture?.id==='meridian-rest'||fixture?.id==='capital-rest'||fixture?.id==='mint-rest'||fixture?.id==='sky-rest'||fixture?.id==='west-rest'||fixture?.id==='assize-rest'||fixture?.id==='harbour-rest')&&partyNeedsRest(g)){
+   const price=restCost(g);
+   if(g.gold<price)return false;
+   g.gold-=price;
    g.heroes.forEach((h,i)=>{if(activeHero(g,i)){h.hp=h.maxHp;h.mp=h.maxMp;}});
    return true;
  }

@@ -7,7 +7,7 @@ import {SKY_STAGE} from './observatory-world.ts';
 import {MINT_STAGE} from './mint-world.ts';
 import {CAPITAL_STAGE} from './capital-world.ts';
 import {burnersLit,cryptAccess,lowWater} from './expedition-state.ts';
-import {campaignAction,campaignObjective,MAX_LEVEL,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,REST_COST} from './campaign.ts';
+import {campaignAction,campaignObjective,MAX_LEVEL,xpNeeded,ESTUARY_STAGE,activeHero,companion,partyNeedsRest,restCost} from './campaign.ts';
 import {ARCHIVE_STAGE} from './root-archive.ts';
 import {MERIDIAN_STAGE,MERIDIAN_ORDER} from './meridian-world.ts';
 import {WICKGLASS_STAGE} from './wickglass-world.ts';
@@ -699,7 +699,8 @@ export class ChapterUI{
  private restOption(){
    const g=this.get();
    if(!partyNeedsRest(g))return '';
-   return `<button class="secondary" data-chapter="rest" ${g.gold<REST_COST?'disabled':''}>Rest · ${REST_COST} shards</button>`;
+   const price=restCost(g);
+   return `<button class="secondary" data-chapter="rest" ${g.gold<price?'disabled':''}>Rest · ${price} shards</button>`;
  }
  private neris(returned=false,rested=false){
    const c=this.get().campaign!,stage=c.stage;
