@@ -126,7 +126,7 @@ button.atlas-stop:after{content:'›';position:absolute;right:9px;top:calc(50% -
  .portrait.acting{animation:hero-act .33s ease-out}
  .hero.blocked{animation:hero-block .36s ease-out}
 }
-#app[data-paused=true] :is(.hero,.portrait,#impact){animation-play-state:paused}
+#app[data-paused=true] :is(.hero,.portrait){animation-play-state:paused}
 #floaters .floater{font:700 clamp(20px,3.8vh,34px)/1 Georgia,serif;letter-spacing:-.03em;white-space:nowrap;
  text-shadow:0 2px 3px #041019,0 0 5px #05131e,0 0 12px #05131e}
 #floaters .floater.companion,#floaters .floater.guard,#floaters .floater.blocked{color:#abf2ff}
@@ -135,3 +135,23 @@ button.atlas-stop:after{content:'›';position:absolute;right:9px;top:calc(50% -
 #floaters .floater.heal{color:#b4ffbf}
 .enemy-card.danger p{font-size:13px;font-weight:600;line-height:15px;height:15px}
 .enemy-card.danger p svg{width:14px;height:14px;color:#ffe09e;margin-right:5px;vertical-align:-2px}
+
+/* Keep the impact in the recipient's coordinate system, including on rotation. */
+.hero,.hero-anchor{position:relative}
+.hero-anchor{flex:none;pointer-events:none}
+.hero-anchor .combat-vfx{left:50%;top:50%;width:clamp(54px,181%,82px)}
+.hero-anchor .floater{
+  left:50%;top:83%;white-space:nowrap;font:700 clamp(15px,2.25vh,20px)/1.12 Georgia,serif;
+  padding:1px 3px;border-radius:4px;background:#071219cf;color:#ffab97;
+  text-shadow:0 1px 3px #040809;letter-spacing:-.03em
+}
+.hero-anchor .floater.guard,.hero-anchor .floater.blocked{color:#abf2ff}
+.hero-anchor .floater.guard{font-size:11px;padding-inline:1px}
+.hero-anchor .floater.heal{color:#b4ffbf}
+@media(orientation:landscape) and (max-height:500px){
+  #app[data-campaign=true] .hero-anchor{display:contents}
+  #app[data-campaign=true] .hero-anchor .combat-vfx{width:50px;top:11px;left:25%}
+  #app[data-campaign=true] .hero-anchor .floater{left:auto;right:0;top:0;transform:none!important;font-size:13px}
+  #app[data-campaign=true] .hero-anchor .floater.guard{font-size:10px}
+  #app[data-campaign=true] .hero:has(.floater) .hero-level{visibility:hidden}
+}

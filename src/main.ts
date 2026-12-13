@@ -58,7 +58,7 @@ app.innerHTML=`
 <main class="game">
  <section class="viewport" aria-label="First-person world">
   <canvas id="dungeon" aria-label="First-person world view. Move using the touch controls or keyboard."></canvas>
-  <div class="vignette"></div><div class="grain"></div><div id="impact"></div>
+  <div class="vignette"></div><div class="grain"></div>
   <nav class="viewport-tools" aria-label="Game tools"><button class="tool" id="map-button" title="Map · M" aria-label="Open map">${icon('map')}</button><button class="tool" id="sound-button" title="Mute all sound" aria-label="Mute all sound">${icon('sound')}</button><button class="tool" id="menu-button" title="Menu" aria-label="Open menu">${icon('gear')}</button></nav>
   <div class="level-caption" id="level-caption" hidden><span>DEPTH I</span><h1>${LEVEL_TITLE}</h1></div>
   <div class="compass" aria-label="Facing direction"><div id="compass-face">${icon('compass')}</div><b id="heading">E</b></div>
@@ -99,13 +99,14 @@ function updateTitleLocation(){
 updateTitleLocation();
 const hasCheckpoint=!!load();$('continue-game-button').toggleAttribute('disabled',!hasCheckpoint);
 const audio=new GameAudio();
-const effects=new CombatEffects($('floaters'),document.querySelector<HTMLElement>('.viewport')!);
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 let reducedMotion=motionPreference.matches,outcomeReadyAt=0;
 motionPreference.addEventListener('change',event=>{reducedMotion=event.matches;});
 document.addEventListener('pointerdown',()=>{void audio.unlock();},{capture:true,passive:true});
 const party=$('party'),skillPanel=$('skills');
-party.innerHTML=game.heroes.map((h,i)=>`<div class="hero hero-${i}" id="hero-${i}"><div class="portrait character-art ${i===0?'kael':'lys'}" aria-hidden="true"><i>${icon(i===0?'sword':'snow')}</i></div><div class="hero-info"><div class="hero-name"><strong>${h.name}</strong><b class="hero-level"></b><span class="xp-readout"></span><span>${i===0?'VANGUARD':'FROSTWEAVER'}</span></div><div class="hero-meter hp"><b></b><i></i></div><div class="hero-values"><span class="hp-value"></span><span class="mp-value"></span></div><div class="hero-meter mp"><i></i></div></div></div>`).join('');
+party.innerHTML=game.heroes.map((h,i)=>`<div class="hero hero-${i}" id="hero-${i}"><div class="hero-anchor" aria-hidden="true"><div class="portrait character-art ${i===0?'kael':'lys'}" aria-hidden="true"><i>${icon(i===0?'sword':'snow')}</i></div></div><div class="hero-info"><div class="hero-name"><strong>${h.name}</strong><b class="hero-level"></b><span class="xp-readout"></span><span>${i===0?'VANGUARD':'FROSTWEAVER'}</span></div><div class="hero-meter hp"><b></b><i></i></div><div class="hero-values"><span class="hp-value"></span><span class="mp-value"></span></div><div class="hero-meter mp"><i></i></div></div></div>`).join('');
+const effects=new CombatEffects($('floaters'),document.querySelector<HTMLElement>('.viewport')!,
+  Array.from(party.querySelectorAll<HTMLElement>('.hero-anchor')));
 const skillIcons:Record<Skill,string>={fracture:'sword',frost:'snow',heal:'heal',breakwater:'shield',hook:'hook'};
 skillPanel.innerHTML=(Object.keys(SKILLS)as Skill[]).map(id=>{const s=SKILLS[id];return `<button class="skill skill-${id}" data-skill="${id}" title="${s.description}" aria-label="${s.name} : ${s.description}"><div class="skill-top">${icon(skillIcons[id])}</div><strong>${s.name}</strong><span>${s.cost} MP</span><div class="skill-cooldown"></div><b class="cooldown-label"></b><i class="queued">${icon('check')}</i></button>`;}).join('');
 const chapter=new ChapterUI($('chapter-screen'),()=>game,()=>{dirtyMap=true;persist();ui();},showDialog,sound=>audio.play(sound));
@@ -341,7 +342,6 @@ function feedback(){
     };
     if(f.source!==undefined)pulse($(`hero-${f.source}`).querySelector<HTMLElement>('.portrait')!,'acting');
     if(f.kind==='hurt'){
-      if(!f.guarded)pulse($('impact'),'flash');
       pulse($(`hero-${f.hero}`),f.guarded?'blocked':'hit');
     }
     if(f.kind==='heal'&&f.hero!==undefined)pulse($(`hero-${f.hero}`),'restored');

@@ -1,3 +1,4 @@
+import {islandPine} from './forest.ts';
 import {box,CELL,cone,cylinder,quad} from './mesh.ts';
 import type {Vec} from './mesh.ts';
 import type {Material} from './region-geometry.ts';
@@ -139,9 +140,7 @@ function island(g:Groups,x:number,z:number,r:number,h:number,seed:number){
   for(let i=0;i<18;i++){
     const t=Math.sin(i*37+seed),u=Math.cos(i*13+seed);
     const tx=x+.50*r*t,tz=z+.24*r*u,high=2.3+1.48*t*u+.7*Math.cos(i*32);
-    for(let j=0;j<2;j++){
-      cone(g.spruce,tx,tz,h*.79+j*high*.37,(.59+high*.19)*(1-.23*j),high*.84,6);
-    }
+    islandPine(g,tx,tz,h*.69,high,i+seed);
   }
 }
 

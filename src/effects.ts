@@ -19,10 +19,7 @@ export function effectFor(f:Feedback):EffectSpec{
 }
 /** Project impacts onto the creature, independent of viewport aspect ratio. */
 export function impactAnchor(g:Game,camera:Camera,width:number,height:number,f:Feedback,insets:CombatInsets=DEFAULT_INSETS,reduced=false){
-  const band=Math.max(32,height-insets.bottom-insets.top);
-  const low=100*(insets.top+band*.63)/Math.max(1,height);
-  if(f.kind==='guard')return{x:50,y:low};
-  if(f.hero!==undefined)return{x:f.hero===0?26:74,y:low};
+  if(f.hero!==undefined||f.kind==='guard')return null;
   const battle=g.battle,encounter=battle?encounterDefinition(battle.encounter):undefined;
   if(!battle||!encounter)return{x:50,y:52};
   const place=g.campaign?battlePosition(g.position,encounter,battle.time):encounter;
@@ -37,40 +34,53 @@ export function impactAnchor(g:Game,camera:Camera,width:number,height:number,f:F
   return {x:50+100*(right*factor+(motion.side+offset)*w)/width,
     y:100*(layout.bottom-h*(motion.scale*.51+motion.lift))/height};
 }
-interface LiveEffect {element:HTMLCanvasElement;number:HTMLSpanElement;spec:EffectSpec;kind:Feedback['kind'];age:number;life:number;drift:number;accent:string;hook:boolean;context?:CanvasRenderingContext2D;size:number;variant:number}
+interface LiveEffect {local:boolean;element:HTMLCanvasElement;number:HTMLSpanElement;spec:EffectSpec;kind:Feedback['kind'];age:number;life:number;drift:number;accent:string;hook:boolean;context?:CanvasRenderingContext2D;size:number;variant:number}
 export class CombatEffects {
   private active:LiveEffect[]=[];
   private layer:HTMLElement;private viewport:HTMLElement;
   private combatInsets:CombatInsets={...DEFAULT_INSETS};
   setCombatInsets(insets:CombatInsets){this.combatInsets=insets;}
-  constructor(layer:HTMLElement,viewport:HTMLElement){this.layer=layer;this.viewport=viewport;}
+  private portraits:HTMLElement[];
+  constructor(layer:HTMLElement,viewport:HTMLElement,portraits:HTMLElement[]){
+    this.layer=layer;this.viewport=viewport;this.portraits=portraits;
+  }
   spawn(f:Feedback,g:Game,camera:Camera,reduced=false){
+    const spec=effectFor(f);
+    const anchor=impactAnchor(g,camera,this.viewport.clientWidth,this.viewport.clientHeight,f,this.combatInsets,reduced);
+    if(anchor)this.attach(f,g,spec,this.layer,anchor,reduced);
+    else this.portraits.forEach((portrait,i)=>{
+      if(f.hero===i||(f.kind==='guard'&&g.heroes[i].hp>0&&!portrait.closest('[hidden]')))
+        this.attach(f,g,spec,portrait,null,reduced);
+    });
+    return spec.sound;
+  }
+  private attach(f:Feedback,g:Game,spec:EffectSpec,parent:HTMLElement,anchor:{x:number;y:number}|null,reduced:boolean){
     while(this.active.length>=18)this.remove(this.active.shift()!);
-    const spec=effectFor(f),anchor=impactAnchor(g,camera,this.viewport.clientWidth,this.viewport.clientHeight,f,this.combatInsets,reduced);
-    const element=document.createElement('canvas');element.className=`combat-vfx vfx-${f.kind}${spec.art==='stroke'?' thin-impact':' spell-canvas'}`;element.style.left=`${anchor.x}%`;element.style.top=`${anchor.y}%`;
-
-    const width=this.viewport.clientWidth,height=this.viewport.clientHeight;
-    const available=Math.max(85,height-this.combatInsets.top-this.combatInsets.bottom);
-    const size=Math.round(Math.min(width*.92,available*1.14,spec.art==='spell'?345:308));
-    element.style.width=size+'px';
-    const number=document.createElement('span');
+    const element=document.createElement('canvas'),number=document.createElement('span');
+    element.className=`combat-vfx vfx-${f.kind}${spec.art==='stroke'?' thin-impact':' spell-canvas'}`;
     const companion=f.source===1&&f.kind==='hit';
     number.className='floater '+f.kind+(companion?' companion':'')+(f.guarded?' blocked':'');
     number.textContent=f.text;
-    const lane=f.skill?0:f.source===0?-1:companion?1:0;
-    const dx=lane*Math.min(42,width*.095);
-    number.style.left=Math.max(34,Math.min(width-34,width*anchor.x/100+dx))+'px';
-    const rise=f.kind==='guard'?size*.29:10;
-    number.style.top=Math.max(26,Math.min(height-this.combatInsets.bottom-10,height*anchor.y/100-rise))+'px';
-    this.layer.append(element,number);
+    const lane=!anchor||f.skill?0:f.source===0?-1:companion?1:0;
+    let size=84;
+    if(anchor){
+      const width=this.viewport.clientWidth,height=this.viewport.clientHeight;
+      const available=Math.max(85,height-this.combatInsets.top-this.combatInsets.bottom);
+      size=Math.round(Math.min(width*.92,available*1.14,spec.art==='spell'?345:308));
+      element.style.width=size+'px';
+      element.style.left=anchor.x+'%';element.style.top=anchor.y+'%';
+      const dx=lane*Math.min(42,width*.095);
+      number.style.left=Math.max(34,Math.min(width-34,width*anchor.x/100+dx))+'px';
+      number.style.top=Math.max(26,Math.min(height-this.combatInsets.bottom-10,height*anchor.y/100-10))+'px';
+    }
+    parent.append(element,number);
     const dpr=Math.min(devicePixelRatio||1,2);
     element.width=element.height=Math.round(size*dpr);
     const context=element.getContext('2d')??undefined;
     context?.setTransform(dpr,0,0,dpr,0,0);
     const paired=companion&&!f.skill&&g.feedback.some(a=>a.source===0&&a.kind==='hit'&&a.time===f.time);
-    this.active.push({element,number,spec,kind:f.kind,age:paired&&!reduced?-.085:0,life:Math.max(spec.duration,.76),
+    this.active.push({local:!anchor,element,number,spec,kind:f.kind,age:paired&&!reduced?-.085:0,life:Math.max(spec.duration,.76),
       context,size,variant:f.id%4,drift:lane*12,hook:f.skill==='hook',accent:companion?'#8cdffd':'#ffce87'});
-    return spec.sound;
   }
   tick(dt:number,reduced=false){
     for(let i=this.active.length-1;i>=0;i--){
@@ -79,7 +89,9 @@ export class CombatEffects {
       if(fx.age>=fx.life){this.remove(fx);this.active.splice(i,1);continue;}
       const t=fx.age/fx.spec.duration,p=Math.max(0,fx.age/fx.life);
       fx.number.style.opacity=String(Math.min(1,p*9)*Math.min(1,(1-p)*3));
-      fx.number.style.transform=`translate(calc(-50% + ${reduced?0:fx.drift*p}px),${reduced?-18:-12-Math.min(55,this.viewport.clientHeight*.115)*(1-(1-p)**2)}px)`;
+      fx.number.style.transform=fx.local
+        ?`translate(-50%,calc(-50% - ${reduced?0:p*10}px))`
+        :`translate(calc(-50% + ${reduced?0:fx.drift*p}px),${reduced?-18:-12-Math.min(55,this.viewport.clientHeight*.115)*(1-(1-p)**2)}px)`;
       if(t<0||t>=1){fx.element.style.opacity='0';continue;}
       if(fx.context&&fx.spec.art==='spell')drawSpell(fx.context,fx.kind==='heal'?'heal':fx.kind==='ice'?'ice':'guard',t,fx.size,reduced);
       if(fx.context&&fx.spec.art==='stroke')drawThinImpact(fx.context,fx.variant,t,fx.size,fx.kind==='break'?'break':fx.kind==='hurt'?'hurt':'hit',!reduced,fx.accent,fx.hook);

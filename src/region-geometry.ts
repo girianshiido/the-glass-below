@@ -1,3 +1,5 @@
+import {plant,woodland} from './forest.ts';
+export {forestTrees} from './forest.ts';
 import {wardArchitecture,mintWorkshop,stargallery,beneathVault} from './royal-art.ts';
 import {fountain} from './fountain.ts';
 import {CELL,quad,box,cylinder,cone} from './mesh.ts';
@@ -16,7 +18,7 @@ import {CAPITAL_COURT,CAPITAL_FIXTURES,capitalCovered} from './capital-world.ts'
 import {EXPEDITION_FIXTURES,FLOATING_WALKWAY,BELL_BARRIER,ANNEALING_DOOR,SERVICE_DOOR} from './expedition-world.ts';
 import {isFloatingWalkway} from './expedition-state.ts';
 import {BELL_STEPS,LOCK_STAIRS,SLUICE_WHEEL,TIDE_GATE,COASTAL_GATE,COASTAL_SHORE_Y,COASTAL_BRIDGE_TILES,ROAD_TO_ESTUARY,ESTUARY_LINK} from './estuary-world.ts';
-import {REGION_WORLDS,regionWall,VILLAGE_DETAILS,trailCoverage,regionOffset,regionRotation} from './region-world.ts';
+import {REGION_WORLDS,regionWall,VILLAGE_DETAILS,regionOffset,regionRotation} from './region-world.ts';
 import {insideRiverArchive,RIVER_GATE,RIVER_FERRY,SALTREACH_FERRY,RIVER_LEVER,RIVER_REGISTER,RIVER_LAMPS} from './river-world.ts';
 import {ARCHIVE_LANDING,PILINGS_DOCK,PILINGS_GATE,PILINGS_FIXTURES,PILINGS_LAMPS,insidePilingsStation} from './pilings-world.ts';
 import {PILINGS_LOCK,WICKGLASS_DOCK,WICKGLASS_ENTRIES,WICKGLASS_FIXTURES,WICKGLASS_LAMPS,WICKGLASS_MERRIN,insideWickglassFoundry} from './wickglass-world.ts';
@@ -24,36 +26,11 @@ import {MERIDIAN_FIXTURES,MERIDIAN_LAMPS,MERIDIAN_LIFT,MERIDIAN_THRESHOLD,WICKGL
 import {ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_LAMPS,GREYHAVEN_ARCHIVE,MERIDIAN_TRAIL} from './root-archive.ts';
 import {DIRECTIONS} from './world.ts';
 import type {Zone} from './campaign.ts';
-export type Material='basin'|'pool'|'jet'|'gem'|'standard'|'brass'|'stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'spruce'|'fern'|'kiln'|'heat'|'deck'|'rope'|'foam'|'tar'|'sail';
-export const COLORS:Record<Material,Vec>={basin:[1,1,1],pool:[1,1,1],jet:[1,1,1],gem:[1,1,1],standard:[1,1,1],brass:[1.21,.86,.37],deck:[.94,.94,.94],rope:[.63,.48,.29],foam:[1,1,1],tar:[.13,.205,.22],sail:[.91,.73,.49],kiln:[1,1,1],heat:[1,1,1],spruce:[.265,.445,.37],fern:[.44,.52,.25],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
+export type Material='basin'|'pool'|'jet'|'gem'|'standard'|'brass'|'stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'bark'|'spruce'|'fern'|'kiln'|'heat'|'deck'|'rope'|'foam'|'tar'|'sail';
+export const COLORS:Record<Material,Vec>={basin:[1,1,1],pool:[1,1,1],jet:[1,1,1],gem:[1,1,1],standard:[1,1,1],brass:[1.21,.86,.37],deck:[.94,.94,.94],rope:[.63,.48,.29],foam:[1,1,1],tar:[.13,.205,.22],sail:[.91,.73,.49],kiln:[1,1,1],heat:[1,1,1],bark:[1,.98,.95],spruce:[1,1,1],fern:[1,1,1],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
 function ring(out:number[],x:number,z:number,y:number,r:number,inside:number,h:number){for(let k=0;k<24;k++){const a=k*Math.PI/12,b=(k+1)*Math.PI/12,p=(angle:number,radius:number,top:number):Vec=>[x+Math.cos(angle)*radius,top,z+Math.sin(angle)*radius];quad(out,p(a,r,y),p(b,r,y),p(b,r,y+h),p(a,r,y+h),[Math.cos(a),0,Math.sin(a)]);quad(out,p(b,inside,y),p(a,inside,y),p(a,inside,y+h),p(b,inside,y+h),[-Math.cos(a),0,-Math.sin(a)]);quad(out,p(a,inside,y+h),p(a,r,y+h),p(b,r,y+h),p(b,inside,y+h),[0,1,0]);}}
 function hangingEmblem(wood:number[],metal:number[],x:number,z:number,shop:boolean){box(metal,x,2.65,z-.25,.08,.08,.7);for(const side of [-1,1])box(metal,x+side*.24,2.19,z,.035,.45,.035);const points=[[-.45,.3],[.36,.35],[.49,.1],[.38,-.32],[.06,-.41],[-.4,-.28],[-.5,.07]];for(let k=0;k<points.length;k++){const a=points[k],b=points[(k+1)%points.length];quad(wood,[x,1.97,z],[x+a[0],1.97+a[1],z],[x+b[0],1.97+b[1],z],[x,1.97,z],[0,0,1]);}if(shop){box(metal,x,1.73,z+.03,.055,.48,.04);box(metal,x,1.86,z+.04,.3,.05,.045);cone(metal,x,z+.04,2.21,.07,.1,4);}else{box(metal,x-.04,1.77,z+.03,.26,.31,.035);for(const dy of [0,.2])box(metal,x+.17,1.8+dy,z+.04,.15,.04,.04);box(metal,x+.23,1.8,z+.04,.04,.24,.04);}}
-function pine(leaves:number[],spruce:number[],trunk:number[],shadows:number[],x:number,z:number,h:number,seed:number){
-  const radius=h*(.253+.043*Math.sin(seed*17));
-  box(trunk,x,0,z,.24,h*.81,.27);
-  for(let j=0;j<6;j++){
-    const y=h*(.16+.135*j),r=radius*(1-.145*j);
-    const start=seed+j*2.4;
-    for(let k=0;k<6;k++){
-      const a=start+k*Math.PI/3;
-      const length=r*(.84+.16*Math.sin(seed+7*j+4*k));
-      const p=(angle:number,d:number,v:number):Vec=>[x+Math.cos(angle)*d,v,z+Math.sin(angle)*d];
-      const tip=p(a,length,y-.21+.19*Math.sin(5*a)),root=p(a,0,y+h*(j===5?.26:.205));
-      for(const s of [-1,1]){
-        const edge=p(a+s*.74,r*.62,y+.19),mid=p(a,length*.54,y+h*.103);
-        quad((seed+j+k)%4===0?spruce:leaves,tip,edge,root,mid,[Math.cos(a+s*.32),.25+.13*Math.cos(a*4),Math.sin(a+s*.32)]);
-      }
-    }
-  }
-  for(let i=0;i<9;i++){
-    const a=2*Math.PI*i/9,b=a+2*Math.PI/9;
-    quad(shadows,[x,.012,z],[x+radius*Math.cos(a),.012,z+radius*Math.sin(a)],
-      [x+radius*Math.cos(b),.012,z+radius*Math.sin(b)],[x,.012,z],[0,1,0]);
-  }
-}
-
-export function forestTrees(){const trees:{x:number;z:number;height:number;radius:number;seed:number}[]=[],map=REGION_WORLDS.road.map,tiles=map.flatMap((row,y)=>[...row].flatMap((c,x)=>c==='.'?[{x:x*CELL,z:y*CELL}]:[]));for(let y=-3;y<map.length+3;y++)for(let x=1;x<map[0].length+3;x++){if(!regionWall('road',x,y)||x>23&&Math.abs(y-6)<2)continue;const tx=x*CELL+Math.sin(x*73+y*19)*.65,tz=y*CELL+Math.sin(y*17+x)*.65,h=6.4+2*Math.sin(x*5+y*8),radius=h*.29*1.03;if(tz<COASTAL_SHORE_Y*CELL+radius+.26)continue;if(tiles.some(p=>Math.hypot(Math.max(0,Math.abs(tx-p.x)-CELL/2),Math.max(0,Math.abs(tz-p.z)-CELL/2))<radius+.45))continue;trees.push({x:tx,z:tz,height:h,radius,seed:x*31+y*7});}return trees;}
-export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}as Record<Material,number[]>;for(const k of Object.keys(COLORS)as Material[])groups[k]=[];const {stone,floor,cobble,wood,plaster,roof,grass,path,leaf,metal,glass,shadow,coolglass,ember,fieldstone,brick,cutstone}=groups;
+export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}as Record<Material,number[]>;for(const k of Object.keys(COLORS)as Material[])groups[k]=[];const {stone,floor,cobble,wood,plaster,roof,grass,path,metal,glass,shadow,coolglass,ember,fieldstone,brick,cutstone}=groups;
  const width=w.map[0].length,height=w.map.length;
  if(zone==='village'){
   const edgeX=regionOffset('road').x*CELL;
@@ -149,7 +126,14 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   for(const off of [-.79,.79])box(cutstone,ax+off,0,az+.18,.22,2.38,.36);
   box(cutstone,ax,2.27,az+.19,1.81,.28,.48);
   box(fieldstone,ax,.005,az+.53,1.72,.1,.76);
-  for(const tx of [8,12]){const x=tx*CELL,z=8*CELL;ring(fieldstone,x,z,.02,.71,.56,.36);cylinder(grass,x,z,.06,.56,.12);for(let j=0;j<7;j++){const a=j*Math.PI*2/7,cx=x+Math.cos(a)*.31,cz=z+Math.sin(a)*.31;for(let k=0;k<10;k++){const u=k*Math.PI/5,v=(k+1)*Math.PI/5;quad(leaf,[cx+Math.cos(u)*.25,.25,cz+Math.sin(u)*.25],[cx+Math.cos(v)*.25,.25,cz+Math.sin(v)*.25],[cx+Math.cos(v)*.19,.68+j%3*.07,cz+Math.sin(v)*.19],[cx+Math.cos(u)*.19,.68+j%3*.07,cz+Math.sin(u)*.19],[Math.cos(u),.5,Math.sin(u)]);quad(leaf,[cx,.88,cz],[cx+Math.cos(u)*.19,.68+j%3*.07,cz+Math.sin(u)*.19],[cx+Math.cos(v)*.19,.68+j%3*.07,cz+Math.sin(v)*.19],[cx,.88,cz],[0,1,0]);}}}
+  for(const tx of [8,12]){
+    const x=tx*CELL,z=8*CELL;
+    ring(fieldstone,x,z,.02,.71,.56,.36);cylinder(grass,x,z,.06,.56,.21);
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*.4;
+      plant(groups,i%2?'fern':'flowers',x+Math.cos(a)*.28,.27,z+Math.sin(a)*.28,.39,.61+.09*(i%3));
+    }
+  }
   for(const tx of [7,13]){const x=tx*CELL,z=9*CELL;for(let j=0;j<3;j++)box(wood,x,.48,z+(j-1)*.18,1.9,.1,.15);box(wood,x,.85,z+.33,1.9,.35,.09);for(const side of [-1,1]){box(metal,x+side*.72,.02,z,.1,.5,.55);box(metal,x+side*.72,.48,z+.33,.08,.8,.08);}}
 
   for(const b of w.buildings){const cx=(b.x+(b.w-1)/2)*CELL,cz=(b.y+(b.d-1)/2)*CELL,bw=b.w*CELL,bd=b.d*CELL;
@@ -167,12 +151,7 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
   const coastZ=COASTAL_SHORE_Y*CELL;
   quad(path,[-CELL/2,0,coastZ],[(width-.5)*CELL,0,coastZ],[(width-.5)*CELL,0,(height-.5)*CELL],[-CELL/2,0,(height-.5)*CELL],[0,1,0],[0,COASTAL_SHORE_Y+.5,width,height]);
   quad(groups.cliff,[0,-1.8,coastZ],[(width-.5)*CELL,-1.8,coastZ],[(width-.5)*CELL,0,coastZ],[0,0,coastZ],[0,0,-1],[0,0,width,.7]);
-  for(const t of forestTrees())pine(leaf,groups.spruce,wood,shadow,t.x,t.z,t.height,t.seed);
-  for(let y=COASTAL_SHORE_Y+.2;y<height;y+=.21)for(let x=0;x<width;x+=.23){const tx=x+.045*Math.sin(y*57+x*9),tz=y+.045*Math.sin(x*31),cover=trailCoverage(tx,tz);if(cover<.03||cover>.36)continue;const px=tx*CELL,pz=tz*CELL,h=.12+.14*(.5+.5*Math.sin(x*53+y*19));for(let k=0;k<7;k++){
-    const a=k*2.4+x*19,s=Math.sin(a),c=Math.cos(a),r=h*(.67+.27*Math.cos(k*11+x));
-    const top:Vec=[px+s*r,r,pz+c*r];
-    quad(k%3?groups.fern:leaf,[px-.042*c,.01,pz+.042*s],[px+.042*c,.01,pz-.042*s],top,top,[s,.54,c]);
-  }}
+  woodland(groups);
   coastalBridge(groups);
   coastalTollgate(groups);
   // The glassworks is visible at the end of the forest, well before the entrance.
@@ -323,7 +302,7 @@ export function coastalGateLeaves(dx:number,dz:number,open:boolean){
 }
 
 function riverArchitecture(groups:Record<Material,number[]>){
-  const {sea,fieldstone,cutstone,wood,glass,cliff,leaf,metal,ember,roof}=groups;
+  const {sea,fieldstone,cutstone,wood,glass,cliff,metal,ember,roof}=groups;
   quad(sea,[-135,SEA_LEVEL.river,-125],[170,SEA_LEVEL.river,-125],[170,SEA_LEVEL.river,125],[-135,SEA_LEVEL.river,125],[0,1,0],[0,0,36,38]);
   const map=REGION_WORLDS.river.map;
   for(let y=0;y<map.length;y++)for(let x=0;x<RIVER_GATE.x;x++){
@@ -342,7 +321,7 @@ function riverArchitecture(groups:Record<Material,number[]>){
         const shift=.33*Math.sin(7*x+4*y+i*13);
         const rx=ex+dx*.44+dy*(i*.67-.62+shift);
         const rz=ez+dy*.44+dx*(i*.67-.62+shift);
-        cone(leaf,rx,rz,-.55,.11,.66+.27*Math.cos(rx*131+rz),4);
+        plant(groups,'reeds',rx,-.57,rz,.37,.98+.27*Math.cos(rx*131+rz));
       }
     }
   }
@@ -400,7 +379,7 @@ function riverArchitecture(groups:Record<Material,number[]>){
 }
 
 function pilingsArchitecture(groups:Record<Material,number[]>){
-  const {sea,fieldstone,cutstone,wood,roof,leaf,metal,ember,coolglass,brick}=groups;
+  const {sea,fieldstone,cutstone,wood,roof,metal,ember,coolglass,brick}=groups;
   quad(sea,[-120,SEA_LEVEL.pilings,-120],[180,SEA_LEVEL.pilings,-120],[180,SEA_LEVEL.pilings,145],[-120,SEA_LEVEL.pilings,145],[0,1,0],[0,0,42,38]);
   const map=REGION_WORLDS.pilings.map;
   for(let y=0;y<map.length;y++)for(let x=0;x<PILINGS_GATE.x;x++){
@@ -419,7 +398,7 @@ function pilingsArchitecture(groups:Record<Material,number[]>){
         for(let i=0;i<3;i++){
           const offset=(i-1)*.65;
           const rx=ex+dx*.33+dy*offset,rz=ez+dy*.33+dx*offset;
-          cone(leaf,rx,rz,-.54,.11,.62+.27*Math.sin(rx*19+rz*7),4);
+          plant(groups,'reeds',rx,-.57,rz,.39,.98+.27*Math.sin(rx*19+rz*7));
         }
       }
     }
@@ -827,7 +806,8 @@ function capitalArchitecture(groups:Record<Material,number[]>){
     const px=x*CELL,pz=y*CELL;
     ring(fieldstone,px,pz,.015,.43,.33,.32);
     cylinder(grass,px,pz,.2,.34,.11);
-    for(let i=0;i<5;i++)cone(groups.leaf,px+Math.cos(i*1.6)*.16,pz+Math.sin(i*1.6)*.17,.25,.16,.29+(i%3)*.07,5);
+    plant(groups,'shrub',px,.3,pz,.47,.68);
+    plant(groups,'flowers',px,.3,pz,.36,.78);
   }
 }
 

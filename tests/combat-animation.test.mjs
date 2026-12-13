@@ -80,3 +80,39 @@ test('Frost identifies its caster and a blocked hit uses shield art before the w
   assert.equal(effectFor(hit).art,'spell');
   assert.equal(effectFor({...hit,guarded:false}).art,'stroke');
 });
+
+test('Damage, wards and healing target the recipient instead of a point in the world',async t=>{
+  const {CombatEffects}=await import('../src/effects.ts');
+  const g=encounter(),camera={...g.position,yaw:0};
+  const node=()=>({style:{},children:[],closest:()=>null,getContext:()=>null,
+    append(...nodes){for(const n of nodes){this.children.push(n);n.remove=()=>this.children.splice(this.children.indexOf(n),1);}}});
+  globalThis.document={createElement:node};
+  globalThis.devicePixelRatio=1;
+  t.after(()=>{delete globalThis.document;delete globalThis.devicePixelRatio;});
+  const world=node(),portraits=[node(),node()];
+  const fx=new CombatEffects(world,{clientWidth:375,clientHeight:410},portraits);
+  const strike=(hero,guarded=false)=>fx.spawn({id:1,kind:'hurt',hero,guarded,text:'−24',time:1},g,camera);
+  strike(1);
+  assert.equal(world.children.length,0);
+  assert.equal(portraits[0].children.length,0);
+  assert.match(portraits[1].children[0].className,/thin-impact/);
+  assert.equal(portraits[1].children[1].textContent,'−24');
+  strike(0,true);
+  assert.match(portraits[0].children[0].className,/spell-canvas/);
+  fx.tick(.13);
+  fx.tick(0);
+  assert.equal(portraits[1].children[0].style.opacity,'1');
+  fx.tick(1);
+  assert.ok(portraits.every(p=>!p.children.length));
+  fx.spawn({id:3,kind:'guard',text:'Guarded',time:2,source:1},g,camera);
+  assert.ok(portraits.every(p=>p.children.length===2));
+  fx.clear();
+  fx.spawn({id:4,kind:'heal',text:'+58',time:3,source:1,hero:0},g,camera);
+  assert.equal(portraits[0].children[1].textContent,'+58');
+  assert.equal(portraits[1].children.length,0);
+  assert.equal(world.children.length,0);
+  fx.spawn({id:5,kind:'hit',text:'−11',enemy:0,time:4},g,camera);
+  assert.equal(world.children.length,2);
+  fx.clear();
+  assert.ok([world,...portraits].every(p=>!p.children.length));
+});
