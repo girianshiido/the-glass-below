@@ -88,6 +88,20 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
 
    // Glassworks machinery is freestanding; only the exterior boundary has walls.
    if(zone==='glassworks'&&x+dx>0&&y+dy>0&&x+dx<width-1&&y+dy<height-1)continue;
+   if(zone==='crypts'){
+     // Recess the ends into the wall. A sloping lip catches nearby torchlight.
+     const point=(side:number,h:number,inset:number):Vec=>[
+       (x+dx*.5-dy*side)*CELL-dx*inset,h,(y+dy*.5+dx*side)*CELL-dy*inset
+     ];
+     quad(stone,point(-.5,0,.105),point(.5,0,.105),point(.5,.2,.105),point(-.5,.2,.105),
+       [-dx,0,-dy],[0,.05,1,.13]);
+     quad(stone,point(-.5,.2,.105),point(.5,.2,.105),point(.5,.28,0),point(-.5,.28,0),
+       [-dx*.6,.8,-dy*.6],[0,.13,1,.18]);
+     for(const side of [-.5,.5]){
+       quad(stone,point(side,0,0),point(side,0,.105),point(side,.2,.105),point(side,.28,0),
+         [-dy*side*2,0,dx*side*2],[.07,.05,.11,.15]);
+     }
+   }
    if(dx===-1)quad(stone,[l,0,b],[l,0,t],[l,w.ceiling,t],[l,w.ceiling,b],[1,0,0],[0,0,1,w.ceiling/2.6]);if(dx===1)quad(stone,[r,0,t],[r,0,b],[r,w.ceiling,b],[r,w.ceiling,t],[-1,0,0],[0,0,1,w.ceiling/2.6]);if(dy===-1)quad(stone,[l,0,t],[r,0,t],[r,w.ceiling,t],[l,w.ceiling,t],[0,0,1],[0,0,1,w.ceiling/2.6]);if(dy===1)quad(stone,[r,0,b],[l,0,b],[l,w.ceiling,b],[r,w.ceiling,b],[0,0,-1],[0,0,1,w.ceiling/2.6]);
   }}
  }

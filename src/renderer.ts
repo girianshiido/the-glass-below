@@ -28,7 +28,7 @@ import {regionGeometry,appendInScene,bridgeDeck,coastalGateLeaves,COLORS,box as 
 import type {Material} from './region-geometry.ts';
 import {regionOf,REGION_WORLDS,regionOffset,isCoastalOutdoor,COASTAL_OUTDOORS,coastalGateOpen,GLASSWORKS_INTERIOR,isGlassworksInterior,regionScenePoint,regionRotation} from './region-world.ts';
 import type {Zone} from './campaign.ts';
-import {makeStone,makeFlame} from './stone-art.ts';
+import {masonry,reliefMap,type Masonry,makeFlame} from './stone-art.ts';
 import {WIDTH,HEIGHT,wall,ENCOUNTERS,CHEST,SHRINE,GATE,EXIT} from './world.ts';
 import {CREATURES,visibleEnemy,encounterActive,encounterDefinition} from './engine.ts';
 import type {Game,Enemy} from './engine.ts';
@@ -55,7 +55,7 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec3 vWorld;varying vec3 vNormal;varying vec2 vUv;
-uniform vec3 uReaction;uniform sampler2D uTexture;uniform sampler2D uTrailMask;uniform sampler2D uGrass;uniform vec3 uEye;uniform vec3 uTint;uniform float uMode;uniform float uAlpha;uniform vec3 uTorches[10];uniform float uTorchCount;uniform vec3 uLampTint;uniform vec3 uAmbient;uniform float uHeadlamp;uniform float uTime;uniform float uOutside;uniform vec3 uFogColor;uniform float uFogDensity;
+uniform sampler2D uRelief;uniform float uDepth;uniform vec3 uReaction;uniform sampler2D uTexture;uniform sampler2D uTrailMask;uniform sampler2D uGrass;uniform vec3 uEye;uniform vec3 uTint;uniform float uMode;uniform float uAlpha;uniform vec3 uTorches[10];uniform float uTorchCount;uniform vec3 uLampTint;uniform vec3 uAmbient;uniform float uHeadlamp;uniform float uTime;uniform float uOutside;uniform vec3 uFogColor;uniform float uFogDensity;
 ${COAST_SHADER}
 ${FOUNTAIN_SHADER}
 void main(){
@@ -77,14 +77,51 @@ if(foliage){
   tex.a=smoothstep(.23,.48,tex.a);
 }
 if(tex.a<.12)discard;float d=distance(vWorld,uEye);vec3 light=uAmbient;vec3 sheen=vec3(0.);
-if(uMode<.5||uMode>4.5){vec3 n=normalize(vNormal+vec3(sin(vWorld.z*41.)*.045,0.,sin(vWorld.x*37.)*.045));vec3 eye=normalize(uEye-vWorld);
- light+=mix(vec3(.035,.045,.05),vec3(.28,.27,.21),uOutside)*max(0.,dot(n,normalize(vec3(.3,.8,.4))));
- for(int i=0;i<10;i++){if(float(i)>=uTorchCount)continue;vec3 delta=uTorches[i]-vWorld;float t=length(delta);vec3 l=normalize(delta);float flicker=.93+.07*sin(uTime*7.+float(i)*2.)*sin(uTime*11.3+float(i));float power=4.5*flicker*(1.-uOutside)/(1.+t*t*.7);
- light+=uLampTint*power*(.25+.75*max(0.,dot(n,l)));
- float spec=pow(max(0.,dot(n,normalize(l+eye))),40.);sheen+=uLampTint*.6*spec*power*max(0.,n.y)*.35;}
- if(uOutside>.5){float warm=.8/(1.+pow(distance(vWorld,vec3(10.4,2.1,20.3)),2.)*1.2)+.8/(1.+pow(distance(vWorld,vec3(41.6,2.1,28.1)),2.)*1.2);light+=vec3(.7,.35,.1)*warm;}
- float lantern=distance(vWorld,uEye+vec3(0.,-.4,0.));light+=vec3(.55,.64,.61)*2.3*(1.-uOutside)*uHeadlamp/(1.+lantern*lantern*.55);if(uOutside>.5)light=min(light,vec3(1.2));
- float base=clamp(vWorld.y/.24,0.,1.);if(abs(n.y)<.5)light*=.62+.38*base;
+if(uMode<.5||uMode>4.5){
+ vec3 face=normalize(vNormal),n=face;
+ vec3 eye=normalize(uEye-vWorld);
+ float occlusion=1.;
+ float metal=abs(uMode-.12)<.01?1.:0.;
+ float polish=metal*.22;
+ if(uDepth>0.){
+   vec3 relief=texture2D(uRelief,vUv).rgb;
+   vec2 slope=(relief.rg*255.-128.)/128.;
+   vec3 tangent=abs(face.y)>.9?vec3(1.,0.,0.):normalize(vec3(face.z,0.,-face.x));
+   vec3 bitangent=cross(face,tangent);
+   if(abs(face.y)>.9)bitangent=-bitangent;
+   n=normalize(face+uDepth*(slope.x*tangent+slope.y*bitangent));
+   occlusion=relief.b;
+   vec2 p=vWorld.xz+vWorld.y*vec2(.43,.86);
+   float stain=texture2D(uWeather,p*.094).b;
+   float damp=(1.-smoothstep(.0,.92,vWorld.y))*(1.-stain);
+   tex.rgb*=mix(vec3(.76,.81,.82),vec3(1.16,1.12,1.04),stain);
+   tex.rgb*=1.-vec3(.29,.18,.16)*damp;
+   polish=.032*max(face.y,0.)*(.25+damp);
+ }
+ vec3 sun=normalize(vec3(-.68,.74,.46));
+ float incidence=max(0.,dot(n,sun));
+ light*=.82+.14*n.y;
+ light+=mix(vec3(.085,.102,.127),vec3(.52,.408,.265),uOutside)*incidence;
+ sheen+=vec3(1.,.84,.61)*polish*pow(max(0.,dot(n,normalize(sun+eye))),24.)*uOutside;
+ for(int i=0;i<10;i++){
+   if(float(i)>=uTorchCount)break;
+   vec3 delta=uTorches[i]-vWorld;
+   vec3 l=normalize(delta);
+   float phase=dot(uTorches[i].xz,vec2(.73,.41));
+   float flicker=.95+.05*sin(uTime*7.+phase)*sin(uTime*11.3+phase);
+   float power=4.3*flicker*(1.-uOutside)/(1.+dot(delta,delta)*.76);
+   float diffuse=max(0.,dot(n,l));
+   light+=uLampTint*power*(.22+.78*diffuse);
+   float spec=pow(max(0.,dot(n,normalize(l+eye))),28.);
+   sheen+=uLampTint*spec*power*polish*diffuse;
+ }
+ if(uHeadlamp>.5){
+   vec3 delta=vWorld-uEye+vec3(0.,.4,0.);
+   light+=vec3(.55,.64,.61)*2.3/(1.+dot(delta,delta)*.55);
+ }
+ if(abs(face.y)<.5)occlusion*=.54+.46*smoothstep(.0,.44,vWorld.y);
+ light*=occlusion;
+ sheen*=occlusion;
 }else if(uMode<1.5){light=vec3(.82,.86,.83);}else{light=vec3(1.);}
 if(foliage){
   float canopyLight=texture2D(uWeather,vWorld.xz*.076).b;
@@ -93,6 +130,10 @@ if(foliage){
   light*=shade*mix(vec3(.71,.81,.9),vec3(1.24,1.14,.91),canopyLight);
 }
 vec3 color=tex.rgb*light*uTint+sheen;
+if(uMode<.5||uMode>4.5){
+  vec3 excess=max(color-.76,vec3(0.));
+  color=min(color,vec3(.76))+excess/(1.+4.2*excess);
+}
 if(abs(uMode-1.2)<.01){
   // The cutout remains intact until the last blow. Crystal fragments
   // then vanish along a narrow luminous edge within the original sprite.
@@ -211,7 +252,7 @@ export class DungeonRenderer {
     const shader=(type:number,source:string)=>{const s=gl.createShader(type)!;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)??'Shader');return s;};
     this.program=gl.createProgram()!;gl.attachShader(this.program,shader(gl.VERTEX_SHADER,VERTEX));gl.attachShader(this.program,shader(gl.FRAGMENT_SHADER,FRAGMENT));gl.linkProgram(this.program);if(!gl.getProgramParameter(this.program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(this.program)??'WebGL');gl.useProgram(this.program);
     this.positions=gl.getAttribLocation(this.program,'aPosition');this.normals=gl.getAttribLocation(this.program,'aNormal');this.uvs=gl.getAttribLocation(this.program,'aUv');
-    for(const name of ['uBreeze','uReaction','uWeather','uReflection','uScreen','uSun','uCoast','uMirroring','uSeaLevel','uProjection','uView','uEye','uTint','uMode','uAlpha','uTorches[0]','uTime','uOutside','uFogColor','uFogDensity','uTrailMask','uGrass','uTorchCount','uLampTint','uAmbient','uHeadlamp'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
+    for(const name of ['uRelief','uDepth','uBreeze','uReaction','uWeather','uReflection','uScreen','uSun','uCoast','uMirroring','uSeaLevel','uProjection','uView','uEye','uTint','uMode','uAlpha','uTorches[0]','uTime','uOutside','uFogColor','uFogDensity','uTrailMask','uGrass','uTorchCount','uLampTint','uAmbient','uHeadlamp'])this.uniforms[name]=gl.getUniformLocation(this.program,name);
     gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(.025,.065,.075,1);
     const sky=document.createElement('canvas');sky.width=512;sky.height=256;const sc=sky.getContext('2d')!,sg=sc.createLinearGradient(0,0,0,256);sg.addColorStop(0,'#183044');sg.addColorStop(.46,'#4d6878');sg.addColorStop(.8,'#a7ada0');sg.addColorStop(1,'#9eaa94');sc.fillStyle=sg;sc.fillRect(0,0,512,256);for(let k=0;k<34;k++){sc.fillStyle='#d7c6a50b';sc.beginPath();sc.ellipse((k*107)%512,80+(k*31)%65,42+(k*29)%80,1+k%4,0,0,Math.PI*2);sc.fill();}this.sky=this.texture(sky);
     const night=document.createElement('canvas');night.width=512;night.height=256;
@@ -224,7 +265,7 @@ export class DungeonRenderer {
       nc.fillRect(x,y,i%13===0?1.6:.8,i%13===0?1.6:.8);
     }
     this.nightSky=this.texture(night);
-    this.wallTexture=this.texture(makeStone(),true);this.floorTexture=this.texture(makeStone(true));
+    this.wallTexture=this.stone('stone');this.floorTexture=this.stone('floor');
     const white=document.createElement('canvas');white.width=white.height=2;white.getContext('2d')!.fillStyle='#ffffff';white.getContext('2d')!.fillRect(0,0,2,2);this.white=this.texture(white);
     const glow=document.createElement('canvas');glow.width=glow.height=128;const ctx=glow.getContext('2d')!,gr=ctx.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'#fff6cf');gr.addColorStop(.13,'#ffc980');gr.addColorStop(.4,'#f58f4144');gr.addColorStop(1,'#f58f4100');ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);this.glow=this.texture(glow);this.flame=this.texture(makeFlame());
     const walls:number[]=[],floor:number[]=[],ceiling:number[]=[],ornament:number[]=[];
@@ -288,14 +329,19 @@ export class DungeonRenderer {
     const gateMesh=(open:boolean)=>this.mesh(coastalGateLeaves(roadOrigin.x*CELL,roadOrigin.y*CELL,open));
     this.bridgeStops=[this.mesh(bridgeDeck(0)),this.mesh(bridgeDeck(Math.PI/2))];
     this.coastalGates={open:gateMesh(true),closed:gateMesh(false)};
-    for(const material of ['wood','roof','plaster','grass','path','leaf','cobble']as Material[]){const c=document.createElement('canvas');c.width=c.height=256;const cx=c.getContext('2d')!;cx.fillStyle='#d2cbb9';cx.fillRect(0,0,256,256);let seed=713;for(let i=0;i<3500;i++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.fillStyle=i%2?'#20281b19':'#ffffff23';cx.fillRect(x,y,material==='wood'?1:3,material==='wood'?22:material==='grass'?8:2);}if(material==='roof'||material==='wood'){cx.strokeStyle='#182b2e55';cx.lineWidth=2;for(let y=0;y<256;y+=32){cx.beginPath();cx.moveTo(0,y);cx.lineTo(256,y);cx.stroke();if(material==='roof')for(let x=0;x<256;x+=48){cx.beginPath();cx.moveTo(x+(y%64?24:0),y);cx.lineTo(x+(y%64?24:0),y+32);cx.stroke();}}}if(material==='cobble'){cx.fillStyle='#3f514e';cx.fillRect(0,0,256,256);for(let row=0;row<10;row++)for(let col=-1;col<10;col++){const x=col*30+(row%2)*15,y=row*26;cx.fillStyle=['#9a9b88','#888f81','#a4a28b','#798a80'][(col+row*3+20)%4];cx.beginPath();cx.roundRect(x+1,y+1,27,23,4);cx.fill();cx.strokeStyle='#c5c4a63a';cx.stroke();}}if(material==='grass'){const pixels=cx.createImageData(256,256);for(let k=0;k<pixels.data.length;k+=4){seed=(seed*1664525+1013904223)>>>0;const shade=seed%23-11;pixels.data[k]=148+shade;pixels.data[k+1]=160+shade;pixels.data[k+2]=137+shade;pixels.data[k+3]=255;}cx.putImageData(pixels,0,0);cx.strokeStyle='#52684b35';cx.lineWidth=.6;for(let k=0;k<500;k++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+1,y-3);cx.stroke();}}this.materials.set(material,this.texture(c,true));}
+    for(const material of ['wood','roof','plaster','grass','path','leaf']as Material[]){const c=document.createElement('canvas');c.width=c.height=256;const cx=c.getContext('2d')!;cx.fillStyle='#d2cbb9';cx.fillRect(0,0,256,256);let seed=713;for(let i=0;i<3500;i++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.fillStyle=i%2?'#20281b19':'#ffffff23';cx.fillRect(x,y,material==='wood'?1:3,material==='wood'?22:material==='grass'?8:2);}if(material==='roof'||material==='wood'){cx.strokeStyle='#182b2e55';cx.lineWidth=2;for(let y=0;y<256;y+=32){cx.beginPath();cx.moveTo(0,y);cx.lineTo(256,y);cx.stroke();if(material==='roof')for(let x=0;x<256;x+=48){cx.beginPath();cx.moveTo(x+(y%64?24:0),y);cx.lineTo(x+(y%64?24:0),y+32);cx.stroke();}}}if(material==='grass'){const pixels=cx.createImageData(256,256);for(let k=0;k<pixels.data.length;k+=4){seed=(seed*1664525+1013904223)>>>0;const shade=seed%23-11;pixels.data[k]=148+shade;pixels.data[k+1]=160+shade;pixels.data[k+2]=137+shade;pixels.data[k+3]=255;}cx.putImageData(pixels,0,0);cx.strokeStyle='#52684b35';cx.lineWidth=.6;for(let k=0;k<500;k++){seed=(seed*1664525+1013904223)>>>0;const x=seed%256;seed=(seed*1664525+1013904223)>>>0;const y=seed%256;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+1,y-3);cx.stroke();}}this.materials.set(material,this.texture(c,true));}
     const mask=document.createElement('canvas');mask.width=mask.height=512;
     mask.getContext('2d')!.putImageData(new ImageData(trailPixels(512),512,512),0,0);
     this.trailMask=this.texture(mask);
     this.materials.set('bark',this.texture(forestSurface(true),true));
     this.materials.set('spruce',this.texture(woodlandAtlas(),true));
     this.forestFloor=this.texture(forestSurface(false),true);
-    const rubble=document.createElement('canvas');rubble.width=rubble.height=512;const rc=rubble.getContext('2d')!;rc.fillStyle='#454d43';rc.fillRect(0,0,512,512);let rs=921;const rand=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296;};for(let row=0;row<7;row++)for(let col=-1;col<6;col++){const x=col*102+(row%2)*51,y=row*74,shade=Math.floor(rand()*25);rc.fillStyle=`rgb(${107+shade},${112+shade},${102+shade})`;rc.beginPath();rc.moveTo(x+8,y+8);rc.lineTo(x+92,y+5+rand()*5);rc.lineTo(x+100,y+56);rc.lineTo(x+88,y+69);rc.lineTo(x+6,y+66);rc.lineTo(x+2,y+22);rc.closePath();rc.fill();rc.strokeStyle='#b8b8a155';rc.lineWidth=2;rc.stroke();}for(let k=0;k<20000;k++){rc.fillStyle=k%2?'#f0e9c310':'#17261b18';rc.fillRect(rand()*512,rand()*512,1+rand()*3,1+rand()*3);}this.materials.set('fieldstone',this.texture(rubble,true));const limestone=document.createElement('canvas');limestone.width=limestone.height=256;const lc=limestone.getContext('2d')!;lc.fillStyle='#9b9e8f';lc.fillRect(0,0,256,256);for(let k=0;k<16000;k++){lc.fillStyle=k%3?'#e6e4ce12':'#283b2d25';lc.fillRect(rand()*256,rand()*256,1+rand()*3,1+rand()*2);}this.materials.set('cutstone',this.texture(limestone,true));this.materials.set('cliff',this.materials.get('cutstone')!);this.materials.set('brick',this.wallTexture);
+    for(const kind of ['cobble','fieldstone','brick','cutstone'] as const)this.materials.set(kind,this.stone(kind));
+    this.materials.set('cliff',this.materials.get('cutstone')!);
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D,this.white);
+    gl.uniform1i(this.uniforms.uRelief,5);
+    gl.activeTexture(gl.TEXTURE0);
     this.materials.set('rose',this.texture(scalesWindow(),true));
     this.materials.set('books',this.texture(bookTexture(),true));
     this.materials.set('standard',this.texture(royalStandard(),true));
@@ -330,7 +376,31 @@ export class DungeonRenderer {
       .catch(error=>{this.error=String(error);throw error;});
     canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();this.error='The graphics context was lost. Reload to resume your saved expedition.';});
   }
-  private async loadSurfaces(){const img=new Image();img.src='./art/surfaces.webp';await img.decode();for(const[material,col,row]of [['path',0,0],['wood',1,0],['plaster',0,1],['roof',1,1]]as [Material,number,number][]){const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d')!.drawImage(img,col*img.width/2,row*img.height/2,img.width/2,img.height/2,0,0,512,512);this.materials.set(material,this.texture(c,true));}}
+  private relief=new Map<WebGLTexture,WebGLTexture>();
+  private pixels(data:Uint8ClampedArray,size:number){
+    const c=document.createElement('canvas');
+    c.width=c.height=size;
+    const ctx=c.getContext('2d')!,image=ctx.createImageData(size,size);
+    image.data.set(data);
+    ctx.putImageData(image,0,0);
+    return this.texture(c,true);
+  }
+  private stone(kind:Masonry){
+    const size=kind==='cutstone'||kind==='brick'?256:512;
+    const {color,relief}=masonry(kind,size);
+    const texture=this.pixels(color,size);
+    this.relief.set(texture,this.pixels(relief,size));
+    return texture;
+  }
+  private async loadSurfaces(){const img=new Image();img.src='./art/surfaces.webp';await img.decode();for(const[material,col,row]of [['path',0,0],['wood',1,0],['plaster',0,1],['roof',1,1]]as [Material,number,number][]){const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d')!.drawImage(img,col*img.width/2,row*img.height/2,img.width/2,img.height/2,0,0,512,512);
+    const texture=this.texture(c,true);
+    this.materials.set(material,texture);
+    if(material==='path')continue;
+    const data=c.getContext('2d')!.getImageData(0,0,512,512).data;
+    const height=new Float32Array(512*512);
+    for(let i=0;i<height.length;i++)height[i]=data[i*4+1]/135;
+    this.relief.set(texture,this.pixels(reliefMap(height,512),512));
+  }}
   private async loadResidents(){const img=new Image();img.src='./art/residents.webp';await img.decode();this.residents=this.texture(img);}
   private async loadAtlas(path:string){const img=new Image();img.src=path;await img.decode();return this.texture(img);}
   private texture(image:TexImageSource,repeat=false){const gl=this.gl,t=gl.createTexture()!;gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);if(repeat)gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);return t;}
@@ -338,6 +408,13 @@ export class DungeonRenderer {
   private draw(mesh:Mesh,texture:WebGLTexture,tint:Vec=[1,1,1],mode=0,alpha=1){
     const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
     for(const[attribute,size,offset]of [[this.positions,3,0],[this.normals,3,12],[this.uvs,2,24]]){gl.enableVertexAttribArray(attribute);gl.vertexAttribPointer(attribute,size,gl.FLOAT,false,32,offset);}
+    const relief=this.relief.get(texture);
+    gl.uniform1f(this.uniforms.uDepth,relief?1:0);
+    if(relief){
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D,relief);
+      gl.activeTexture(gl.TEXTURE0);
+    }
     gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform3fv(this.uniforms.uTint,tint);gl.uniform1f(this.uniforms.uMode,mode);gl.uniform1f(this.uniforms.uAlpha,alpha);gl.drawArrays(gl.TRIANGLES,0,mesh.count);
   }
   private transient(vertices:number[],texture:WebGLTexture,tint:Vec,mode=0,alpha=1){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,this.dynamic.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);this.dynamic.count=vertices.length/8;this.draw(this.dynamic,texture,tint,mode,alpha);}
@@ -514,7 +591,7 @@ export class DungeonRenderer {
         const tex=this.materials.get(material==='fern'?'spruce':material)??(material==='stone'?this.wallTexture:material==='floor'?this.floorTexture:this.white);
         const water=material==='water';
         if(material==='shadow'||material==='heat'||material==='foam'||water)gl.depthMask(false);
-        const mode=material==='bark'?.24:material==='spruce'?.31:material==='fern'?.36:material==='basin'?(basinView?3.55:3.64):material==='pool'?3.64:material==='jet'?3.72:material==='gem'?3.86:
+        const mode=['brass','patina','metal'].includes(material)?.12:material==='bark'?.24:material==='spruce'?.31:material==='fern'?.36:material==='basin'?(basinView?3.55:3.64):material==='pool'?3.64:material==='jet'?3.72:material==='gem'?3.86:
           material==='kiln'?2.15:material==='heat'?2.35:material==='path'?5:material==='foam'?3.47:material==='sea'?(reflect?3.38:3.25):water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal','rose'].includes(material)?2:0;
         const tint:Vec=coastalExterior&&material==='cobble'?[.59,.65,.68]:
           coastalExterior&&material==='plaster'?[.79,.74,.68]:
