@@ -140,7 +140,9 @@ for(const [id,zone,stage,level,firstBeacon] of [
 ])test(`${id} ${firstBeacon??''} rewards counterplay at level ${level}`,()=>{
  function fight(react){
   const g=setupCampaign(createGame());
-  Object.assign(g.campaign,{zone,stage,expedition:{firstBeacon},recruited:true,level,weapon:'tempered',armor:'warden'});
+  Object.assign(g.campaign,{zone,stage,expedition:{firstBeacon},recruited:true,level});
+  g.campaign.gear.worn.Kael={Weapon:'tempered',Body:'warden'};
+  g.campaign.gear.worn.Neris={Weapon:'pike',Body:'warden'};
   refreshStats(g);
   for(const hero of g.heroes){hero.hp=hero.maxHp;hero.mp=hero.maxMp;}
   beginBattle(g,encounterDefinition(id));

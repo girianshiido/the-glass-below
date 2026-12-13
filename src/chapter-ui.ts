@@ -1,3 +1,4 @@
+import {Wardrobe} from './wardrobe.ts';
 import {chartRoutes,passageLocked,passageHint} from './region-world.ts';
 import {CISTERN_STAGE,pipeSignal} from './cistern-world.ts';
 import {HARBOUR_STAGE,beaconLit} from './harbour-world.ts';
@@ -20,6 +21,7 @@ import type {Game} from './engine.ts';
 export const ZONE_NAMES:Record<Zone,string>={village:'Greyhaven',road:'Old Pine Road',glassworks:'The Silent Glassworks',crypts:'The Glass Crypts',estuary:'Saltreach',lockworks:'The Drowned Lock',annealing:'The Annealing Wing',warehouse:'The Bonded Warehouse',river:'Mudlark Reach',pilings:'White Pilings',wickglass:'Wickglass',meridian:'The Bell Meridian',rootarchive:'The Root Archive',capital:'The Crown Ward',mint:'The Crown Mint',observatory:'The Royal Observatory',westweir:'The West Weir',assize:'The Last Assize',harbour:'Gullhook Harbour',cistern:'The Singing Cistern'};
 const mark=(letter:string)=>{const frame:Record<string,number>={E:0,M:1,T:2,L:3};return `<span class="speaker-seal character-art ${letter==='K'?'kael':letter==='L'?'lys':letter==='N'?'neris':'resident'}" style="--portrait:${frame[letter]??0}" aria-hidden="true"></span>`;};
 export class ChapterUI{
+ private kit=new Wardrobe();
  constructor(private root:HTMLElement,private get:()=>Game,private changed:()=>void,private show:(title:string,html:string)=>void,private play:(sound:Sound)=>void){
  root.addEventListener('click',e=>{const action=(e.target as Element).closest<HTMLElement>('[data-chapter]')?.dataset.chapter;if(action)this.action(action);});
  document.getElementById('dialog-body')!.addEventListener('click',e=>{const el=(e.target as Element).closest<HTMLElement>('[data-chapter]');if(el&&!el.hasAttribute('disabled'))this.action(el.dataset.chapter!);});
@@ -35,7 +37,7 @@ export class ChapterUI{
  if(action==='report-courier'&&campaignAction(g,action)){
    this.changed();
    this.show('The courier’s last run',this.dialogue('E','“I thought he had taken their money. The ledger says he tried to return the names. He put his stamp on the order so the blame would be his alone.”')
-     +'<p class="reward-line">Courier’s seal · +4 maximum MP for the party</p><button class="secondary" data-chapter="elara">Continue speaking with Elara</button>');
+     +'<p class="reward-line">Courier’s seal · +4 maximum MP for the party · Courier’s gloves added to inventory</p><button class="secondary" data-chapter="elara">Continue speaking with Elara</button>');
    return;
  }
  if(action==='return-lantern'&&campaignAction(g,action)){this.changed();this.neris(true);return;}
@@ -46,7 +48,7 @@ export class ChapterUI{
  }
  if(action==='river-letters'&&campaignAction(g,action)){
    this.changed();
-   this.show('The stranded mail',this.dialogue('N','“Those seals belong to Saltreach. I’ll see the letters into the right hands when we’re back at the boathouse.”')+'<button class="primary" data-chapter="walk">Take the mail bundle</button>');
+   this.show('The stranded mail',this.dialogue('N','“Those seals belong to Saltreach. I’ll see the letters into the right hands when we’re back at the boathouse.”')+'<button class="primary" data-chapter="walk">Take the mail bundle and Postmaster’s pin</button>');
    return;
  }
  if(action==='return-river-letters'&&campaignAction(g,action)){
@@ -654,7 +656,7 @@ export class ChapterUI{
  }
  if(action==='lys-departs'&&campaignAction(g,'part-ways')){
    this.changed();
-   this.show('Lys sets out',this.dialogue('L','“Tell Neris I owe her a boat. And Kael… listen for the bell.”')+'<p class="dialog-intro">Her boat slips into the mist. Water is already rising at the far end of the lower quay.</p><button class="primary" data-chapter="walk">Follow the quay to the tide gate</button>');
+   this.show('Lys sets out',this.dialogue('L','“Tell Neris I owe her a boat. And Kael… listen for the bell.”')+'<p class="dialog-intro">Lys’s equipment is now in your inventory. Her boat slips into the mist. Water is already rising at the far end of the lower quay.</p><button class="primary" data-chapter="walk">Follow the quay to the tide gate</button>');
    return;
  }
  if(action==='secure-tide'){
@@ -674,8 +676,15 @@ export class ChapterUI{
  }
  if(action==='lys'){this.show('Lys',this.dialogue('L',c.stage<4?'“Do not come closer. The Watcher wakes when it hears a name. Break its lantern, and I can reach you.”':c.stage===4?'“You broke its hold. I came here for my brother. The furnace speaks with his voice. Let me come with you.”':'“The prism below is only one fragment. Someone built a whole network beneath these villages.”')+(c.stage===4?'<button class="primary" data-chapter="recruit">Ask Lys to join you</button>':c.recruited?'<button class="primary" data-chapter="walk">Find the kiln stairs</button>':'<button class="primary" data-chapter="furnace">Confront the Watcher</button>'));return;}
  if(action==='inn'){this.interior('inn','The Lantern & Thorn','<p class="service-quote">“A warm room. A meal. A few things the glass has not taken from us. Rest while you can.”</p>'+this.restOption());return;}
- if(action==='shop'){this.shop();return;}
- if(action.startsWith('buy-')){const ok=campaignAction(g,action);this.changed();this.shop(ok?'Purchase complete.':'Not enough shards or already owned.');return;}
+ if(action==='shop'||action==='gear'||action.startsWith('kit:')){
+   if(action==='shop'||action==='gear')this.kit.open(action==='shop');
+   else if(this.kit.handle(g,action))this.changed();
+   const html=this.kit.render(g);
+   if(this.kit.shop)this.interior('shop',"Tovin’s provisions",html);
+   else this.show('Equipment',html);
+   document.getElementById('dialog-body')!.scrollTop=0;
+   return;
+ }
  if(action==='rest'){
    if(campaignAction(g,action)){
      this.changed();
@@ -846,12 +855,11 @@ export class ChapterUI{
  }
  party(){
    const g=this.get(),c=g.campaign!,neris=companion(g)==='neris';
-   const heroes=g.heroes.map((h,i)=>activeHero(g,i)?`<article>${mark(i===0?'K':neris?'N':'L')}<h3>${h.name} <small>Level ${c.level}</small></h3><p>${i===0?'Vanguard':neris?'Ferrymaster':'Frostweaver'} · ${h.attack} attack</p><p>${Math.ceil(h.hp)} / ${h.maxHp} HP · ${Math.floor(h.mp)} / ${h.maxMp} MP</p></article>`:'').join('');
+   const heroes=g.heroes.map((h,i)=>activeHero(g,i)?`<article>${mark(i===0?'K':neris?'N':'L')}<h3>${h.name} <small>Level ${c.level}</small></h3><p>${i===0?'Vanguard':neris?'Ferrymaster':'Frostweaver'} · ${h.attack} ATK · ${h.guard} DEF · ${h.speed} SPD</p><p>${Math.ceil(h.hp)} / ${h.maxHp} HP · ${Math.floor(h.mp)} / ${h.maxMp} MP</p></article>`:'').join('');
    const skills=partySkills(g).map(id=>{
      const power=id==='breakwater'?'50% less damage':id==='heal'?`${skillPower(g,id)} HP`:`${skillPower(g,id)} damage`;
      return `<p><span>${SKILLS[id].name}</span><b>${power} · ${SKILLS[id].cost} MP</b></p>`;
    }).join('');
-   this.show('Party & equipment',`<div class="character-sheet">${heroes}</div><div class="xp-track"><i style="width:${c.level===MAX_LEVEL?100:Math.min(100,c.xp/xpNeeded(c.level)*100)}%"></i></div><p class="fine">${c.level===MAX_LEVEL?'Maximum level':`${c.xp} / ${xpNeeded(c.level)} XP to level ${c.level+1}`}</p><div class="equipment-list">${skills}</div><div class="equipment-list"><p><span>Weapon</span><b>${c.weapon==='iron'?'Iron sword':'Tempered blade · +5 attack'}</b></p><p><span>Protection</span><b>${c.armor==='travel'?'Travel coat':'Warden leather · +20 HP · −3 incoming damage'}</b></p><p><span>Accessory</span><b>${c.charm?'Frostglass charm · +8 Frost Shard damage':'None'}</b></p></div><button class="primary" data-chapter="potion" ${c.potions===0?'disabled':''}>Use healing tonic · ${c.potions} remaining</button><p class="fine">Tonics restore 80 HP to the most wounded party member.</p><p class="reward-line">Key items: Sealed letter${c.stage>=2?' · Empty courier’s satchel':''}${c.stage===6?' · Memory prism':''}${c.stage>=ESTUARY_STAGE.mooring?' · Cargo tally':''}${c.expedition?.courierReported?' · Courier’s seal (+4 MP)':''}</p>`);
+   this.show('Party & equipment',`<button class="primary kit-open" data-chapter="gear">Equipment &amp; inventory ›</button><div class="character-sheet">${heroes}</div><div class="xp-track"><i style="width:${c.level===MAX_LEVEL?100:Math.min(100,c.xp/xpNeeded(c.level)*100)}%"></i></div><p class="fine">${c.level===MAX_LEVEL?'Maximum level':`${c.xp} / ${xpNeeded(c.level)} XP to level ${c.level+1}`}</p><div class="equipment-list">${skills}</div><button class="primary" data-chapter="potion" ${c.potions===0?'disabled':''}>Use healing tonic · ${c.potions} remaining</button><p class="fine">Tonics restore 80 HP to the most wounded party member.</p><p class="reward-line">Key items: Sealed letter${c.stage>=2?' · Empty courier’s satchel':''}${c.stage===6?' · Memory prism':''}${c.stage>=ESTUARY_STAGE.mooring?' · Cargo tally':''}${c.expedition?.courierReported?' · Courier’s seal (+4 MP)':''}</p>`);
  }
- private shop(message=''){const g=this.get(),c=g.campaign!;const goods=[['buy-potion','Healing tonic','Restores 80 HP',12,c.potions>=9],['buy-weapon','Tempered blade','+5 attack',45,c.weapon==='tempered'],['buy-armor','Warden leather','+20 HP · −3 damage received',40,c.armor==='warden'],['buy-charm','Frostglass charm','+8 Frost Shard damage',30,c.charm]]as const;this.interior('shop',"Tovin's provisions",'<p class="service-quote">“Iron for what has teeth. Glass for what has none. Both are useful on that road.”</p>'+`<p class="reward-line">${g.gold} shards · ${message}</p><div class="shop-list">${goods.map(([action,name,desc,price,owned])=>`<button data-chapter="${action}" ${owned||g.gold<price?'disabled':''}><span><b>${name}</b><small>${desc}</small></span><strong>${owned?'Owned':price+' ◇'}</strong></button>`).join('')}</div>`);}
 }

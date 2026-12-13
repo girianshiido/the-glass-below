@@ -1,3 +1,4 @@
+import type {Owner} from './equipment.ts';
 import {COASTAL_GATE} from './estuary-world.ts';
 import {regionOf,regionWall,regionObstacle,regionSight,nearbyPassage,passageLocked,passageHint,regionEncounter,revealRegion,roadThreat,encounterPresent} from './region-world.ts';
 import {activeHero,campaignVictory,updateCampaignPatrols,CAMPAIGN_ENCOUNTERS,crossPassage,companion,PATROL_DELAY} from './campaign.ts';
@@ -6,7 +7,7 @@ import {ENCOUNTERS,START,CHEST,GATE,SHRINE,EXIT,DIRECTIONS,wall,same,reveal,line
 import type {Point,CreatureKind,EncounterDef} from './world.ts';
 export type Phase='explore'|'combat'|'victory'|'defeat'|'complete';
 export type Skill='fracture'|'frost'|'heal'|'breakwater'|'hook';
-export interface Hero {name:string;hp:number;maxHp:number;mp:number;maxMp:number;clock:number;attack:number}
+export interface Hero {name:Owner;speed:number;recovery:number;guard:number;frost:number;heal:number;drain:number;hp:number;maxHp:number;mp:number;maxMp:number;clock:number;attack:number}
 export interface Enemy {id:number;kind:CreatureKind;name:string;hp:number;maxHp:number;clock:number;windup:number;hurtAt:number;strikeAt:number;deathAt:number;stunned:number;frozen:boolean;target:number;tactic?:EncounterDef['tactic'];shell:boolean;riposte:boolean;attackCount:number;strength:number;bellDampened?:boolean;choirDamped?:boolean;firstBeacon?:'west'|'east'}
 export interface Battle {encounter:string;enemies:Enemy[];target:number;time:number;paused:boolean;speed:number;queue:Skill[];cooldowns:Record<Skill,number>;shield:number;exposed:boolean;globalCooldown:number}
 export interface Feedback {id:number;kind:'hit'|'hurt'|'heal'|'ice'|'break'|'guard';text:string;enemy?:number;hero?:number;source?:number;skill?:Skill;guarded?:boolean;time:number}
@@ -33,7 +34,7 @@ export const CREATURES:Record<CreatureKind,{name:string;hp:number;attack:number;
   regent:{name:'The Flood Regent',hp:735,attack:39,period:3.85,windup:2.54,skill:'Surge',tip:'Brace for Surge. Interrupt Reclamation or block it with Breakwater to stop the Regent healing.'},
   crescent:{name:'Crescent Stalker',hp:116,attack:24,period:1.75,windup:1.25,skill:'Lunar Snap',tip:'The stalker is fast. Save Breakwater for Mooncleave.'},
   armillary:{name:'Armillary Eye',hp:156,attack:24,period:2.65,windup:1.9,skill:'Fixed Star',tip:'Break its focus before Fixed Star disables the party’s skills.'},
-  astronomer:{name:'The Veiled Astronomer',hp:680,attack:38,period:3.85,windup:2.6,skill:'Falling Zenith',tip:'Brace for Falling Zenith. Interrupt Borrowed Time and wait out Parallax.'},
+  astronomer:{name:'The Veiled Astronomer',hp:750,attack:38,period:3.85,windup:2.6,skill:'Falling Zenith',tip:'Brace for Falling Zenith. Interrupt Borrowed Time and wait out Parallax.'},
   scarab:{name:'Lockjaw Scarab',hp:138,attack:21,period:2.55,windup:1.75,skill:'Shear',tip:'Break the scarab’s shell with Fracture. Brace for its sweeping attack.'},
   scrip:{name:'Scrip Revenant',hp:142,attack:24,period:2.6,windup:1.85,skill:'Levy',tip:'Interrupt Levy to keep your mana. Its flurry targets the whole party.'},
   assayer:{name:'The Hollow Assayer',hp:640,attack:37,period:3.85,windup:2.55,skill:'Slag Hammer',tip:'Brace for Slag Hammer. Fracture breaks the armour it casts during Rekindle.'},
@@ -53,8 +54,8 @@ export function partySkills(g:Game):Skill[]{
 }
 export function createGame():Game{
   const g:Game={phase:'explore',position:{...START},direction:0,heroes:[
-    {name:'Kael',hp:180,maxHp:180,mp:32,maxMp:32,clock:0,attack:12},
-    {name:'Lys',hp:140,maxHp:140,mp:44,maxMp:44,clock:.3,attack:9},
+    {name:'Kael',hp:180,maxHp:180,mp:32,maxMp:32,clock:0,attack:12,speed:100,recovery:0,guard:0,frost:0,heal:0,drain:0},
+    {name:'Lys',hp:140,maxHp:140,mp:44,maxMp:44,clock:0,attack:9,speed:85,recovery:0,guard:0,frost:0,heal:0,drain:0},
   ],battle:null,cleared:new Set(),roaming:new Set(),respawnAt:{},seen:new Set(),key:false,gateOpen:false,chestOpen:false,shrineUsed:false,gold:0,message:'',feedback:[],eventId:0,playTime:0};
   reveal(g.seen,g.position,false);return g;
 }
@@ -81,7 +82,7 @@ export function beginBattle(g:Game,encounter:EncounterDef){
   if(encounter.kind==='choir')g.battle.enemies[0].choirDamped=!!g.campaign?.expedition?.choirDamped;
   if(encounter.kind==='wyrm')g.battle.enemies[0].firstBeacon=g.campaign?.expedition?.firstBeacon;
   if(encounter.kind==='marshal')g.battle.enemies[0].bellDampened=!!g.campaign?.expedition?.assizeCord;
-  g.heroes.forEach(h=>h.clock=0);g.feedback=[];g.phase='combat';
+  g.heroes.forEach(h=>{h.clock=0;h.recovery=0;});g.feedback=[];g.phase='combat';
   g.message=encounter.kind==='snail'?d.tip:encounter.tactic==='shell'?'Fracture breaks the creature’s shell. Ordinary blows glance off.'
     :encounter.tactic==='riposte'?'The creature punishes interruptions during Riposte stance. Let its normal attack pattern guide you.'
     :encounter.tactic==='undertow'?'Interrupt the anchor blow. Use Breakwater to brace for Undertow.'
@@ -146,12 +147,14 @@ function damage(g:Game,e:Enemy,value:number,kind:Feedback['kind']='hit',source?:
 }
 export function skillPower(g:Game,skill:Skill){const level=g.campaign?.level??1;switch(skill){
   case 'fracture':return 38+(level-1)*6;
-  case 'frost':return 30+(level-1)*5+(g.campaign?.charm?8:0);
-  case 'heal':return 58+(level-1)*8;
+  case 'frost':return 30+(level-1)*5+g.heroes[1].frost;
+  case 'heal':return 58+(level-1)*8+g.heroes[1].heal;
   case 'hook':return 22+(level-1)*4;
   case 'breakwater':return 8;
 }}
-export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=SKILLS[skill];return g.phase==='combat'&&!!b&&partySkills(g).includes(skill)&&g.heroes[d.hero].hp>0&&g.heroes[d.hero].mp>=d.cost&&b.cooldowns[skill]<=0&&(!checkGlobal||b.globalCooldown<=0)&&!!livingTarget(g);}
+export const SWING_RECOVERY=.45;
+export function attackInterval(h:Hero){return 220/h.speed;}
+export function canUse(g:Game,skill:Skill,checkGlobal=true){const b=g.battle,d=SKILLS[skill];return g.phase==='combat'&&!!b&&partySkills(g).includes(skill)&&g.heroes[d.hero].recovery<=0&&g.heroes[d.hero].hp>0&&g.heroes[d.hero].mp>=d.cost&&b.cooldowns[skill]<=0&&(!checkGlobal||b.globalCooldown<=0)&&!!livingTarget(g);}
 export function enemyStrike(enemy:Enemy){
   const pattern=enemy.attackCount%2;
   switch(enemy.kind){
@@ -261,7 +264,7 @@ export function enemyStrike(enemy:Enemy){
 }
 function strikeHero(g:Game,e:Enemy,index:number,multiplier=1){
   const hero=g.heroes[index],b=g.battle!;
-  const armor=g.campaign?.armor==='warden'?3:0;
+  const armor=hero.guard;
   const hit=(CREATURES[e.kind].attack*e.strength*multiplier-armor)*(b.shield>0?.5:1);
   const amount=Math.max(1,Math.round(hit));
   hero.hp=Math.max(0,hero.hp-amount);
@@ -269,7 +272,7 @@ function strikeHero(g:Game,e:Enemy,index:number,multiplier=1){
 }
 function execute(g:Game,skill:Skill){
   if(!canUse(g,skill))return false;const b=g.battle!,d=SKILLS[skill],hero=g.heroes[d.hero],enemy=livingTarget(g)!;
-  hero.mp-=d.cost;b.cooldowns[skill]=d.cooldown;b.globalCooldown=.65;
+  hero.clock=0;hero.mp-=d.cost;b.cooldowns[skill]=d.cooldown;b.globalCooldown=.65;
   if(skill==='breakwater'){
     b.shield=skillPower(g,'breakwater');
     emit(g,'guard','Guarded',undefined,undefined,{source:d.hero,skill});
@@ -349,9 +352,24 @@ export function tick(g:Game,dt:number){
     b.shield=Math.max(0,b.shield-step);
     for(const skill of Object.keys(SKILLS)as Skill[])b.cooldowns[skill]=Math.max(0,b.cooldowns[skill]-step);
     if(b.queue.length&&b.globalCooldown<=0){const skill=b.queue.shift()!;execute(g,skill);if(g.phase!=='combat')break;}
-    for(const h of g.heroes){
-      if(h.hp<=0||!activeHero(g,g.heroes.indexOf(h)))continue;h.clock+=step;
-      if(h.clock>=2.2){h.clock-=2.2;const e=livingTarget(g);if(e)damage(g,e,h.attack,'hit',g.heroes.indexOf(h));resolve(g);if(g.phase!=='combat')break;}
+    for(const [index,h] of g.heroes.entries()){
+      if(h.hp<=0||!activeHero(g,index))continue;
+      h.recovery=h.recovery<=step+1e-9?0:h.recovery-step;
+      const interval=attackInterval(h);
+      h.clock+=step;
+      // A paused command reserves this turn while the other hero's skill resolves.
+      if(b.queue.some(skill=>SKILLS[skill].hero===index)){h.clock=Math.min(h.clock,interval);continue;}
+      if(h.clock+1e-9<interval)continue;
+      h.clock=Math.max(0,h.clock-interval);
+      h.recovery=SWING_RECOVERY;
+      const e=livingTarget(g);
+      if(e){
+        const before=e.hp;
+        damage(g,e,h.attack,'hit',index);
+        const drained=Math.min(h.maxHp-h.hp,Math.round((before-e.hp)*h.drain/100));
+        if(drained>0){h.hp+=drained;emit(g,'heal','+'+drained,undefined,index);}
+      }
+      resolve(g);if(g.phase!=='combat')break;
     }
     if(g.phase!=='combat')break;
     for(const e of [visibleEnemy(b)]){

@@ -1,3 +1,4 @@
+import {readGear} from './equipment.ts';
 import {CISTERN_STAGE,behindOrganGate,overWater} from './cistern-world.ts';
 import {HARBOUR_STAGE,beyondBoom} from './harbour-world.ts';
 import {ASSIZE_STAGE,assizeGateLocked} from './assize-world.ts';
@@ -24,7 +25,7 @@ export function deserialize(raw:string):Game|null{
     const g=createGame();
     if(s.campaign!==undefined){
       const c=s.campaign,zones=Object.keys(REGION_WORLDS);
-      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>CISTERN_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>MAX_LEVEL||!Number.isFinite(c.xp)||c.xp<0||c.level!==20&&c.level<MAX_LEVEL&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||!['iron','tempered'].includes(c.weapon)||!['travel','warden'].includes(c.armor)||typeof c.charm!=='boolean'||typeof c.introRead!=='boolean')return null;
+      if(!c||!zones.includes(c.zone)||!Number.isInteger(c.stage)||c.stage<0||c.stage>CISTERN_STAGE.complete||typeof c.recruited!=='boolean'||c.recruited!==(c.stage>=5)||!Number.isInteger(c.level)||c.level<1||c.level>MAX_LEVEL||!Number.isFinite(c.xp)||c.xp<0||c.level!==20&&c.level<MAX_LEVEL&&c.xp>=xpNeeded(c.level)||!Number.isInteger(c.potions)||c.potions<0||c.potions>9||typeof c.introRead!=='boolean')return null;
       if(!Array.isArray(c.roadCleared)||c.roadCleared.some((id:string)=>!ROAD_ENCOUNTERS.some(e=>e.id===id))||new Set(c.roadCleared).size!==c.roadCleared.length||!Array.isArray(c.visited)||c.visited.some((z:string)=>!zones.includes(z)))return null;
       if(!c.roadAwayAt||typeof c.roadAwayAt!=='object'||Array.isArray(c.roadAwayAt)||Object.entries(c.roadAwayAt).some(([id,t])=>!ROAD_ENCOUNTERS.some(e=>e.id===id)||typeof t!=='number'||!Number.isFinite(t)||t<0))return null;
       if(c.zone==='estuary'&&c.stage<ESTUARY_STAGE.trail||c.zone==='lockworks'&&c.stage<ESTUARY_STAGE.drained)return null;
@@ -85,7 +86,14 @@ export function deserialize(raw:string):Game|null{
         if(at!==undefined&&(!Number.isFinite(at)||at<0||at>s.playTime))return null;
         if(progress.riverLettersReturned&&!progress.riverLetters||progress.courierReported&&!progress.ledger||progress.lanternReturned&&!progress.lantern||progress.relayAligned&&(!progress.freight||!progress.signal))return null;
       }
-      g.campaign=structuredClone(c);
+      if(c.gear===undefined&&c.stage>=ESTUARY_STAGE.alone&&c.stage<ESTUARY_STAGE.joined&&c.armor==='warden'){
+        const limit=140+14*(c.level-1);
+        if(s.heroes[1]?.hp>limit&&s.heroes[1].hp<=limit+20)s.heroes[1].hp=limit;
+      }
+      const gear=readGear(c);
+      if(!gear)return null;
+      delete c.weapon;delete c.armor;delete c.charm;
+      g.campaign=structuredClone({...c,gear});
       if(c.expedition===undefined){
         g.campaign!.expedition={
           priorCryptAccess:c.zone==='crypts'||c.visited.includes('crypts'),

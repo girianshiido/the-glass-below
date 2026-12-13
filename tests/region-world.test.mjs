@@ -110,8 +110,8 @@ test('The joined workshop geometry leaves both door openings clear at eye level'
  }
 });
 test('Version-one chapter saves retain progression, gear, health and story when moved into the 3D world',()=>{
- const g=setupCampaign(createGame());campaignAction(g,'accept');g.campaign.zone='road';g.campaign.weapon='tempered';g.campaign.introRead=true;g.position={x:6,y:1};g.heroes[0].hp=73;g.campaign.worldVersion=undefined;g.campaign.worldSeen=undefined;
- const loaded=deserialize(serialize(g));assert(loaded);assert.deepEqual(loaded.position,REGION_WORLDS.road.spawn);assert.equal(loaded.heroes[0].hp,73);assert.equal(loaded.campaign.weapon,'tempered');assert.equal(loaded.campaign.stage,1);assert.equal(loaded.campaign.worldVersion,3);assert(loaded.campaign.introRead);
+ const g=setupCampaign(createGame());campaignAction(g,'accept');g.campaign.zone='road';delete g.campaign.gear;Object.assign(g.campaign,{weapon:'tempered',armor:'travel',charm:false});g.campaign.introRead=true;g.position={x:6,y:1};g.heroes[0].hp=73;g.campaign.worldVersion=undefined;g.campaign.worldSeen=undefined;
+ const loaded=deserialize(serialize(g));assert(loaded);assert.deepEqual(loaded.position,REGION_WORLDS.road.spawn);assert.equal(loaded.heroes[0].hp,73);assert.equal(loaded.campaign.gear.worn.Kael.Weapon,'tempered');assert.equal(loaded.campaign.stage,1);assert.equal(loaded.campaign.worldVersion,3);assert(loaded.campaign.introRead);
  const bad=JSON.parse(serialize(loaded));bad.campaign.worldVersion=500;assert.equal(deserialize(JSON.stringify(bad)),null);
 });
 test('Buildings and residents occupy solid locations, while clearing paths can be approached in two dimensions',()=>{
@@ -169,13 +169,13 @@ test('Sideways and backward movement can make the same final approach as walking
 
 test('An existing chapter-one save can reach Saltreach, drain the lock, meet the Keeper, depart and recruit',()=>{
  const saved=setupCampaign(createGame());
- Object.assign(saved.campaign,{stage:7,recruited:true,introRead:true,villageGateOpen:true,weapon:'tempered',level:5});
+ Object.assign(saved.campaign,{stage:7,recruited:true,introRead:true,villageGateOpen:true,gear:undefined,weapon:'tempered',armor:'travel',charm:false,level:5});
  saved.cleared=new Set(['road-shards','road-hollow','road-lantern','furnace','guardian']);
  saved.gold=163;
  saved.heroes[0].hp=127;
  const resume=state=>{const restored=deserialize(serialize(state));assert(restored);return restored;};
  let g=resume(saved);
- assert.equal(g.campaign.weapon,'tempered');
+ assert.equal(g.campaign.gear.worn.Kael.Weapon,'tempered');
  assert.equal(g.heroes[0].hp,127);
  assert.equal(g.gold,163);
  assert.equal(companion(g),'lys');
@@ -226,8 +226,11 @@ test('An existing chapter-one save can reach Saltreach, drain the lock, meet the
  assert.equal(g.gold,restShards-5);
  g.heroes[0].hp=112;
  g.heroes[0].mp=19;
+ const staffCount=g.campaign.gear.bag.rime??0;
  assert(campaignAction(g,'part-ways'));
  g=resume(g);
+ assert.deepEqual(g.campaign.gear.worn.Lys,{});
+ assert.equal(g.campaign.gear.bag.rime,staffCount+1);
  assert.equal(companion(g),undefined);
  assert.equal(g.heroes[0].hp,112);
  assert.equal(g.heroes[0].mp,19);
@@ -246,7 +249,7 @@ test('An existing chapter-one save can reach Saltreach, drain the lock, meet the
  assert.equal(companion(g),'neris');
  assert.equal(g.heroes[1].name,'Neris');
  assert.deepEqual(partySkills(g),['fracture','breakwater','hook']);
- assert.equal(g.campaign.weapon,'tempered');
+ assert.equal(g.campaign.gear.worn.Kael.Weapon,'tempered');
 });
 
 test('The low-water route can reach both clues and return, and the floating route reopens after raising the sluice',()=>{
@@ -341,7 +344,7 @@ test('A Saltreach save can take the ferry, open the archive and finish chapter t
 
 test('The Keeper of Names can be defeated with Neris and a finite supply of mana',()=>{
  const g=setupCampaign(createGame());
- Object.assign(g.campaign,{zone:'river',stage:RIVER_STAGE.gateOpen,recruited:true,bellShortcut:true,level:8,weapon:'tempered'});
+ Object.assign(g.campaign,{zone:'river',stage:RIVER_STAGE.gateOpen,recruited:true,bellShortcut:true,level:8});g.campaign.gear.worn.Kael.Weapon='tempered';
  refreshStats(g);
  for(const hero of g.heroes){hero.hp=hero.maxHp;hero.mp=hero.maxMp;}
  const keeper=regionOf(g).encounters.find(e=>e.id==='river-keeper');

@@ -49,6 +49,7 @@ test('Flight, recovery times, frost, lethal blows and reduced motion stay distin
 
 test('Simultaneous hits stay synchronous in the engine and separate on screen',()=>{
   const g=encounter(),camera={...g.position,yaw:0};
+  g.heroes[1].speed=g.heroes[0].speed;
   for(let i=0;i<45;i++)tick(g,.05);
   const hits=g.feedback.filter(f=>f.kind==='hit');
   assert.deepEqual(hits.map(f=>f.source),[0,1]);

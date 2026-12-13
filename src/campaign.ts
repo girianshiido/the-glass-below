@@ -1,3 +1,5 @@
+import {starter,swap,releaseLys,stats,stow,items} from './equipment.ts';
+import type {Gear,Slot,Owner} from './equipment.ts';
 import {BRIDGE_SECONDS,CISTERN_STAGE,pipeSignal} from './cistern-world.ts';
 import {HARBOUR_STAGE} from './harbour-world.ts';
 import {ASSIZE_STAGE} from './assize-world.ts';
@@ -19,7 +21,7 @@ import {REGION_WORLDS,regionSight,regionWall,nearbyPassage,nearbyResident,passag
 import type {Game} from './engine.ts';
 import {isBoss} from './world.ts';
 export type Zone='village'|'road'|'glassworks'|'crypts'|'estuary'|'lockworks'|'annealing'|'warehouse'|'river'|'pilings'|'wickglass'|'meridian'|'rootarchive'|'capital'|'mint'|'observatory'|'westweir'|'assize'|'harbour'|'cistern';
-export interface Campaign {expedition?:ExpeditionProgress;bellShortcut?:boolean;sluiceLoweredAt?:number;worldVersion?:number;worldSeen?:Partial<Record<Zone,string[]>>;villageGateOpen?:boolean;gateOpenedAt?:number;zone:Zone;stage:number;recruited:boolean;level:number;xp:number;potions:number;weapon:'iron'|'tempered';armor:'travel'|'warden';charm:boolean;introRead:boolean;roadCleared:string[];roadAwayAt:Record<string,number>;visited:Zone[]}
+export interface Campaign {expedition?:ExpeditionProgress;bellShortcut?:boolean;sluiceLoweredAt?:number;worldVersion?:number;worldSeen?:Partial<Record<Zone,string[]>>;villageGateOpen?:boolean;gateOpenedAt?:number;zone:Zone;stage:number;recruited:boolean;level:number;xp:number;potions:number;gear:Gear;introRead:boolean;roadCleared:string[];roadAwayAt:Record<string,number>;visited:Zone[]}
 export const ROAD_ENCOUNTERS=REGION_WORLDS.road.encounters.filter(e=>e.id.startsWith('road-'));
 export const FURNACE=REGION_WORLDS.glassworks.encounters[0];
 export const CAMPAIGN_ENCOUNTERS=Object.values(REGION_WORLDS).flatMap(world=>world.encounters);
@@ -44,11 +46,25 @@ export function companion(g:Game):'lys'|'neris'|undefined {
   if(c.stage>=ESTUARY_STAGE.alone)return;
   return c.recruited?'lys':undefined;
 }
-export function setupCampaign(g:Game){g.campaign={expedition:{},worldVersion:3,villageGateOpen:false,zone:'village',stage:0,recruited:false,level:1,xp:0,potions:3,weapon:'iron',armor:'travel',charm:false,introRead:false,roadCleared:[],roadAwayAt:{},visited:['village']};g.position={...REGION_WORLDS.village.spawn};g.direction=3;g.gold=20;refreshStats(g);return g;}
+export function setupCampaign(g:Game){g.campaign={expedition:{},worldVersion:3,villageGateOpen:false,zone:'village',stage:0,recruited:false,level:1,xp:0,potions:3,gear:starter(),introRead:false,roadCleared:[],roadAwayAt:{},visited:['village']};g.position={...REGION_WORLDS.village.spawn};g.direction=3;g.gold=20;refreshStats(g);return g;}
 export function activeHero(g:Game,index:number){return index===0||companion(g)!==undefined;}
 export function partyNeedsRest(g:Game){return g.heroes.some((h,i)=>activeHero(g,i)&&(h.hp<h.maxHp||h.mp<h.maxMp));}
 export function xpNeeded(level:number){return 50+(level-1)*35;}
-export function refreshStats(g:Game){const c=g.campaign;if(!c)return;const ferrymaster=companion(g)==='neris';g.heroes[1].name=ferrymaster?'Neris':'Lys';g.heroes.forEach((h,i)=>{h.maxHp=(i===0?180:ferrymaster?165:140)+(c.level-1)*(i===0?18:14)+(c.armor==='warden'?20:0);h.maxMp=(i===0?32:ferrymaster?38:44)+(c.level-1)*4+(c.expedition?.courierReported?4:0);h.attack=(i===0?16:ferrymaster?13:10)+(c.level-1)*3+(c.weapon==='tempered'?5:0);h.hp=Math.min(h.hp,h.maxHp);h.mp=Math.min(h.mp,h.maxMp);});}
+export function refreshStats(g:Game){
+ const c=g.campaign;if(!c)return;
+ g.heroes[1].name=companion(g)==='neris'?'Neris':'Lys';
+ for(const h of g.heroes){
+   const {hp,mp,...attributes}=stats(h.name,c.level,c.gear.worn[h.name],c.expedition?.courierReported);
+   Object.assign(h,attributes,{maxHp:hp,maxMp:mp,hp:Math.min(h.hp,hp),mp:Math.min(h.mp,mp)});
+ }
+}
+export function equip(g:Game,name:Owner,slot:Slot,id?:string){
+ const c=g.campaign;
+ if(!c||g.phase!=='explore'||!g.heroes.some((h,i)=>activeHero(g,i)&&h.name===name))return false;
+ if(!swap(c.gear,name,slot,id))return false;
+ refreshStats(g);
+ return true;
+}
 export function grantXp(g:Game,amount:number){
  const c=g.campaign;
  if(!c)return false;
@@ -92,6 +108,11 @@ export function campaignVictory(g:Game,id:string,returning:boolean){const c=g.ca
    note+=' · Sail home from the end of the south pier.';
  }
  if(id==='assize-marshal'&&c.stage===ASSIZE_STAGE.arrived){c.stage=ASSIZE_STAGE.marshalDefeated;note+=' · The order can now be lifted at the east bench.';}
+ const loot:Record<string,string>={guardian:'crown','bell-keeper':'bell','pilings-warden':'anchor','meridian-double':'echo'};
+ if(!returning&&Object.hasOwn(loot,id)){
+   stow(c.gear,loot[id]);
+   note+=' · '+items[loot[id]].name+' added to inventory';
+ }
  return note;
 }
 export function campaignObjective(g:Game){
@@ -398,7 +419,7 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
      return true;
    }
    if(action==='open-river-gate'){c.stage=RIVER_STAGE.gateOpen;return true;}
-   if(action==='river-letters'){p.riverLetters=true;return true;}
+   if(action==='river-letters'&&!p.riverLetters){stow(c.gear,'pin');p.riverLetters=true;return true;}
    if(action==='river-register'){
      if(c.stage!==RIVER_STAGE.keeperDefeated)return false;
      c.stage=RIVER_STAGE.complete;
@@ -474,7 +495,9 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
    }
    if(action==='part-ways'){
      if(g.heroes[0].hp<=0)return false;
+     releaseLys(c.gear);
      c.stage=ESTUARY_STAGE.alone;
+     refreshStats(g);
      return true;
    }
    if(action==='secure-tide'){
@@ -484,7 +507,7 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
    }
  }
  if(action==='report-courier'&&c.zone==='village'&&p.ledger&&!p.courierReported){
-   p.courierReported=true;
+   p.courierReported=true;stow(c.gear,'seal');
    refreshStats(g);
    return true;
  }
@@ -535,9 +558,6 @@ export function campaignAction(g:Game,action:string,interactionOrigin?:Game['pos
  }
  if(action==='potion'&&c.potions>0){const hero=g.heroes.filter((_,i)=>activeHero(g,i)).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];if(hero.hp>=hero.maxHp)return false;c.potions--;hero.hp=Math.min(hero.maxHp,hero.hp+80);return true;}
  if(action==='buy-potion'&&c.zone==='village'&&g.gold>=12&&c.potions<9){g.gold-=12;c.potions++;return true;}
- if(action==='buy-weapon'&&c.zone==='village'&&g.gold>=45&&c.weapon==='iron'){g.gold-=45;c.weapon='tempered';refreshStats(g);return true;}
- if(action==='buy-armor'&&c.zone==='village'&&g.gold>=40&&c.armor==='travel'){g.gold-=40;c.armor='warden';refreshStats(g);return true;}
- if(action==='buy-charm'&&c.zone==='village'&&g.gold>=30&&!c.charm){g.gold-=30;c.charm=true;return true;}
  return false;
 }
 export function roadMove(g:Game,relative:number){const c=g.campaign;if(!c||c.zone!=='road'||g.phase!=='explore')return null;const d=(g.direction+relative+4)%4,dirs=[[1,0],[0,1],[-1,0],[0,-1]],next={x:g.position.x+dirs[d][0],y:g.position.y+dirs[d][1]};if(regionWall('road',next.x,next.y))return false;return REGION_WORLDS.road.encounters.find(e=>e.x===next.x&&e.y===next.y&&encounterPresent(g,e.id))??next;}
