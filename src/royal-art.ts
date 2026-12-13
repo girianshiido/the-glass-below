@@ -34,7 +34,7 @@ export function royalStandard(){
   return cloth;
 }
 
-function banner(g:Stonework,x:number,z:number,top:number,w:number){
+export function banner(g:Stonework,x:number,z:number,top:number,w:number){
   box(g.brass,x,top,z,.09,.09,w+.32);
   for(let k=0;k<8;k++){
     const point=(u:number,v:number):Vec=>[x-.04-.035*Math.sin(u*19),top-v*w*(1.9+.35*(1-Math.abs(2*u-1))),z+(u-.5)*w];

@@ -1,3 +1,4 @@
+import {organBasin,pumpGallery,tribunal} from './late-art.ts';
 import {plant,woodland} from './forest.ts';
 export {forestTrees} from './forest.ts';
 import {wardArchitecture,mintWorkshop,stargallery,beneathVault} from './royal-art.ts';
@@ -27,8 +28,8 @@ import {ARCHIVE_EXIT,ARCHIVE_FIXTURES,ARCHIVE_LAMPS,GREYHAVEN_ARCHIVE,MERIDIAN_T
 import {DIRECTIONS} from './world.ts';
 import {foundry,carillon,library} from './industrial-art.ts';
 import type {Zone} from './campaign.ts';
-export type Material='books'|'patina'|'basin'|'pool'|'jet'|'gem'|'standard'|'brass'|'stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'bark'|'spruce'|'fern'|'kiln'|'heat'|'deck'|'rope'|'foam'|'tar'|'sail';
-export const COLORS:Record<Material,Vec>={books:[1,1,1],patina:[.25,.62,.56],basin:[1,1,1],pool:[1,1,1],jet:[1,1,1],gem:[1,1,1],standard:[1,1,1],brass:[1.21,.86,.37],deck:[.94,.94,.94],rope:[.63,.48,.29],foam:[1,1,1],tar:[.13,.205,.22],sail:[.91,.73,.49],kiln:[1,1,1],heat:[1,1,1],bark:[1,.98,.95],spruce:[1,1,1],fern:[1,1,1],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
+export type Material='rose'|'velvet'|'books'|'patina'|'basin'|'pool'|'jet'|'gem'|'standard'|'brass'|'stone'|'floor'|'cobble'|'wood'|'plaster'|'roof'|'grass'|'path'|'leaf'|'metal'|'glass'|'water'|'mountain'|'shadow'|'coolglass'|'ember'|'fieldstone'|'brick'|'cutstone'|'cliff'|'sea'|'mirror'|'crystal'|'awning'|'bark'|'spruce'|'fern'|'kiln'|'heat'|'deck'|'rope'|'foam'|'tar'|'sail';
+export const COLORS:Record<Material,Vec>={rose:[1,1,1],velvet:[.46,.079,.12],books:[1,1,1],patina:[.25,.62,.56],basin:[1,1,1],pool:[1,1,1],jet:[1,1,1],gem:[1,1,1],standard:[1,1,1],brass:[1.21,.86,.37],deck:[.94,.94,.94],rope:[.63,.48,.29],foam:[1,1,1],tar:[.13,.205,.22],sail:[.91,.73,.49],kiln:[1,1,1],heat:[1,1,1],bark:[1,.98,.95],spruce:[1,1,1],fern:[1,1,1],crystal:[.49,.97,1],awning:[.57,.14,.085],mirror:[.49,.72,.76],sea:[.28,.54,.58],cliff:[.59,.66,.63],cutstone:[.87,.88,.8],fieldstone:[1,.97,.88],brick:[1.3,.78,.55],ember:[1,.55,.17],coolglass:[.2,.78,.81],shadow:[.03,.06,.05],cobble:[.86,.9,.84],stone:[.66,.72,.7],floor:[.73,.77,.72],wood:[.95,.9,.84],plaster:[1,1,1],roof:[.9,1,.98],grass:[.31,.48,.34],path:[1,1,1],leaf:[.18,.34,.28],metal:[.47,.35,.22],glass:[1,.94,.86],water:[.35,.63,.7],mountain:[.3,.42,.46]};
 function ring(out:number[],x:number,z:number,y:number,r:number,inside:number,h:number){for(let k=0;k<24;k++){const a=k*Math.PI/12,b=(k+1)*Math.PI/12,p=(angle:number,radius:number,top:number):Vec=>[x+Math.cos(angle)*radius,top,z+Math.sin(angle)*radius];quad(out,p(a,r,y),p(b,r,y),p(b,r,y+h),p(a,r,y+h),[Math.cos(a),0,Math.sin(a)]);quad(out,p(b,inside,y),p(a,inside,y),p(a,inside,y+h),p(b,inside,y+h),[-Math.cos(a),0,-Math.sin(a)]);quad(out,p(a,inside,y+h),p(a,r,y+h),p(b,r,y+h),p(b,inside,y+h),[0,1,0]);}}
 function hangingEmblem(wood:number[],metal:number[],x:number,z:number,shop:boolean){box(metal,x,2.65,z-.25,.08,.08,.7);for(const side of [-1,1])box(metal,x+side*.24,2.19,z,.035,.45,.035);const points=[[-.45,.3],[.36,.35],[.49,.1],[.38,-.32],[.06,-.41],[-.4,-.28],[-.5,.07]];for(let k=0;k<points.length;k++){const a=points[k],b=points[(k+1)%points.length];quad(wood,[x,1.97,z],[x+a[0],1.97+a[1],z],[x+b[0],1.97+b[1],z],[x,1.97,z],[0,0,1]);}if(shop){box(metal,x,1.73,z+.03,.055,.48,.04);box(metal,x,1.86,z+.04,.3,.05,.045);cone(metal,x,z+.04,2.21,.07,.1,4);}else{box(metal,x-.04,1.77,z+.03,.26,.31,.035);for(const dy of [0,.2])box(metal,x+.17,1.8+dy,z+.04,.15,.04,.04);box(metal,x+.23,1.8,z+.04,.04,.24,.04);}}
 export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}as Record<Material,number[]>;for(const k of Object.keys(COLORS)as Material[])groups[k]=[];const {stone,floor,cobble,wood,plaster,roof,grass,path,metal,glass,shadow,coolglass,ember,fieldstone,brick,cutstone}=groups;
@@ -888,6 +889,7 @@ function observatoryArchitecture(groups:Record<Material,number[]>){
 function westArchitecture(groups:Record<Material,number[]>){
   const {stone,cutstone,fieldstone,metal,wood,ember}=groups;
   const z=WEST_ENTRY.y*CELL;
+  pumpGallery(groups,z);
   for(const x of [-.5,WEST_FLOOD_GATE.x-.5,20.5]){
     for(const side of [-1,1])box(cutstone,x*CELL,0,z+side*1.17,.48,3.54,.24);
     box(cutstone,x*CELL,3.34,z,.65,.27,CELL);
@@ -895,8 +897,9 @@ function westArchitecture(groups:Record<Material,number[]>){
   }
   for(const x of [3.4,7.8,11.1,14.4,18.3,21.6,24.7,26.4]){
     const lampZ=z-(x>22?2.45:.39)*CELL;
-    box(metal,x*CELL,1.78,lampZ,.23,.55,.26);
-    box(ember,x*CELL,2.01,lampZ,.21,.23,.21);
+    box(metal,x*CELL,2.27,lampZ,.038,2.93,.038);
+    for(const y of [1.91,2.25])box(metal,x*CELL,y,lampZ,.26,.09,.28);
+    box(ember,x*CELL,1.99,lampZ,.19,.27,.19);
   }
   const pump=WEST_FIXTURES['west-drain'],px=pump.x*CELL,pz=pump.y*CELL-.94;
   box(fieldstone,px,0,pz,1.55,1.12,.53);
@@ -926,6 +929,7 @@ function westArchitecture(groups:Record<Material,number[]>){
 function assizeArchitecture(groups:Record<Material,number[]>){
   const {stone,cutstone,fieldstone,metal,wood,roof,ember,mirror}=groups;
   const z=ASSIZE_ENTRY.y*CELL;
+  tribunal(groups,z);
   for(const x of [-.5,19.5]){
     for(const side of [-1,1])box(cutstone,x*CELL,0,z+side*1.17,.48,3.54,.24);
     box(cutstone,x*CELL,3.34,z,.65,.27,CELL);
@@ -948,8 +952,9 @@ function assizeArchitecture(groups:Record<Material,number[]>){
     box(cutstone,x*CELL,4.79,z,.48,.24,7.15);
   }
   for(const [x,y] of [[3.5,3.61],[8.2,9.42],[13.2,6.42],[15.4,9.39],[18.2,3.62],[23.25,1.51],[25.5,6.46]]){
-    box(metal,x*CELL,1.8,y*CELL,.25,.53,.26);
-    box(ember,x*CELL,2.02,y*CELL,.24,.24,.24);
+    box(metal,x*CELL,2.27,y*CELL,.04,2.93,.04);
+    for(const h of [1.9,2.25])box(metal,x*CELL,h,y*CELL,.27,.1,.27);
+    box(ember,x*CELL,1.99,y*CELL,.2,.27,.2);
   }
   const cord=ASSIZE_FIXTURES['assize-cord'];
   const bellX=cord.x*CELL,bellZ=cord.y*CELL+.9;
@@ -1231,6 +1236,7 @@ function harbourArchitecture(groups:Record<Material,number[]>){
 function cisternArchitecture(groups:Record<Material,number[]>){
   const {stone,fieldstone,cutstone,metal,wood,water,ember,coolglass,shadow}=groups;
   const cx=PIVOT.x*CELL,cz=PIVOT.y*CELL,r=3.5*CELL;
+  organBasin(groups,cx,cz);
   quad(water,[cx-r,-1.03,cz-r],[cx+r,-1.03,cz-r],[cx+r,-1.03,cz+r],[cx-r,-1.03,cz+r],[0,1,0],[0,0,5,5]);
   box(stone,cx,-2.62,cz,r*2,.24,r*2);
   cylinder(fieldstone,cx,cz,-2.5,1.1,2.48,24);
@@ -1272,7 +1278,7 @@ function cisternArchitecture(groups:Record<Material,number[]>){
   const felt=CISTERN_FIXTURES['cistern-felt'];
   box(wood,felt.x*CELL,0,felt.y*CELL+.84,1.64,.8,.42);
   box(shadow,felt.x*CELL,.82,felt.y*CELL+.84,1.34,.31,.3);
-  for(const [x,y,count] of [[2,7,3],[3,18,5],[10.6,1,4],[13.4,1,4]]){
+  for(const [x,y,count] of [[2,7,3],[3,18,5]]){
     for(let i=0;i<count;i++){
       const px=x*CELL+(i-(count-1)/2)*.48,pz=y*CELL+(y===18?.9:-.85);
       const h=2.32+i*.59;
@@ -1292,7 +1298,7 @@ function cisternArchitecture(groups:Record<Material,number[]>){
 export function bridgeDeck(angle:number){
   const deck:number[]=[];
   for(const sign of [-1,1]){
-    box(deck,0,-.24,sign*2*CELL,2.18,.24,3*CELL);
+    for(let i=0;i<24;i++)box(deck,0,-.24,sign*(.5*CELL+(i+.5)*CELL/8),2.18,.24,CELL/8-.012);
     for(const edge of [-1,1]){
       for(let j=0;j<6;j++)box(deck,edge*.99,-.11,sign*(1.58+j*1.41),.11,.86,.11);
       box(deck,edge*.99,.69,sign*2*CELL,.115,.09,3*CELL-.29);

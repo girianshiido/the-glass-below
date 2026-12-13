@@ -1,3 +1,4 @@
+import {scalesWindow} from './late-art.ts';
 import {forestSurface,woodlandAtlas} from './forest-art.ts';
 import {trailPixels} from './forest.ts';
 import {bookTexture} from './industrial-art.ts';
@@ -295,6 +296,7 @@ export class DungeonRenderer {
     this.materials.set('spruce',this.texture(woodlandAtlas(),true));
     this.forestFloor=this.texture(forestSurface(false),true);
     const rubble=document.createElement('canvas');rubble.width=rubble.height=512;const rc=rubble.getContext('2d')!;rc.fillStyle='#454d43';rc.fillRect(0,0,512,512);let rs=921;const rand=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296;};for(let row=0;row<7;row++)for(let col=-1;col<6;col++){const x=col*102+(row%2)*51,y=row*74,shade=Math.floor(rand()*25);rc.fillStyle=`rgb(${107+shade},${112+shade},${102+shade})`;rc.beginPath();rc.moveTo(x+8,y+8);rc.lineTo(x+92,y+5+rand()*5);rc.lineTo(x+100,y+56);rc.lineTo(x+88,y+69);rc.lineTo(x+6,y+66);rc.lineTo(x+2,y+22);rc.closePath();rc.fill();rc.strokeStyle='#b8b8a155';rc.lineWidth=2;rc.stroke();}for(let k=0;k<20000;k++){rc.fillStyle=k%2?'#f0e9c310':'#17261b18';rc.fillRect(rand()*512,rand()*512,1+rand()*3,1+rand()*3);}this.materials.set('fieldstone',this.texture(rubble,true));const limestone=document.createElement('canvas');limestone.width=limestone.height=256;const lc=limestone.getContext('2d')!;lc.fillStyle='#9b9e8f';lc.fillRect(0,0,256,256);for(let k=0;k<16000;k++){lc.fillStyle=k%3?'#e6e4ce12':'#283b2d25';lc.fillRect(rand()*256,rand()*256,1+rand()*3,1+rand()*2);}this.materials.set('cutstone',this.texture(limestone,true));this.materials.set('cliff',this.materials.get('cutstone')!);this.materials.set('brick',this.wallTexture);
+    this.materials.set('rose',this.texture(scalesWindow(),true));
     this.materials.set('books',this.texture(bookTexture(),true));
     this.materials.set('standard',this.texture(royalStandard(),true));
     this.materials.set('deck',this.texture(planking(),true));
@@ -513,7 +515,7 @@ export class DungeonRenderer {
         const water=material==='water';
         if(material==='shadow'||material==='heat'||material==='foam'||water)gl.depthMask(false);
         const mode=material==='bark'?.24:material==='spruce'?.31:material==='fern'?.36:material==='basin'?(basinView?3.55:3.64):material==='pool'?3.64:material==='jet'?3.72:material==='gem'?3.86:
-          material==='kiln'?2.15:material==='heat'?2.35:material==='path'?5:material==='foam'?3.47:material==='sea'?(reflect?3.38:3.25):water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal'].includes(material)?2:0;
+          material==='kiln'?2.15:material==='heat'?2.35:material==='path'?5:material==='foam'?3.47:material==='sea'?(reflect?3.38:3.25):water?(region.zone==='cistern'?2.75:3):['glass','coolglass','mirror'].includes(material)?4:['ember','shadow','crystal','rose'].includes(material)?2:0;
         const tint:Vec=coastalExterior&&material==='cobble'?[.59,.65,.68]:
           coastalExterior&&material==='plaster'?[.79,.74,.68]:
           coastalExterior&&material==='roof'?[.68,.54,.52]:
@@ -606,6 +608,12 @@ export class DungeonRenderer {
       if(gate.length)this.transient(gate,this.materials.get('wood')!,[.74,.65,.53]);
       for(const sign of [-1,1]){
         regionBox(sparks,PIVOT.x*CELL+sign*Math.sin(angle)*1.14,.033,PIVOT.y*CELL+sign*Math.cos(angle)*1.14,.19,.026,.19);
+      }
+      // Pairs of rail lights follow the same rotation as the deck.
+      for(const side of [-1,1])for(const sign of [-1,1])for(const distance of [1.58,4.4,8.63]){
+        const x=side*.99,z=sign*distance;
+        regionBox(sparks,PIVOT.x*CELL+x*Math.cos(angle)+z*Math.sin(angle),.78,
+          PIVOT.y*CELL+z*Math.cos(angle)-x*Math.sin(angle),.115,.048,.115);
       }
       this.transient(sparks,this.white,[.35,.91,.93],2);
     }
@@ -828,8 +836,16 @@ export class DungeonRenderer {
     if(c.zone==='westweir'){
       const gate=regionScenePoint('westweir',{x:WEST_FLOOD_GATE.x-.46,y:WEST_FLOOD_GATE.y});
       const drainAge=p?.westDrained?g.playTime-(p.westDrainAt??-5):0;
-      if(drainAge<1.6){
-        const level=1.04*(1-drainAge/1.6),water:number[]=[];
+      const fill=Math.max(0,Math.min(1,1-drainAge/1.6));
+      const pump=regionScenePoint('westweir',WEST_FIXTURES['west-drain']);
+      const indicators:number[]=[];
+      for(const side of [-1,1]){
+        regionBox(indicators,pump.x*CELL+side*2.05,1.13+fill*1.32,pump.y*CELL-.31,.26,.064,.04);
+        regionBox(indicators,gate.x*CELL-.52,.22+fill*2,gate.y*CELL+side*1.16,.06,.085,.234);
+      }
+      this.transient(indicators,this.white,[1,.68,.26],2);
+      if(fill>0){
+        const level=1.04*fill,water:number[]=[];
         const width=1.27,left=gate.x*CELL,right=left+4.7*CELL,z=gate.y*CELL;
         regionQuad(water,[left,level,z-width],[right,level,z-width],[right,level,z+width],[left,level,z+width],[0,1,0]);
         this.gl.depthMask(false);
