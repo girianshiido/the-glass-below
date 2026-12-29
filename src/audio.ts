@@ -32,7 +32,7 @@ export class GameAudio {
       }
       if(this.hidden)return;
       if(this.context.state==='suspended')await this.context.resume();
-      if(this.context.state==='running'&&!this.settings.muted){this.ensureMusic();for(const sound of ['slash-1','slash-2','slash-3','slash-4','hit','frost','heal','fracture']as Sound[])void this.load(SOUND_FILES[sound]);}
+      if(this.context.state==='running'&&!this.settings.muted){this.ensureMusic();for(const sound of ['slash-1','slash-2','slash-3','slash-4','hit','frost','heal','fracture','monster-death']as Sound[])void this.load(SOUND_FILES[sound]);}
     }catch{/* Remain silent until a later user gesture can unlock audio. */}
   }
   setSettings(next:Partial<SoundSettings>){

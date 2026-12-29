@@ -28,7 +28,8 @@ import {regionGeometry,appendInScene,bridgeDeck,coastalGateLeaves,COLORS,box as 
 import type {Material} from './region-geometry.ts';
 import {regionOf,REGION_WORLDS,regionOffset,isCoastalOutdoor,COASTAL_OUTDOORS,coastalGateOpen,GLASSWORKS_INTERIOR,isGlassworksInterior,regionScenePoint,regionRotation} from './region-world.ts';
 import type {Zone} from './campaign.ts';
-import {masonry,reliefMap,type Masonry,makeFlame} from './stone-art.ts';
+import {masonry,reliefMap,type Masonry} from './stone-art.ts';
+import {makeFlame,flameUv,makeTorchMetal,torchGeometry,torchMount} from './torch-art.ts';
 import {WIDTH,HEIGHT,wall,ENCOUNTERS,CHEST,SHRINE,GATE,EXIT} from './world.ts';
 import {CREATURES,visibleEnemy,encounterActive,encounterDefinition} from './engine.ts';
 import type {Game,Enemy} from './engine.ts';
@@ -219,7 +220,7 @@ export class DungeonRenderer {
   private uniforms:Record<string,WebGLUniformLocation|null>={};
   private walls:Mesh;private floor:Mesh;private ceiling:Mesh;
   private dynamic:Mesh;private ornament:Mesh;
-  private wallTexture:WebGLTexture;private floorTexture:WebGLTexture;private white:WebGLTexture;private glow:WebGLTexture;private flame:WebGLTexture;
+  private wallTexture:WebGLTexture;private floorTexture:WebGLTexture;private white:WebGLTexture;private glow:WebGLTexture;private flame:WebGLTexture;private torchHalo:WebGLTexture;private torchMetal:WebGLTexture;
   private creatureAtlases:WebGLTexture[]=[];
   private residents:WebGLTexture|null=null;
   private reflection:WebGLTexture;
@@ -237,6 +238,9 @@ export class DungeonRenderer {
   private workshopMeshes:{material:Material;mesh:Mesh}[]=[];
   private outdoorMeshes:{material:Material;mesh:Mesh}[]=[];
   private materials=new Map<Material,WebGLTexture>();
+  private torchMeshes=new Map<string,{iron:Mesh;rim:Mesh;fuel:Mesh;embers:Mesh}>();
+  private cryptTorches:Vec[]=CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL]);
+  private cisternTorches:Vec[]=CISTERN_LIGHTS.map(([x,z])=>[x*CELL,TORCH_HEIGHT,z*CELL]);
   private torches:Vec[]=[[2,1.72,.76],[.76,1.72,5],[8,1.72,4.76],[10,1.72,.76],[16,1.72,4.76],[17.24,1.72,11]].map(([x,y,z])=>[x*CELL,y,z*CELL]);
   public ready:Promise<void>;
   public error='';
@@ -268,6 +272,13 @@ export class DungeonRenderer {
     this.wallTexture=this.stone('stone');this.floorTexture=this.stone('floor');
     const white=document.createElement('canvas');white.width=white.height=2;white.getContext('2d')!.fillStyle='#ffffff';white.getContext('2d')!.fillRect(0,0,2,2);this.white=this.texture(white);
     const glow=document.createElement('canvas');glow.width=glow.height=128;const ctx=glow.getContext('2d')!,gr=ctx.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'#fff6cf');gr.addColorStop(.13,'#ffc980');gr.addColorStop(.4,'#f58f4144');gr.addColorStop(1,'#f58f4100');ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);this.glow=this.texture(glow);this.flame=this.texture(makeFlame());
+    const halo=document.createElement('canvas');halo.width=halo.height=128;
+    const hc=halo.getContext('2d')!,hg=hc.createRadialGradient(64,64,0,64,64,64);
+    hg.addColorStop(0,'rgba(255,178,66,.66)');hg.addColorStop(.24,'rgba(255,132,34,.26)');hg.addColorStop(.65,'rgba(214,79,14,.07)');hg.addColorStop(1,'rgba(200,59,12,0)');
+    hc.fillStyle=hg;hc.fillRect(0,0,128,128);this.torchHalo=this.texture(halo);this.torchMetal=this.texture(makeTorchMetal(),true);
+    this.prepareTorches('legacy',this.torches,wall);
+    this.prepareTorches('crypts',this.cryptTorches,(x,z)=>REGION_WORLDS.crypts.map[z]?.[x]!=='.');
+    this.prepareTorches('cistern',this.cisternTorches,(x,z)=>REGION_WORLDS.cistern.map[z]?.[x]!=='.');
     const walls:number[]=[],floor:number[]=[],ceiling:number[]=[],ornament:number[]=[];
     for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++){
       if(wall(x,y))continue;const l=(x-.5)*CELL,r=(x+.5)*CELL,t=(y-.5)*CELL,b=(y+.5)*CELL;
@@ -419,6 +430,42 @@ export class DungeonRenderer {
   }
   private transient(vertices:number[],texture:WebGLTexture,tint:Vec,mode=0,alpha=1){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,this.dynamic.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);this.dynamic.count=vertices.length/8;this.draw(this.dynamic,texture,tint,mode,alpha);}
   private billboard(x:number,z:number,w:number,h:number,yaw:number,uv:number[],ground=0){const s=Math.sin(yaw)*w/2,c=Math.cos(yaw)*w/2,a:Vec=[x+s,ground,z-c],b:Vec=[x-s,ground,z+c],out:number[]=[];quad(out,a,b,[b[0],h+ground,b[2]],[a[0],h+ground,a[2]],[0,0,1],uv);return out;}
+  private prepareTorches(key:string,points:Vec[],isWall:(x:number,z:number)=>boolean){
+    const geometry={iron:[] as number[],rim:[] as number[],fuel:[] as number[],embers:[] as number[]};
+    for(const [x,y,z] of points){
+      const shape=torchGeometry(x,y,z,torchMount(x,z,isWall));
+      for(const material of ['iron','rim','fuel','embers'] as const)geometry[material].push(...shape[material]);
+    }
+    this.torchMeshes.set(key,{iron:this.mesh(geometry.iron),rim:this.mesh(geometry.rim),fuel:this.mesh(geometry.fuel),embers:this.mesh(geometry.embers)});
+  }
+  private drawTorches(key:string,points:Vec[],time:number,yaw:number,eye:Vec){
+    const model=this.torchMeshes.get(key)!;
+    this.draw(model.iron,this.torchMetal,[.52,.62,.65],.12);
+    this.draw(model.rim,this.torchMetal,[.93,.85,.77],.12);
+    this.draw(model.fuel,this.white,[.13,.09,.062]);
+    this.draw(model.embers,this.white,[.93,.29,.035],2);
+    const halos:number[]=[],flames:number[]=[],sparks:number[]=[];
+    for(const [x,y,z] of points){
+      const distance=Math.hypot(x-eye[0],z-eye[2]);
+      if(distance>38)continue;
+      const phase=x*.73+z*.41,clock=this.reduced?0:time,pulse=1+.09*Math.sin(clock*8.6+phase)+.055*Math.sin(clock*13.4+phase*1.7);
+      halos.push(...this.billboard(x,z,.85,1.08,yaw,[0,0,1,1],y-.28));
+      flames.push(...this.billboard(x,z,.44,.69*pulse,yaw,flameUv(clock,phase*9),y-.07));
+      if(!this.reduced&&distance<17){
+        for(let i=0;i<2;i++){
+          const life=(clock*(.42+.09*i)+phase+i*.49)%1;
+          const offset=.055*Math.sin(life*7+phase+i)+.07*life*Math.sin(i+phase);
+          const size=.013*(1-life*.65);
+          sparks.push(...this.billboard(x+Math.sin(yaw)*offset,z-Math.cos(yaw)*offset,size,size*1.8,yaw,[0,0,1,1],y+.35+life*.59));
+        }
+      }
+    }
+    this.gl.depthMask(false);
+    this.transient(halos,this.torchHalo,[1,1,1],2,.56);
+    this.transient(flames,this.flame,[1,1,1],2);
+    this.transient(sparks,this.glow,[1,.51,.14],2,.72);
+    this.gl.depthMask(true);
+  }
   private contact(x:number,z:number,r:number,alpha:number){
     const patch:number[]=[],d=r*.53;
     quad(patch,[x-r,.018,z-d],[x+r,.018,z-d],[x+r,.018,z+d],[x-r,.018,z+d],[0,1,0]);
@@ -467,28 +514,14 @@ export class DungeonRenderer {
     if(!g.chestOpen){box(props,CHEST.x*CELL,.02,CHEST.y*CELL,.8,.48,.55);box(props,CHEST.x*CELL,.49,CHEST.y*CELL,.84,.12,.6);}
 
     this.transient(props,this.white,[.38,.29,.15]);
-    const sconces:number[]=[];
-    for(const [x,y,z]of this.torches){
-      box(sconces,x,y-.35,z,.045,.28,.045);
-      for(let k=0;k<8;k++){
-        const a=k*Math.PI/4,b=(k+1)*Math.PI/4;
-        quad(sconces,[x+Math.cos(a)*.035,y-.15,z+Math.sin(a)*.035],[x+Math.cos(b)*.035,y-.15,z+Math.sin(b)*.035],[x+Math.cos(b)*.13,y-.04,z+Math.sin(b)*.13],[x+Math.cos(a)*.13,y-.04,z+Math.sin(a)*.13],[Math.cos(a),.4,Math.sin(a)]);
-      }
-    }
-    this.transient(sconces,this.white,[.16,.20,.21],1);
     const fittings:number[]=[];
     if(!g.chestOpen){for(const side of [-1,1])box(fittings,CHEST.x*CELL+side*.27,.03,CHEST.y*CELL,.065,.59,.62);box(fittings,CHEST.x*CELL,.28,CHEST.y*CELL-.3,.15,.19,.035);}
     for(const side of [-1,1]){box(fittings,EXIT.x*CELL+side*.95,0,EXIT.y*CELL,.22,2.3,.25);box(fittings,EXIT.x*CELL+side*.95,2.3,EXIT.y*CELL,.31,.18,.34);}
     this.transient(fittings,this.white,[.49,.42,.24]);
     const source:number[]=[];box(source,SHRINE.x*CELL,.02,SHRINE.y*CELL,.65,.2,.65);this.transient(source,this.white,g.shrineUsed?[.19,.3,.3]:[.38,.8,.76],1);
     const portal:number[]=[];box(portal,EXIT.x*CELL,.02,EXIT.y*CELL,.95,.05,.95);this.transient(portal,this.white,[.44,.8,.79],2);
+    this.drawTorches('legacy',this.torches,time,camera.yaw,eye);
     gl.depthMask(false);
-    for(const [x,y,z]of this.torches){
-      const pulse=1+.08*Math.sin(clock*9+x);
-      this.transient(this.billboard(x,z,.8,1.05,camera.yaw,[0,0,1,1],y-.4),this.glow,[1,.42,.12],2,.38);
-      this.transient(this.billboard(x+.025*Math.sin(clock*13),z,.19*pulse,.55*pulse,camera.yaw,[0,0,1,1],y-.09),this.flame,[1,1,1],2);
-      for(let i=0;i<3;i++){const t=(clock*.32+i*.31+x)%1;this.transient(this.billboard(x+Math.sin(t*8+i)*.07,z,.022,.045,camera.yaw,[0,0,1,1],y+t*.7),this.glow,[1,.55,.2],2,(1-t)*.8);}
-    }
     if(!g.shrineUsed)this.transient(this.billboard(SHRINE.x*CELL,SHRINE.y*CELL,1.1,1.6,camera.yaw,[0,0,1,1],.08),this.glow,[.3,1,1],2,.7);
     const sprites:{x:number;y:number;kind:keyof typeof CREATURES;enemy?:Enemy;distance:number;scale:number}[]=[];
     for(const encounter of ENCOUNTERS){
@@ -559,8 +592,8 @@ export class DungeonRenderer {
         return [lamp.x*CELL,2.13,lamp.y*CELL] as Vec;
       }),
     ].sort((a,b)=>Math.hypot(a[0]-eye[0],a[2]-eye[2])-Math.hypot(b[0]-eye[0],b[2]-eye[2])).slice(0,10);
-    const lights:Vec[]=region.zone==='crypts'?CRYPT_TORCHES.map(p=>[p.x*CELL,TORCH_HEIGHT,p.y*CELL])
-      :region.zone==='cistern'?CISTERN_LIGHTS.map(([x,y]):Vec=>[x*CELL,TORCH_HEIGHT,y*CELL])
+    const lights:Vec[]=region.zone==='crypts'?this.cryptTorches
+      :region.zone==='cistern'?[...this.cisternTorches]
         .sort((a,b)=>Math.hypot(a[0]-eye[0],a[2]-eye[2])-Math.hypot(b[0]-eye[0],b[2]-eye[2])).slice(0,10)
       :courtDistrict?districtLights()
       :workshop?this.workshopLights(g,eye):region.zone==='lockworks'?LOCK_FRAMES.map(([x,y]):Vec=>[x*CELL,1.6,y*CELL])
@@ -695,9 +728,7 @@ export class DungeonRenderer {
       this.transient(sparks,this.white,[.35,.91,.93],2);
     }
     if(region.zone==='crypts'||region.zone==='cistern'){
-      const holders:number[]=[];for(const[x,y,z]of lights){regionBox(holders,x,y-.45,z,.065,.42,.065);regionBox(holders,x,y-.13,z,.2,.1,.2);}this.transient(holders,this.white,[.16,.13,.09]);gl.depthMask(false);
-      for(const[x,y,z]of lights){const pulse=1+.06*Math.sin(clock*8+x);this.transient(this.billboard(x,z,.85,1.1,yaw,[0,0,1,1],y-.35),this.glow,[1,.45,.16],2,.32);this.transient(this.billboard(x+.02*Math.sin(clock*11),z,.22*pulse,.59*pulse,yaw,[0,0,1,1],y-.04),this.flame,[1,1,1],2);}
-      gl.depthMask(true);
+      this.drawTorches(region.zone,region.zone==='crypts'?this.cryptTorches:this.cisternTorches,time,yaw,eye);
     }
     if(coastalExterior){
       const estuary=regionOffset('estuary');
@@ -749,9 +780,9 @@ export class DungeonRenderer {
       if(lit){
         const beacon=HARBOUR_FIXTURES[west?'harbour-west':'harbour-east'];
         const x=(origin.x+beacon.x)*CELL,z=(origin.y+beacon.y+BEACON_OFFSET)*CELL;
-        this.transient(this.billboard(x,z,1.51,1.94,yaw,[0,0,1,1],4.63),this.flame,[1,1,1],2);
+        this.transient(this.billboard(x,z,1.51,1.94,yaw,flameUv(this.reduced?0:time,x*.8),4.63),this.flame,[1,1,1],2);
         const lampX=x+(west?-.36:.36),lampZ=z-BEACON_OFFSET*CELL+1.02;
-        this.transient(this.billboard(lampX,lampZ,.31,.52,yaw,[0,0,1,1],1.29),this.flame,[1,1,1],2);
+        this.transient(this.billboard(lampX,lampZ,.31,.52,yaw,flameUv(this.reduced?0:time,x*1.1),1.29),this.flame,[1,1,1],2);
         this.gl.depthMask(false);
         this.transient(this.billboard(x,z,5.4,5.4,yaw,[0,0,1,1],2.94),this.glow,[1,.56,.18],2,.65);
         this.gl.depthMask(true);

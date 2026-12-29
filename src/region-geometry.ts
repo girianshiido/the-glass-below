@@ -157,7 +157,14 @@ export function regionGeometry(zone:Zone){const w=REGION_WORLDS[zone],groups={}a
     const fx=cx+side*(bw*.5+.06);box(wood,fx,2.95,cz,.18,.2,bd);for(const edge of [-1,1]){const wz=cz+edge*bd*.24;box(wood,fx+side*.04,3.25,wz,.1,1.15,1.18);box(glass,fx+side*.1,3.35,wz,.045,.92,.92);}}
    // Raised lintels, carved corbels, window sills and shutters cast real geometric shadows.
    const front=cz+bd/2+.08;for(const side of [-1,1]){box(fieldstone,cx+side*.78,0,front,.2,2.45,.32);box(fieldstone,cx+side*.78,2.2,front,.36,.2,.42);}box(fieldstone,cx,2.4,front,1.9,.23,.45);
-   for(const side of [-1,1]){const wx=cx+side*CELL;box(wood,wx,1.34,front,1.4,.12,.45);for(const edge of [-1,1])box(wood,wx+edge*.65,1.4,front,.24,1.25,.16);}
+   // Match the existing ground-floor windows. The narrow tower has no lateral
+   // windows, so there must be no detached sill or shutters beside its door.
+   for(let j=0;j<b.w;j++){
+     if(j===Math.floor(b.w/2))continue;
+     const wx=cx-bw/2+(j+.5)*CELL;
+     box(wood,wx,1.34,front,1.4,.12,.45);
+     for(const edge of [-1,1])box(wood,wx+edge*.65,1.4,front,.24,1.25,.16);
+   }
 
    if(b.kind==='inn'||b.kind==='shop'){hangingEmblem(wood,metal,cx+1.85,front+.48,b.kind==='shop');box(metal,cx-1.1,2.45,front+.2,.06,.06,.5);box(ember,cx-1.1,1.99,front+.42,.21,.32,.21);for(const side of [-1,1]){box(metal,cx-1.1+side*.14,1.94,front+.42,.035,.44,.3);box(metal,cx-1.1,1.94,front+.42+side*.14,.3,.44,.035);}cone(metal,cx-1.1,front+.42,2.35,.24,.19,6);}
    cylinder(wood,cx-bw*.5+.4,cz+bd*.5+.26,0,.32,.67,12);for(const y of [.12,.53])ring(metal,cx-bw*.5+.4,cz+bd*.5+.26,y,.34,.3,.05);

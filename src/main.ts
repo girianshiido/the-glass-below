@@ -30,7 +30,7 @@ import './map.css';
 import type {Camera} from './renderer.ts';
 import {load,save,serialize,deserialize} from './save.ts';
 import {GameAudio} from './audio.ts';
-import {musicScene} from './audio-state.ts';
+import {musicScene,battleOutcomeSound} from './audio-state.ts';
 import {CombatEffects} from './effects.ts';
 
 const icons:Record<string,string>={
@@ -193,7 +193,7 @@ Shortcut: ${shortcut}`;
   if(game.phase!==previousPhase){
     if(game.phase==='combat')persist();
     if(game.phase==='victory'||game.phase==='complete')persist();
-    if(game.phase==='victory'){outcomeReadyAt=performance.now()+480;audio.play('reward');}else if(game.phase==='defeat')outcomeReadyAt=performance.now()+350;else outcomeReadyAt=0;
+    if(game.phase==='victory'){outcomeReadyAt=performance.now()+480;const sound=battleOutcomeSound(previousPhase,game.phase);if(sound)audio.play(sound);}else if(game.phase==='defeat')outcomeReadyAt=performance.now()+350;else outcomeReadyAt=0;
     previousPhase=game.phase;updateOutcome();
   }
   if($('outcome').hidden&&['victory','defeat','complete'].includes(game.phase)&&performance.now()>=outcomeReadyAt)updateOutcome();

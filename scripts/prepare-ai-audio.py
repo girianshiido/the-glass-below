@@ -1,6 +1,6 @@
 """Master original AI-generated recordings for the existing Web Audio player.
 
-Supply the seven named score WAVs and four timed Foley reels in a directory.
+Supply the seven named score WAVs, four timed Foley reels, and monster-death.wav in a directory.
 The source WAVs are preserved. NumPy and FFmpeg are required.
 """
 import argparse
@@ -85,6 +85,12 @@ def encode(name, x, work, music):
     return result
 
 
+def monster_death(path, work):
+    x=decode(path,1)
+    start,end=active_bounds(x,relative=.02,absolute=.0008)
+    return encode("monster-death", master(fade(x[start:end],end=.065),.105,.62),work,False)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sources",type=Path)
@@ -127,6 +133,7 @@ def main():
                     x=fade(x,end=.07)
                     x=master(x,.12 if reel=="weapons" else .13,.68 if reel=="weapons" else .62)
                 manifest["effects"][name]=encode(name,x,work,False)
+        manifest["effects"]["monster-death"]=monster_death(args.sources/"monster-death.wav",work)
     (OUT/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     print("Mastered",len(manifest["music"]),"scores and",len(manifest["effects"]),"effects")
 

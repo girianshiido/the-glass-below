@@ -3,9 +3,9 @@ import {insideMeridian} from './meridian-world.ts';
 import {insideWickglassFoundry} from './wickglass-world.ts';
 import {insidePilingsStation} from './pilings-world.ts';
 import {insideRiverArchive} from './river-world.ts';
-import type {Game} from './engine.ts';
+import type {Game,Phase} from './engine.ts';
 export type MusicScene='level'|'combat'|'boss'|'title'|'village'|'road'|'estuary';
-export type Sound='slash-1'|'slash-2'|'slash-3'|'slash-4'|'hit'|'frost'|'heal'|'fracture'|'step'|'step-stone-2'|'step-stone-3'|'step-earth-1'|'step-earth-2'|'step-earth-3'|'gate'|'reward'|'meridian-bronze'|'meridian-glass'|'meridian-stone';
+export type Sound='slash-1'|'slash-2'|'slash-3'|'slash-4'|'hit'|'frost'|'heal'|'fracture'|'step'|'step-stone-2'|'step-stone-3'|'step-earth-1'|'step-earth-2'|'step-earth-3'|'gate'|'monster-death'|'reward'|'meridian-bronze'|'meridian-glass'|'meridian-stone';
 export interface SoundSettings {muted:boolean;music:number;effects:number}
 export const DEFAULT_SOUND:SoundSettings={muted:false,music:.3,effects:.65};
 export function parseSoundSettings(raw:string|null):SoundSettings{
@@ -20,9 +20,14 @@ export function musicScene(g:Game,started:boolean):MusicScene|null{
   if(g.phase==='combat')return g.battle?.enemies.some(e=>isBoss(e.kind))?'boss':'combat';
   return null;
 }
+/** A defeated creature has its own sound; quest and item rewards keep their chime. */
+export function battleOutcomeSound(previous:Phase,next:Phase):Sound|null{
+  return previous==='combat'&&next==='victory'?'monster-death':null;
+}
 export const MUSIC_FILES:Record<MusicScene,[string,string]>={title:['./audio/title.ogg','./audio/title.m4a'],village:['./audio/village.ogg','./audio/village.m4a'],road:['./audio/road.ogg','./audio/road.m4a'],estuary:['./audio/estuary.ogg','./audio/estuary.m4a'],level:['./audio/level.ogg','./audio/level.m4a'],combat:['./audio/combat.ogg','./audio/combat.m4a'],boss:['./audio/boss.ogg','./audio/boss.m4a']};
 export const MUSIC_LOOP_SECONDS:Record<MusicScene,number>={title:61.4,village:67.52,road:65.71,estuary:70.59,level:72.57,combat:54.43,boss:64.44};
 export const SOUND_FILES:Record<Sound,[string,string]>={
+  'monster-death':['./audio/monster-death.ogg','./audio/monster-death.m4a'],
   'meridian-bronze':['./audio/meridian-bronze.ogg','./audio/meridian-bronze.m4a'],
   'meridian-glass':['./audio/meridian-glass.ogg','./audio/meridian-glass.m4a'],
   'meridian-stone':['./audio/meridian-stone.ogg','./audio/meridian-stone.m4a'],

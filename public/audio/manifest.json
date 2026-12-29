@@ -328,6 +328,18 @@
         "ogg": 0.57689368724823,
         "m4a": 0.6225959658622742
       }
+    },
+    "monster-death": {
+      "seconds": 0.63,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6200000047683716,
+      "rms": 0.09928331524133682,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.5982410311698914,
+        "m4a": 0.6209948658943176
+      }
     }
   },
   "source": "Original AI-generated recordings; edited for in-game loops and cues"

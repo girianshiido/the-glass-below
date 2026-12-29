@@ -71,10 +71,3 @@ export function masonry(kind:Masonry,size=512){
   }
   return {color,relief:reliefMap(height,size)};
 }
-
-export function makeFlame(){
- const c=document.createElement('canvas');c.width=128;c.height=256;const x=c.getContext('2d')!;
- const g=x.createLinearGradient(0,245,0,15);g.addColorStop(0,'#ff5420');g.addColorStop(.4,'#ffa62e');g.addColorStop(.8,'#ffdf83');g.addColorStop(1,'#fff4d7');x.fillStyle=g;
- x.beginPath();x.moveTo(64,12);x.bezierCurveTo(104,83,42,83,98,159);x.bezierCurveTo(139,233,59,270,36,226);x.bezierCurveTo(3,167,74,133,64,12);x.fill();
- x.fillStyle='#fff4bd';x.beginPath();x.moveTo(62,126);x.bezierCurveTo(88,184,87,239,58,241);x.bezierCurveTo(28,235,60,186,62,126);x.fill();return c;
-}

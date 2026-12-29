@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {GameAudio} from '../src/audio.ts';
-import {parseSoundSettings,musicScene,MUSIC_FILES,MUSIC_LOOP_SECONDS,SOUND_FILES} from '../src/audio-state.ts';
+import {parseSoundSettings,musicScene,battleOutcomeSound,MUSIC_FILES,MUSIC_LOOP_SECONDS,SOUND_FILES} from '../src/audio-state.ts';
 import {createGame,beginBattle} from '../src/engine.ts';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function runtime(overrides={}){
@@ -61,3 +61,18 @@ test('Every sound has both local codecs and every score has an exact, unclipped 
 });
 
 test('Footsteps alternate soft variants and use distinct earth samples without touching music',async()=>{let clock=100;const r=runtime({now:()=>clock});await r.audio.unlock();for(let i=0;i<3;i++){r.audio.playFootstep('stone');await flush();clock+=250;}r.audio.playFootstep('earth');await flush();const sounds=r.sources.filter(s=>!s.loop&&s.started).map(s=>s.buffer.tag);assert.equal(new Set(sounds.slice(0,3)).size,3);assert(sounds[3].includes('step-earth'));const manifest=JSON.parse(await readFile(new URL('../public/audio/manifest.json',import.meta.url),'utf8'));for(const id of ['step','step-stone-2','step-stone-3','step-earth-1','step-earth-2','step-earth-3']){const e=manifest.effects[id];assert(e.seconds>=.3&&e.seconds<.5);assert(e.peak<=.3);assert(e.rms>.01&&e.rms<.15);}});
+
+test('A monster death has a dedicated preloaded effect and never invokes the reward chime',async()=>{
+ const loads=[];
+ const r=runtime({fetch:async file=>{loads.push(file);return {ok:true,arrayBuffer:async()=>new TextEncoder().encode(file).buffer};}});
+ await r.audio.unlock();await flush();
+ assert(loads.includes(SOUND_FILES['monster-death'][0]));
+ const sound=battleOutcomeSound('combat','victory');assert.equal(sound,'monster-death');
+ assert.notDeepEqual(SOUND_FILES[sound],SOUND_FILES.reward);
+ r.audio.play(sound);await flush();
+ assert.equal(r.sources.filter(s=>s.started&&!s.loop).length,1);
+ assert(r.sources[0].buffer.tag.includes('monster-death'));
+ assert.equal(battleOutcomeSound('victory','victory'),null);
+ assert.equal(battleOutcomeSound('combat','defeat'),null);
+ assert.equal(battleOutcomeSound('victory','explore'),null);
+});
