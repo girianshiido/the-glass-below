@@ -71,7 +71,7 @@ export class GameAudio {
     const key=files[0],cached=this.buffers.get(key);if(cached)return cached;
     const loading=(async()=>{
       if(!this.context)return undefined;
-      let preferOgg=true;if(typeof Audio!=='undefined')preferOgg=!!new Audio().canPlayType('audio/ogg; codecs="vorbis"');
+      let preferOgg=true;if(typeof Audio!=='undefined')preferOgg=!!new Audio().canPlayType('audio/ogg; codecs="opus"');
       for(const file of preferOgg?files:[files[1],files[0]])try{
         const response=await(this.runtime.fetch??fetch)(file);if(!response.ok)continue;
         return await this.context.decodeAudioData(await response.arrayBuffer());

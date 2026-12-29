@@ -1,246 +1,334 @@
 {
-  "sample_rate": 22050,
+  "sample_rate": 48000,
   "music": {
-    "level": {
-      "seconds": 53.3333125,
-      "loop_seconds": 53.3333125,
-      "bpm": 72,
+    "title": {
+      "seconds": 61.4,
       "sample_rate": 48000,
       "channels": 2,
-      "notes": 88,
-      "peak": 0.6271631834760184,
-      "rms": 0.13999999999999999,
-      "seam_jump": 0.005999872886377211,
-      "renderer": "FluidSynth",
-      "soundfont": "MuseScore_General_HQ.sf2",
+      "peak": 0.6103622913360596,
+      "rms": 0.12000001221895218,
+      "renderer": "AI audio synthesis",
+      "loop_seconds": 61.4,
+      "seam_jump": 0.0005789343267679214,
       "decoded_peaks": {
-        "ogg": 0.6380698084831238,
-        "m4a": 0.628250002861023
+        "ogg": 0.6135932207107544,
+        "m4a": 0.5897376537322998
+      }
+    },
+    "village": {
+      "seconds": 67.52,
+      "sample_rate": 48000,
+      "channels": 2,
+      "peak": 0.6404017210006714,
+      "rms": 0.11999999731779099,
+      "renderer": "AI audio synthesis",
+      "loop_seconds": 67.52,
+      "seam_jump": 0.0013408134691417217,
+      "decoded_peaks": {
+        "ogg": 0.6796230673789978,
+        "m4a": 0.6426494717597961
+      }
+    },
+    "road": {
+      "seconds": 65.71,
+      "sample_rate": 48000,
+      "channels": 2,
+      "peak": 0.7200000286102295,
+      "rms": 0.1068945825099945,
+      "renderer": "AI audio synthesis",
+      "loop_seconds": 65.71,
+      "seam_jump": 0.00023417361080646515,
+      "decoded_peaks": {
+        "ogg": 0.7182943820953369,
+        "m4a": 0.7205718159675598
+      }
+    },
+    "estuary": {
+      "seconds": 70.59,
+      "sample_rate": 48000,
+      "channels": 2,
+      "peak": 0.7129247188568115,
+      "rms": 0.11999999731779099,
+      "renderer": "AI audio synthesis",
+      "loop_seconds": 70.59,
+      "seam_jump": 0.006083030253648758,
+      "decoded_peaks": {
+        "ogg": 0.7127645611763,
+        "m4a": 0.71592116355896
+      }
+    },
+    "level": {
+      "seconds": 72.57,
+      "sample_rate": 48000,
+      "channels": 2,
+      "peak": 0.6943530440330505,
+      "rms": 0.11999999731779099,
+      "renderer": "AI audio synthesis",
+      "loop_seconds": 72.57,
+      "seam_jump": 0.0049461498856544495,
+      "decoded_peaks": {
+        "ogg": 0.6899635791778564,
+        "m4a": 0.6942090392112732
       }
     },
     "combat": {
-      "seconds": 24.8275625,
-      "loop_seconds": 24.8275625,
-      "bpm": 116,
+      "seconds": 54.43,
       "sample_rate": 48000,
       "channels": 2,
-      "notes": 372,
-      "peak": 0.76,
-      "rms": 0.10888244944092758,
-      "seam_jump": 0.0017227979274611407,
-      "renderer": "FluidSynth",
-      "soundfont": "MuseScore_General_HQ.sf2",
+      "peak": 0.7199999690055847,
+      "rms": 0.11638680100440979,
+      "renderer": "AI audio synthesis",
+      "loop_seconds": 54.43,
+      "seam_jump": 0.015465006232261658,
       "decoded_peaks": {
-        "ogg": 0.7538894414901733,
-        "m4a": 0.7633620500564575
+        "ogg": 0.7169557809829712,
+        "m4a": 0.7203559279441833
       }
     },
     "boss": {
-      "seconds": 21.176458333333333,
-      "loop_seconds": 21.176458333333333,
-      "bpm": 136,
+      "seconds": 64.44,
       "sample_rate": 48000,
       "channels": 2,
-      "notes": 414,
-      "peak": 0.68,
-      "rms": 0.08338840625043674,
-      "seam_jump": 0.0004766076747853513,
-      "renderer": "FluidSynth",
-      "soundfont": "MuseScore_General_HQ.sf2",
+      "peak": 0.5871049165725708,
+      "rms": 0.12000000476837158,
+      "renderer": "AI audio synthesis",
+      "loop_seconds": 64.44,
+      "seam_jump": 0.012564271688461304,
       "decoded_peaks": {
-        "ogg": 0.6800869107246399,
-        "m4a": 0.818836510181427
+        "ogg": 0.6149575710296631,
+        "m4a": 0.5863854289054871
       }
-    },
-    "title": {
-      "seconds": 42.3529375,
-      "loop_seconds": 42.3529375,
-      "bpm": 68,
-      "sample_rate": 48000,
-      "channels": 2,
-      "notes": 75,
-      "peak": 0.6423136014839137,
-      "rms": 0.14,
-      "seam_jump": 0.004219578403908922,
-      "decoded_peaks": {
-        "ogg": 0.6421170830726624,
-        "m4a": 0.6393178701400757
-      },
-      "renderer": "FluidSynth",
-      "soundfont": "MuseScore_General_HQ.sf2"
-    },
-    "village": {
-      "seconds": 44.65114583333333,
-      "loop_seconds": 44.65114583333333,
-      "bpm": 86,
-      "sample_rate": 48000,
-      "channels": 2,
-      "notes": 144,
-      "peak": 0.76,
-      "rms": 0.12750363185364835,
-      "seam_jump": 0.004908984145625368,
-      "decoded_peaks": {
-        "ogg": 0.7593538761138916,
-        "m4a": 0.768410325050354
-      },
-      "renderer": "FluidSynth",
-      "soundfont": "MuseScore_General_HQ.sf2"
-    },
-    "road": {
-      "seconds": 38.4,
-      "loop_seconds": 38.4,
-      "bpm": 100,
-      "sample_rate": 48000,
-      "channels": 2,
-      "notes": 172,
-      "peak": 0.76,
-      "rms": 0.13008503289208687,
-      "seam_jump": 0.0020554428668018918,
-      "decoded_peaks": {
-        "ogg": 0.7520700693130493,
-        "m4a": 0.7579007744789124
-      },
-      "renderer": "FluidSynth",
-      "soundfont": "MuseScore_General_HQ.sf2"
-    },
-    "estuary": {
-      "seconds": 42.3529375,
-      "loop_seconds": 42.3529375,
-      "bpm": 68,
-      "sample_rate": 48000,
-      "channels": 2,
-      "notes": 51,
-      "peak": 0.6669782833122906,
-      "rms": 0.14,
-      "seam_jump": 0.0004240167090351493,
-      "decoded_peaks": {
-        "ogg": 0.6576908826828003,
-        "m4a": 0.6665205955505371
-      },
-      "renderer": "FluidSynth",
-      "soundfont": "MuseScore_General_HQ.sf2"
     }
   },
   "effects": {
-    "slash-1": {
-      "seconds": 0.23002267573696145,
-      "peak": 0.800000011920929,
-      "rms": 0.16391438245773315
-    },
-    "slash-2": {
-      "seconds": 0.23002267573696145,
-      "peak": 0.800000011920929,
-      "rms": 0.1479952335357666
-    },
-    "slash-3": {
-      "seconds": 0.23002267573696145,
-      "peak": 0.800000011920929,
-      "rms": 0.14001163840293884
-    },
-    "slash-4": {
-      "seconds": 0.23002267573696145,
-      "peak": 0.800000011920929,
-      "rms": 0.16206297278404236
-    },
-    "hit": {
-      "seconds": 0.2700226757369614,
-      "peak": 0.800000011920929,
-      "rms": 0.1344899833202362
-    },
-    "frost": {
-      "seconds": 0.72,
-      "peak": 0.800000011920929,
-      "rms": 0.18290430307388306
-    },
-    "heal": {
-      "seconds": 1.1,
-      "peak": 0.800000011920929,
-      "rms": 0.15391409397125244
-    },
-    "fracture": {
-      "seconds": 0.6,
-      "peak": 0.800000011920929,
-      "rms": 0.10305215418338776
-    },
     "step": {
-      "seconds": 0.34,
+      "seconds": 0.43,
       "sample_rate": 48000,
-      "channels": 2,
-      "peak": 0.28,
-      "rms": 0.05375155509553846,
-      "surface": "stone",
-      "variant": 1
-    },
-    "gate": {
-      "seconds": 1.0,
-      "peak": 0.800000011920929,
-      "rms": 0.15212313830852509
-    },
-    "reward": {
-      "seconds": 1.2,
-      "peak": 0.800000011920929,
-      "rms": 0.18922193348407745
+      "channels": 1,
+      "peak": 0.2800000011920929,
+      "rms": 0.023735102266073227,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.2630785405635834,
+        "m4a": 0.27716419100761414
+      }
     },
     "step-stone-2": {
-      "seconds": 0.352,
+      "seconds": 0.43,
       "sample_rate": 48000,
-      "channels": 2,
-      "peak": 0.28,
-      "rms": 0.05520991930438649,
-      "surface": "stone",
-      "variant": 2
+      "channels": 1,
+      "peak": 0.2800000011920929,
+      "rms": 0.030934680253267288,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.26450589299201965,
+        "m4a": 0.281058669090271
+      }
     },
     "step-stone-3": {
-      "seconds": 0.364,
+      "seconds": 0.43,
       "sample_rate": 48000,
-      "channels": 2,
-      "peak": 0.28,
-      "rms": 0.05819444195424448,
-      "surface": "stone",
-      "variant": 3
+      "channels": 1,
+      "peak": 0.2800000011920929,
+      "rms": 0.027352266013622284,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.28071871399879456,
+        "m4a": 0.27428993582725525
+      }
     },
     "step-earth-1": {
-      "seconds": 0.34,
+      "seconds": 0.43,
       "sample_rate": 48000,
-      "channels": 2,
-      "peak": 0.23,
-      "rms": 0.04122879578609414,
-      "surface": "earth",
-      "variant": 1
+      "channels": 1,
+      "peak": 0.2499999850988388,
+      "rms": 0.029545435681939125,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.24376161396503448,
+        "m4a": 0.249740332365036
+      }
     },
     "step-earth-2": {
-      "seconds": 0.352,
+      "seconds": 0.43,
       "sample_rate": 48000,
-      "channels": 2,
-      "peak": 0.23,
-      "rms": 0.04417018407793343,
-      "surface": "earth",
-      "variant": 2
+      "channels": 1,
+      "peak": 0.25,
+      "rms": 0.03487042710185051,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.2572478652000427,
+        "m4a": 0.23392748832702637
+      }
     },
     "step-earth-3": {
-      "seconds": 0.364,
+      "seconds": 0.43,
       "sample_rate": 48000,
-      "channels": 2,
-      "peak": 0.23,
-      "rms": 0.038349214003879833,
-      "surface": "earth",
-      "variant": 3
+      "channels": 1,
+      "peak": 0.25,
+      "rms": 0.04387864097952843,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.23750601708889008,
+        "m4a": 0.25261998176574707
+      }
+    },
+    "slash-1": {
+      "seconds": 0.21,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6800000071525574,
+      "rms": 0.09379775822162628,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.5569769144058228,
+        "m4a": 0.6737410426139832
+      }
+    },
+    "slash-2": {
+      "seconds": 0.27,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6800000071525574,
+      "rms": 0.07769041508436203,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.5156583189964294,
+        "m4a": 0.671014666557312
+      }
+    },
+    "slash-3": {
+      "seconds": 0.21,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6800000071525574,
+      "rms": 0.1023315042257309,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.5634912848472595,
+        "m4a": 0.6788948178291321
+      }
+    },
+    "slash-4": {
+      "seconds": 0.23,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6800000071525574,
+      "rms": 0.09965792298316956,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.4954524040222168,
+        "m4a": 0.636825680732727
+      }
+    },
+    "hit": {
+      "seconds": 0.45,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6800000071525574,
+      "rms": 0.10154880583286285,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.6567537784576416,
+        "m4a": 0.6831779479980469
+      }
+    },
+    "frost": {
+      "seconds": 0.77,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6200000047683716,
+      "rms": 0.059732407331466675,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.5507895946502686,
+        "m4a": 0.6151834726333618
+      }
+    },
+    "heal": {
+      "seconds": 1.06,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6200000047683716,
+      "rms": 0.08028274029493332,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.5742416381835938,
+        "m4a": 0.5931681990623474
+      }
+    },
+    "fracture": {
+      "seconds": 1.07,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6200000047683716,
+      "rms": 0.08410773426294327,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.5092251896858215,
+        "m4a": 0.5566970705986023
+      }
+    },
+    "gate": {
+      "seconds": 1.55,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6200000047683716,
+      "rms": 0.052397213876247406,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.5410862565040588,
+        "m4a": 0.6201004385948181
+      }
+    },
+    "reward": {
+      "seconds": 1.08,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6200000047683716,
+      "rms": 0.11880239099264145,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.6025500893592834,
+        "m4a": 0.6246399283409119
+      }
     },
     "meridian-bronze": {
-      "seconds": 1.72,
-      "peak": 0.53,
-      "rms": 0.10423
+      "seconds": 2.02,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6200000047683716,
+      "rms": 0.06871304661035538,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.6084854006767273,
+        "m4a": 0.6241475939750671
+      }
     },
     "meridian-glass": {
-      "seconds": 1.4899773242630385,
-      "peak": 0.53,
-      "rms": 0.10552
+      "seconds": 1.35,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6200000047683716,
+      "rms": 0.07959594577550888,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.6097832918167114,
+        "m4a": 0.6227251291275024
+      }
     },
     "meridian-stone": {
-      "seconds": 0.9100226757369615,
-      "peak": 0.53,
-      "rms": 0.11086
+      "seconds": 0.86,
+      "sample_rate": 48000,
+      "channels": 1,
+      "peak": 0.6200000047683716,
+      "rms": 0.0631139948964119,
+      "renderer": "AI audio synthesis",
+      "decoded_peaks": {
+        "ogg": 0.57689368724823,
+        "m4a": 0.6225959658622742
+      }
     }
   },
-  "music_sample_rate": 48000
+  "source": "Original AI-generated recordings; edited for in-game loops and cues"
 }

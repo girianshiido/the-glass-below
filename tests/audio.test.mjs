@@ -10,7 +10,7 @@ function runtime(overrides={}){
  const context={state:'suspended',currentTime:0,destination:{},resume:async()=>{context.state='running';},suspend:async()=>{context.state='suspended';},
   createGain(){const gain={value:1,setValueAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;},setTargetAtTime(v){this.value=v;},cancelScheduledValues(){}};const node={gain,connect(){},disconnect(){}};gains.push(node);return node;},
   createBufferSource(){const source={loop:false,buffer:null,onended:null,connect(){},disconnect(){},start(){this.started=true;},stop(){this.stopped=true;}};sources.push(source);return source;},
-  decodeAudioData:async bytes=>({duration:60,tag:new TextDecoder().decode(bytes)})};
+  decodeAudioData:async bytes=>({duration:180,tag:new TextDecoder().decode(bytes)})};
  const fetch=async file=>({ok:true,arrayBuffer:async()=>new TextEncoder().encode(file).buffer});
  const audio=new GameAudio({createContext:()=>{created++;return context;},fetch,now:()=>100,...overrides});
  return{audio,context,gains,sources,created:()=>created};
@@ -56,7 +56,8 @@ test('AAC is tried when OGG cannot be decoded',async()=>{
 test('Every sound has both local codecs and every score has an exact, unclipped loop',async()=>{
  for(const files of [...Object.values(MUSIC_FILES),...Object.values(SOUND_FILES)])for(const file of files)assert((await readFile(new URL('../public/'+file.slice(2),import.meta.url))).length>100);
  const manifest=JSON.parse(await readFile(new URL('../public/audio/manifest.json',import.meta.url),'utf8'));
- for(const scene of Object.keys(MUSIC_FILES)){assert(Math.abs(manifest.music[scene].seconds-MUSIC_LOOP_SECONDS[scene])<1e-5);assert(manifest.music[scene].peak<.9);assert(manifest.music[scene].rms>.03);}
+ assert.deepEqual(Object.keys(manifest.effects).sort(),Object.keys(SOUND_FILES).sort());
+ for(const scene of Object.keys(MUSIC_FILES)){assert(Math.abs(manifest.music[scene].seconds-MUSIC_LOOP_SECONDS[scene])<1e-5);assert(manifest.music[scene].peak<.9);assert(manifest.music[scene].rms>.03);assert(manifest.music[scene].seam_jump<.08);assert(manifest.music[scene].renderer==='AI audio synthesis');}
 });
 
 test('Footsteps alternate soft variants and use distinct earth samples without touching music',async()=>{let clock=100;const r=runtime({now:()=>clock});await r.audio.unlock();for(let i=0;i<3;i++){r.audio.playFootstep('stone');await flush();clock+=250;}r.audio.playFootstep('earth');await flush();const sounds=r.sources.filter(s=>!s.loop&&s.started).map(s=>s.buffer.tag);assert.equal(new Set(sounds.slice(0,3)).size,3);assert(sounds[3].includes('step-earth'));const manifest=JSON.parse(await readFile(new URL('../public/audio/manifest.json',import.meta.url),'utf8'));for(const id of ['step','step-stone-2','step-stone-3','step-earth-1','step-earth-2','step-earth-3']){const e=manifest.effects[id];assert(e.seconds>=.3&&e.seconds<.5);assert(e.peak<=.3);assert(e.rms>.01&&e.rms<.15);}});

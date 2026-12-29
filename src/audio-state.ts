@@ -21,7 +21,7 @@ export function musicScene(g:Game,started:boolean):MusicScene|null{
   return null;
 }
 export const MUSIC_FILES:Record<MusicScene,[string,string]>={title:['./audio/title.ogg','./audio/title.m4a'],village:['./audio/village.ogg','./audio/village.m4a'],road:['./audio/road.ogg','./audio/road.m4a'],estuary:['./audio/estuary.ogg','./audio/estuary.m4a'],level:['./audio/level.ogg','./audio/level.m4a'],combat:['./audio/combat.ogg','./audio/combat.m4a'],boss:['./audio/boss.ogg','./audio/boss.m4a']};
-export const MUSIC_LOOP_SECONDS:Record<MusicScene,number>={level:53.3333125,combat:24.8275625,boss:21.176458333333333,title:42.3529375,village:44.65114583333333,road:38.4,estuary:42.3529375};
+export const MUSIC_LOOP_SECONDS:Record<MusicScene,number>={title:61.4,village:67.52,road:65.71,estuary:70.59,level:72.57,combat:54.43,boss:64.44};
 export const SOUND_FILES:Record<Sound,[string,string]>={
   'meridian-bronze':['./audio/meridian-bronze.ogg','./audio/meridian-bronze.m4a'],
   'meridian-glass':['./audio/meridian-glass.ogg','./audio/meridian-glass.m4a'],
